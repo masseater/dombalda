@@ -1,5 +1,6 @@
 import "@fontsource/dela-gothic-one/400.css";
 import "@fontsource/yusei-magic/400.css";
+import type { WebGPURenderer } from "three/webgpu";
 import { Touch } from "#/controls/index.ts";
 import { Hud } from "#/hud/index.ts";
 import { Tableau } from "#/play/index.ts";
@@ -9,7 +10,7 @@ import type { Drama, Match, Shown, Track } from "#/reel/index.ts";
 import { AKA, POT, TICKS } from "#/rules/index.ts";
 import type { HeroId, MobState, Side, Slot } from "#/rules/index.ts";
 import { Stage } from "#/stage/index.ts";
-import type { Shot } from "#/stage/index.ts";
+import type { Grade, Shot } from "#/stage/index.ts";
 
 const STEP = 1000 / TICKS;
 const WARM = 75;
@@ -79,6 +80,34 @@ class Film {
     this.#turn(span * speed);
     this.#play(span * speed);
     this.#stage.show();
+  }
+
+  async gauge(grade: Grade, from: number, count: number): Promise<object[]> {
+    const { renderer } = this.#stage;
+    this.#stage.grade(grade);
+    this.seek(from);
+    renderer.info.autoReset = false;
+    const beats = [];
+    for (let frame = 0; frame < count; frame++) {
+      renderer.info.reset();
+      const began = performance.now();
+      this.roll(1000 / 60);
+      const own = performance.now() - began;
+      const { drawCalls: calls, triangles } = renderer.info.render;
+      await drained(renderer);
+      const whole = performance.now() - began;
+      beats.push({ own, whole, calls, triangles });
+      if (frame % 30 === 29) await new Promise(requestAnimationFrame);
+    }
+    return beats;
+  }
+}
+
+async function drained({ backend }: WebGPURenderer): Promise<void> {
+  if ("device" in backend) await (backend.device as GPUDevice).queue.onSubmittedWorkDone();
+  else {
+    const { gl } = backend as unknown as { gl: WebGL2RenderingContext };
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
 }
 
