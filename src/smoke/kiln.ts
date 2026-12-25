@@ -2,7 +2,7 @@ import feedCode from "./feed.wgsl?raw";
 import fluidCode from "./fluid.wgsl?raw";
 import gridCode from "./grid.wgsl?raw";
 import lightCode from "./light.wgsl?raw";
-import { BOOKS, DOMAIN, type Book, type BookName } from "./books.ts";
+import { BOOKS, poseAt, type Book, type BookName } from "./books.ts";
 
 type Bound = Readonly<Record<number, GPUBuffer>>;
 type Size = readonly [number, number, number];
@@ -39,7 +39,9 @@ function levelsOf(size: Size): Level[] {
 
 export class Kiln {
   readonly #device: GPUDevice;
+  readonly #name: BookName;
   readonly #book: Book;
+  readonly #gazed: GPUBuffer;
   readonly #size: Size;
   readonly #res: number;
   readonly #law: GPUBuffer;
@@ -55,6 +57,7 @@ export class Kiln {
     const book: Book = BOOKS[name];
     const size = book.shape.map((k) => Math.round(n * k)) as unknown as Size;
     this.#device = device;
+    this.#name = name;
     this.#book = book;
     this.#size = size;
     this.#res = res;
@@ -74,7 +77,7 @@ export class Kiln {
     const all = levels.reduce((sum, level) => sum + cellsOf(level.size), 0);
     const [press, goal] = [this.#store(all), this.#store(all)];
     this.#law = device.createBuffer({
-      size: 48,
+      size: 64,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     const law = this.#law;
@@ -113,13 +116,18 @@ export class Kiln {
     const wide = Math.max(...size);
     const rays = [this.#store(wide * wide * 2), this.#store(wide * wide * 2)] as const;
     this.#sweeps = [stuffB, stuffA].flatMap((stuff) => this.#shine(stuff, lit, rays));
+    this.#gazed = this.#fixed(this.#beam(0, 0, 0));
     this.#looks = [stuffB, stuffA].map((stuff) =>
-      this.#job("light", "look", { 0: this.#beam(0, 0, 0), 1: stuff, 5: lit, 6: this.#shot }, [
+      this.#job("light", "look", { 0: this.#gazed, 1: stuff, 5: lit, 6: this.#shot }, [
         Math.ceil(res / 8),
         Math.ceil(res / 8),
         1,
       ]),
     );
+  }
+
+  get #unit(): number {
+    return this.#size[0] / this.#book.wide;
   }
 
   #store(floats: number): GPUBuffer {
@@ -204,16 +212,17 @@ export class Kiln {
     ];
   }
 
-  #beam(slice: number, axis: number, way: number): GPUBuffer {
-    const { thick, shade, spread, zoom, heart, tilt, flat, fire } = this.#book.gaze;
+  #beam(slice: number, axis: number, way: number): ArrayBuffer {
+    const { thick, shade, spread, tilt, flat, fire } = this.#book.gaze;
+    const { scope, heart } = poseAt(this.#name, Math.max(0, this.#time - 1));
     const data = new ArrayBuffer(64);
     new Int32Array(data).set([slice, axis, way, this.#res]);
-    const unit = this.#size[0] / DOMAIN;
+    const unit = this.#unit;
     new Float32Array(data).set(
-      [thick / unit, shade, spread, zoom, ...heart, tilt, fire / unit, flat],
+      [thick / unit, shade, spread, 1 / scope, 0.5, heart, 0.5, tilt, fire / unit, flat],
       4,
     );
-    return this.#fixed(data);
+    return data;
   }
 
   #shine(stuff: GPUBuffer, lit: GPUBuffer, rays: readonly [GPUBuffer, GPUBuffer]): Job[] {
@@ -224,7 +233,7 @@ export class Kiln {
       return Array.from({ length: size[axis]! }, (_step, k) => {
         const slice = way === 0 ? size[axis]! - 1 - k : k;
         const bound = {
-          0: this.#beam(slice, axis, way),
+          0: this.#fixed(this.#beam(slice, axis, way)),
           1: stuff,
           2: lit,
           3: rays[k % 2]!,
@@ -249,22 +258,22 @@ export class Kiln {
     await this.#device.queue.onSubmittedWorkDone();
   }
 
-  async advance(frame: number): Promise<void> {
-    const { law, seed, steps } = this.#book;
-    const unit = this.#size[0] / DOMAIN;
-    for (let k = 0; k < steps(frame); k++) {
-      const told = [law.lift * unit, law.weigh * unit, law.curl * unit, law.cool, law.chill];
-      told.push(law.thin, law.fade, law.drag, law.shut ? 1 : 0);
-      told.push(this.#time, seed, Math.min(0.16, law.bleed * unit * unit));
-      this.#device.queue.writeBuffer(this.#law, 0, new Float32Array(told));
-      await this.#run(this.#turns[this.#time % 2]!);
-      this.#time++;
-    }
+  async advance(): Promise<void> {
+    const { law, seed } = this.#book;
+    const unit = this.#unit;
+    const told = [law.lift * unit, law.weigh * unit, law.curl * unit, law.cool, law.chill];
+    told.push(law.thin, law.fade, law.drag, law.shut ? 1 : 0);
+    told.push(this.#time, seed, Math.min(0.16, law.bleed * unit * unit));
+    told.push(this.#book.wide);
+    this.#device.queue.writeBuffer(this.#law, 0, new Float32Array(told));
+    await this.#run(this.#turns[this.#time % 2]!);
+    this.#time++;
   }
 
   async picture(): Promise<Uint8Array<ArrayBuffer>> {
     const side = (this.#time - 1) % 2;
     const half = this.#sweeps.length / 2;
+    this.#device.queue.writeBuffer(this.#gazed, 0, this.#beam(0, 0, 0));
     await this.#run(this.#sweeps.slice(side * half, (side + 1) * half));
     await this.#run([this.#looks[side]!], (encoder) => {
       encoder.copyBufferToBuffer(this.#shot, 0, this.#copy, 0, this.#shot.size);

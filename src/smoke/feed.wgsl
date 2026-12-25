@@ -15,6 +15,7 @@ struct Law {
   time: f32,
   seed: f32,
   bleed: f32,
+  wide: f32,
 }
 
 @group(0) @binding(0) var<uniform> law: Law;
@@ -81,7 +82,7 @@ struct Cell {
 
 fn cellOf(id: vec3u) -> Cell {
   let slot = id.x + u32(NX) * (id.y + u32(NY) * id.z);
-  return Cell(vec3f(id) + 0.5, slot, f32(NX) / 96.0, vec3f(f32(NX), f32(NY), f32(NZ)));
+  return Cell(vec3f(id) + 0.5, slot, f32(NX) / law.wide, vec3f(f32(NX), f32(NY), f32(NZ)));
 }
 
 fn shove(o: u32, by: vec3f) {
@@ -96,9 +97,16 @@ fn lay(o: u32, dust: f32, heat: f32) {
 }
 
 fn bubbles(p: vec3f) -> f32 {
-  let big = noise(p / 7.5).x;
-  let small = noise(p / 3.3 + 9.7).x;
-  return max(0.0, 0.35 + 1.9 * big + 2.1 * small);
+  let big = noise(p).x;
+  let small = noise(p * 2.27 + 9.7).x;
+  let fine = noise(p * 4.6 + 27.1).x;
+  return max(0.0, 0.3 + 1.8 * big + 1.9 * small + 1.5 * fine);
+}
+
+fn churn(o: u32, c: vec3f, s: f32) {
+  let slow = law.time * 0.03;
+  let way = swirl(c / 13.0 + slow) * 0.009 + swirl(c / 6.0 - slow) * 0.007;
+  shove(o, way * min(1.0, stuff[o] * 1.6) * s);
 }
 
 @compute @workgroup_size(4, 4, 4)
@@ -123,10 +131,11 @@ fn burst(@builtin(global_invocation_id) id: vec3u) {
   if (law.time < 20.0 && stuff[cell.slot + cells()] > 0.01) {
     let ease = 1.0 - law.time / 20.0;
     let heat = min(1.0, stuff[cell.slot + cells()] * 1.4);
-    push[cell.slot] = 0.2 * ease * heat * bubbles(c + law.time * vec3f(0.2, 0.31, -0.17));
+    push[cell.slot] = 0.2 * ease * heat * bubbles((c + law.time * vec3f(0.2, 0.31, -0.17)) / 7.5);
     stuff[cell.slot] = min(1.0, stuff[cell.slot] + 0.25 * heat);
     shove(cell.slot, swirl(c / 4.2 + law.time * 0.13) * 0.22 * heat * ease * s);
   }
+  churn(cell.slot, c, s);
 }
 
 @compute @workgroup_size(4, 4, 4)
@@ -134,28 +143,29 @@ fn gust(@builtin(global_invocation_id) id: vec3u) {
   let cell = cellOf(id);
   let s = cell.unit;
   let c = cell.at / s;
-  let away = c - vec3f(48.0, 0.0, 48.0);
+  let away = c - cell.size / s * vec3f(0.5, 0.0, 0.5);
   let r = length(away.xz);
   let out = vec3f(away.x, 0.0, away.z) / max(r, 0.01);
   push[cell.slot] = 0.0;
   if (law.time < 0.5) {
     let spray = cloudy(vec3f(out.x, 0.3, out.z) * 2.6 + 3.0);
     let lump = cloudy(c / 5.0);
-    let edge = 12.0 + 6.0 * spray.x + 3.0 * lump.x;
-    let top = 4.5 + 3.0 * spray.z + 3.0 * lump.y;
+    let edge = 13.0 + 5.0 * spray.x + 3.0 * lump.x;
+    let top = 3.4 + 2.0 * spray.z + 2.4 * lump.y;
     let k = smoothstep(edge, edge - 2.0, r) * smoothstep(top, top - 2.0, c.y);
     lay(cell.slot, k, k);
-    let rush = out * (1.6 + 3.2 * max(0.0, spray.y + 0.25)) * smoothstep(0.0, 6.0, r);
-    shove(cell.slot, (rush + vec3f(0.0, 0.5 + 0.8 * spray.x, 0.0) + swirl(c / 4.6) * 0.8) * k * s);
+    let rush = out * (2.3 + 3.4 * max(0.0, spray.y + 0.25)) * smoothstep(0.0, 6.0, r);
+    shove(cell.slot, (rush + vec3f(0.0, 0.3 + 0.6 * spray.x, 0.0) + swirl(c / 4.2) * 0.8) * k * s);
   }
   if (law.time < 22.0 && stuff[cell.slot + cells()] > 0.01) {
     let ease = 1.0 - law.time / 22.0;
     let heat = min(1.0, stuff[cell.slot + cells()] * 1.4);
-    push[cell.slot] = 0.13 * ease * heat * bubbles(c + law.time * vec3f(0.2, 0.31, -0.17));
+    push[cell.slot] = 0.13 * ease * heat * bubbles((c + law.time * vec3f(0.2, 0.31, -0.17)) / 5.2);
     stuff[cell.slot] = min(1.0, stuff[cell.slot] + 0.25 * heat);
     let low = smoothstep(9.0, 1.0, c.y);
-    shove(cell.slot, (out * 0.32 * low + swirl(c / 4.2 + law.time * 0.13) * 0.24) * heat * ease * s);
+    shove(cell.slot, (out * 0.42 * low + swirl(c / 3.4 + law.time * 0.13) * 0.24) * heat * ease * s);
   }
+  churn(cell.slot, c, s);
 }
 
 @compute @workgroup_size(4, 4, 4)
@@ -163,7 +173,7 @@ fn blast(@builtin(global_invocation_id) id: vec3u) {
   let cell = cellOf(id);
   let s = cell.unit;
   let c = cell.at / s;
-  let away = c - cell.size / s * vec3f(0.5, 0.42, 0.5);
+  let away = c - cell.size / s * vec3f(0.5, 0.4, 0.5);
   let r = length(away);
   let out = away / max(r, 0.01);
   push[cell.slot] = 0.0;
@@ -171,21 +181,21 @@ fn blast(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   if (law.time < 0.5) {
-    let lump = cloudy(c / 10.0);
-    let spray = cloudy(out * 2.4 + 5.0);
-    let edge = 10.0 * (1.0 + 0.6 * lump.x + 0.6 * spray.x);
-    let k = smoothstep(edge, edge * 0.7, r);
-    lay(cell.slot, k, k);
-    shove(cell.slot, (out * (1.3 + 1.8 * spray.y) + swirl(c / 6.5) * 0.9) * k * s);
+    let spray = cloudy(out * 2.2 + 5.0);
+    let edge = 10.0 + 4.0 * spray.x + 3.0 * cloudy(c / 5.5).x;
+    let k = smoothstep(edge, edge - 2.5, r);
+    let fuel = clamp(0.8 + 1.5 * cloudy(c / 5.0 + 50.0).y, 0.12, 1.15);
+    lay(cell.slot, k, k * fuel);
+    shove(cell.slot, (out * (1.2 + 2.6 * max(0.0, spray.y + 0.2)) + swirl(c / 5.5) * 0.8) * k * s);
   }
-  if (law.time < 14.0 && stuff[cell.slot + cells()] > 0.01) {
-    let ease = 1.0 - law.time / 14.0;
+  if (law.time < 16.0 && stuff[cell.slot + cells()] > 0.01) {
+    let ease = 1.0 - law.time / 16.0;
     let was = stuff[cell.slot + cells()];
     let heat = min(1.0, was * 1.4);
-    let bubble = noise(c / 5.6 + law.time * 0.05).x * 1.7;
-    push[cell.slot] = 0.29 * ease * heat * max(0.0, 1.0 + 1.4 * bubble);
+    push[cell.slot] = 0.26 * ease * heat * bubbles((c * 0.85 + law.time * vec3f(0.2, 0.31, -0.17)) / 7.0);
     stuff[cell.slot] = min(1.0, stuff[cell.slot] + 0.2 * heat);
-    stuff[cell.slot + cells()] = min(1.1, was * 1.08);
-    shove(cell.slot, swirl(c / 5.0 + law.time * 0.11) * 0.25 * heat * ease * s);
+    stuff[cell.slot + cells()] = min(1.1, was * 1.05);
+    shove(cell.slot, swirl(c / 4.6 + law.time * 0.11) * 0.24 * heat * ease * s);
   }
+  churn(cell.slot, c, s);
 }

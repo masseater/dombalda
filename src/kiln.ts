@@ -18,8 +18,8 @@ function written(bytes: Uint8Array): string {
   return btoa(text);
 }
 
-async function nextFrame(frame: number, seen: boolean): Promise<string> {
-  await kiln!.advance(frame);
+async function nextFrame(seen: boolean): Promise<string> {
+  await kiln!.advance();
   return seen ? written(await kiln!.picture()) : "";
 }
 

@@ -3,11 +3,20 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { arrive, launch, leafOf, serve } from "#/darkroom/index.ts";
-import { FRAMES, PLANES, spread, type BookName } from "#/smoke/index.ts";
+import {
+  drawMark,
+  FRAMES,
+  MARK_PLANES,
+  MARK_SIDE,
+  MARKS,
+  PLANES,
+  spread,
+  type BookName,
+} from "#/smoke/index.ts";
 
 interface Page {
   openKiln(name: BookName, cells: number, res: number): Promise<void>;
-  nextFrame(frame: number, seen: boolean): Promise<string>;
+  nextFrame(seen: boolean): Promise<string>;
 }
 
 const { values, positionals } = parseArgs({
@@ -36,10 +45,27 @@ function encoded(sheet: Uint8Array, wide: number, high: number, file: string): v
   execFileSync("convert", [...size, ...best, file], { input: sheet });
 }
 
+function stamped(): void {
+  const wide = MARK_SIDE * MARKS.length;
+  const sheet = new Uint8Array(wide * MARK_SIDE * MARK_PLANES);
+  MARKS.forEach((mark, at) => {
+    const drawn = drawMark(mark);
+    for (let plane = 0; plane < MARK_PLANES; plane++)
+      for (let y = 0; y < MARK_SIDE; y++)
+        for (let x = 0; x < MARK_SIDE; x++)
+          sheet[(plane * MARK_SIDE + y) * wide + at * MARK_SIDE + x] =
+            drawn[(y * MARK_SIDE + x) * MARK_PLANES + plane]!;
+  });
+  encoded(sheet, wide, MARK_SIDE * MARK_PLANES, join(values.out, "scars.webp"));
+}
+
 mkdirSync(values.out, { recursive: true });
+if (positionals.includes("scars")) stamped();
+const books = positionals.filter((name) => name !== "scars") as BookName[];
+if (!books.length) process.exit(0);
 const served = await serve();
 const browser = await launch();
-for (const name of positionals as BookName[]) {
+for (const name of books) {
   const page = await leafOf(browser);
   await arrive(page, served.url + "kiln.html", "openKiln");
   await page.evaluate(
@@ -55,8 +81,8 @@ for (const name of positionals as BookName[]) {
   for (let frame = 0; frame < until; frame++) {
     const wanted = frame % every === 0;
     const sent = await page.evaluate(
-      async ([at, look]) => await (window as unknown as Page).nextFrame(at, look),
-      [frame, wanted] as const,
+      async (look) => await (window as unknown as Page).nextFrame(look),
+      wanted,
     );
     if (!wanted) continue;
     const taken = spread(Buffer.from(sent, "base64"), res);
