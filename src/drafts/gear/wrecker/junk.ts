@@ -150,16 +150,16 @@ export function scaffold(k: Kit, p: Paints): Piece {
   const tall = [0.35, 0, 0.75, 0.2];
   const tube = (from: V3, to: V3) => k.rod(from, to, 0.075, p.pipe, 6);
   return joined(
-    ...posts.map((x, i) => tube([x, low, 4.75], [x, high + tall[i]!, 4.75])),
-    ...[16.4, 18.4, 20.4].map((y, i) => tube([x0 - 0.5, y, 4.86], [x1 + 0.3 + i * 0.25, y, 4.86])),
+    ...posts.map((x, i) => tube([x, low, 5.95], [x, high + tall[i]!, 5.95])),
+    ...[16.4, 18.4, 20.4].map((y, i) => tube([x0 - 0.5, y, 6.06], [x1 + 0.3 + i * 0.25, y, 6.06])),
     ...(k.fine
       ? [
-          tube([posts[0]!, 16.5, 4.68], [posts[2]!, 20.5, 4.68]),
-          ...posts.map((x) => tube([x, 18.4, 3.3], [x, 18.4, 5.1])),
+          tube([posts[0]!, 16.5, 5.88], [posts[2]!, 20.5, 5.88]),
+          ...posts.map((x) => tube([x, 18.4, 4.2], [x, 18.4, 6.3])),
         ]
       : []),
     ...[0, 1, 2].map((i) =>
-      k.block(2.3, 0.08, 0.5, p.wood, 0, 0).at(posts[i]! + 1.2, 18.52 + (i % 2) * 0.07, 4.35),
+      k.block(2.3, 0.08, 0.5, p.wood, 0, 0).at(posts[i]! + 1.2, 18.52 + (i % 2) * 0.07, 5.5),
     ),
   );
 }
@@ -324,7 +324,7 @@ export function deck(k: Kit, p: Paints): Piece {
     k
       .block(3.6, 0.16, 3.0, p.rust, 0.03, 0)
       .turn(80 + i * 5, i * 6 - 3, i * 7)
-      .at(-6.3 - i * 0.5, 15.6 + i * 0.35, -6.5 - i * 0.26),
+      .at(-5.9 - i * 0.6, 15.7 + i * 0.35, -8.75 - i * 0.26),
   );
   const fence = joined(
     ...SIDES.map((s) => k.rod([s * 1.25, 0, 0.35], [s * 1.1, 1.75, 0], 0.08, p.orange, 6)),
@@ -334,9 +334,9 @@ export function deck(k: Kit, p: Paints): Piece {
   );
   const cones = (
     [
-      [-7.7, 18.4, 1.2, 3],
-      [-6.2, 18.4, 4.9, -9],
-      [-5.6, 18.4, -1.6, 6],
+      [-7.7, 18.86, -4.9, 3],
+      [-6.2, 18.86, 7.0, -9],
+      [-5.4, 18.86, -6.6, 6],
     ] as const
   ).map(([x, y, z, lean]) => cone(k, p).grow(1.15).turn(lean, 0, 0).at(x, y, z));
   const banner = joined(
@@ -346,7 +346,7 @@ export function deck(k: Kit, p: Paints): Piece {
       : []),
   )
     .turn(3, 188, 0)
-    .at(-0.9, 18.6, -2.7);
+    .at(-0.4, 18.5, -4.5);
   const sorry = joined(
     board(k, p, SORRY).at(0, 1.75, 0),
     ...(k.fine
@@ -358,10 +358,10 @@ export function deck(k: Kit, p: Paints): Piece {
   return joined(
     ...plates,
     banner,
-    fence.turn(0, -82, 0).at(-7.6, 18.4, 3.3),
+    fence.turn(0, -82, 0).at(-7.7, 18.86, 4.8),
     ...cones,
-    sorry.turn(-7, -84, 0).at(-8.0, 18.4, -3.7),
-    board(k, p, KEEP_OUT).turn(0, -90, 2).at(-9.0, 13.85, 3.35),
+    sorry.grow(0.84).turn(-7, -78, 0).at(-7.8, 18.86, -6.9),
+    board(k, p, KEEP_OUT).turn(0, -90, 2).at(-9.02, 12.6, 4.6),
   );
 }
 

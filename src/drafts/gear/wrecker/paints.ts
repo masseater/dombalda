@@ -5,7 +5,7 @@ export function paintsOf(k: Kit) {
     body: k.paint({ color: 0xd6d6d6, rough: 0.5, team: "first" }),
     deep: k.paint({ color: 0xa0a0a0, rough: 0.56, team: "first" }),
     pale: k.paint({ color: 0xececec, rough: 0.52, team: "second" }),
-    lamp: k.paint({ color: 0xffffff, rough: 0.2, glow: 1.7, team: "lamp" }),
+    lamp: k.paint({ color: 0xffffff, rough: 0.35, glow: 0.72, team: "lamp" }),
     work: k.paint({ color: 0xffeccb, rough: 0.25, glow: 1.1 }),
     amber: k.paint({ color: 0xff8f12, rough: 0.25, glow: 0.8 }),
     frame: k.paint({ color: 0x2e3135, rough: 0.55, metal: 0.4 }),

@@ -2,7 +2,7 @@ import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
 import { INK, PAPER, skinned } from "./livery.ts";
 import type { Paints } from "./paints.ts";
-import { bolted, boss, drum, girder, SIDES, striped, studs } from "./parts.ts";
+import { between, bolted, boss, drum, girder, rolled, SIDES, striped, studs } from "./parts.ts";
 import type { Station } from "./parts.ts";
 
 export const KNEE: V3 = [4.9, -5.15, 0.1];
@@ -17,11 +17,11 @@ export const PINS = {
 } as const satisfies Record<string, V3>;
 
 const FEMUR: readonly Station[] = [
-  { x: -1.15, y: 1.42, up: 0.95, down: 0.95, wide: 1.5 },
-  { x: 0, y: 0, up: 1.7, down: 1.65, wide: 1.7 },
-  { x: 2.2, y: -2.73, up: 1.3, down: 1.15, wide: 1.6 },
-  { x: 4.1, y: -5.1, up: 0.95, down: 0.95, wide: 1.5 },
-  { x: 5.15, y: -6.35, up: 0.7, down: 0.7, wide: 1.4 },
+  { x: -1.3, y: 1.6, up: 1.2, down: 1.2, wide: 1.9 },
+  { x: 0, y: 0, up: 2.1, down: 2.05, wide: 2.15 },
+  { x: 2.2, y: -2.73, up: 1.62, down: 1.45, wide: 2.0 },
+  { x: 4.1, y: -5.1, up: 1.15, down: 1.15, wide: 1.8 },
+  { x: 5.15, y: -6.35, up: 0.8, down: 0.8, wide: 1.65 },
 ];
 
 function ear(k: Kit, p: Paints, [x, y]: V3, root: readonly P2[], gap: number): Piece {
@@ -44,11 +44,11 @@ export function thigh(k: Kit, p: Paints): Piece {
   ];
   return joined(
     girder(k, FEMUR, p.deep, { lip: 0.08 }),
-    drum(k, 1.85, 0.5, p.frame, 20).at(0, 0, -0.98),
-    drum(k, 1.3, 2.2, p.deep, 18),
-    boss(k, p, 1.02, 2.15, p.frame).at(...KNEE),
-    ear(k, p, PINS.quad, quad, 0.62),
-    ear(k, p, PINS.ham, ham, 0.5),
+    drum(k, 2.2, 0.5, p.frame, 20).at(0, 0, -1.2),
+    drum(k, 1.6, 2.7, p.deep, 18),
+    boss(k, p, 1.2, 2.5, p.frame).at(...KNEE),
+    k.fine && ear(k, p, PINS.quad, quad, 0.74),
+    k.fine && ear(k, p, PINS.ham, ham, 0.62),
   );
 }
 
@@ -61,16 +61,16 @@ const along = (t: number, off: number): P2 => [
 
 function drumstick(k: Kit, paint: number): Piece {
   const rows = [
-    [-2.7, 1.25, 1.25, 1.25],
-    [-1.7, 2.35, 2.3, 1.75],
-    [0, 3.0, 2.95, 1.98],
-    [2.1, 2.75, 2.35, 1.9],
-    [4.2, 1.85, 1.5, 1.6],
-    [5.7, 1.3, 1.1, 1.35],
+    [-2.95, 1.6, 1.6, 1.6],
+    [-1.8, 3.0, 2.95, 2.2],
+    [0, 3.9, 3.8, 2.5],
+    [2.1, 3.6, 3.1, 2.42],
+    [4.2, 2.4, 1.95, 2.05],
+    [5.75, 1.6, 1.36, 1.7],
   ] as const;
   const sections = rows.map(([t, up, down, out]): V3[] => {
     const at = (off: number, z: number): V3 => [...along(t, off), z];
-    const cut = 0.62;
+    const cut = 0.8;
     return [
       at(up, 0.15),
       at(up, out - cut),
@@ -83,36 +83,38 @@ function drumstick(k: Kit, paint: number): Piece {
   return k.hull(sections, paint, { bevel: 0.09, wear: 0.28 });
 }
 
-const COVER = [-2.9, -5.15, 4.6, 2.9] as const;
+const COVER = [-3.6, -5.55, 5.1, 3.5] as const;
+const flank = (t: number, off: number): P2 => along(t, off * 1.28);
 
 export function thighCover(k: Kit, p: Paints, side: 1 | -1): Piece {
   const shell = skinned(k, drumstick(k, p.body), { side, fine: 30, frame: COVER }, (c) => [
-    c.fill([along(1.7, 3.2), along(2.1, 3.2), along(2.1, -3.2), along(1.7, -3.2)], PAPER),
-    c.fill([along(2.22, 3.2), along(2.32, 3.2), along(2.32, -3.2), along(2.22, -3.2)], PAPER),
-    c.text("78", along(3.86, 0.12), 1.95, { letters: "latin", turn: 26 }),
-    c.text("丸喰解体工業 機械部", along(3.9, -1.22), 0.26, { turn: 51 }),
-    c.tape(along(5.62, -1.6), along(5.62, 1.6), 0.5),
-    c.seam(along(-1.75, 2.5), along(-1.75, -2.5)),
-    c.seam(along(-1.75, 1.6), along(0.2, 2.25), along(1.9, 2.05)),
-    c.seam(along(-1.75, -1.6), along(0.2, -2.2), along(1.9, -1.75)),
-    c.rivets(along(-1.45, 1.95), along(1.75, 2.35), 8),
-    c.rivets(along(-1.45, -1.9), along(1.75, -2.1), 8),
-    c.seam(along(3.0, 1.75), along(5.3, 1.0)),
+    c.fill([flank(1.95, 3.2), flank(2.4, 3.2), flank(2.4, -3.2), flank(1.95, -3.2)], PAPER),
+    c.fill([flank(2.54, 3.2), flank(2.66, 3.2), flank(2.66, -3.2), flank(2.54, -3.2)], PAPER),
+    c.text("78", flank(4.05, 0.1), 2.3, { letters: "latin", turn: 26 }),
+    c.text("丸喰解体工業 機械部", flank(3.9, -1.28), 0.3, { turn: 51 }),
+    c.tape(flank(5.68, -1.6), flank(5.68, 1.6), 0.5),
+    c.seam(flank(-1.95, 2.5), flank(-1.95, -2.5)),
+    c.seam(flank(-1.95, 1.7), flank(0.2, 2.3), flank(1.9, 2.1)),
+    c.seam(flank(-1.95, -1.7), flank(0.2, -2.25), flank(1.9, -1.8)),
+    c.rivets(flank(-1.6, 2.05), flank(1.75, 2.4), 9),
+    c.rivets(flank(-1.6, -2.0), flank(1.75, -2.15), 9),
+    c.seam(flank(3.0, 1.75), flank(5.3, 1.0)),
   ]);
   const hub = joined(
-    drum(k, 1.55, 0.34, p.deep, 26).at(0, 0, 2.02),
-    drum(k, 1.2, 0.5, p.cast, 22).at(0, 0, 2.02),
-    drum(k, 0.55, 0.72, p.frame, 14).at(0, 0, 2.05),
-    bolted(k, 0.9, 8, 0.14, p.frame)?.at(0, 0, 2.25),
+    drum(k, 2.1, 0.4, p.frame, 26).at(0, 0, 2.55),
+    drum(k, 1.72, 0.62, p.pale, 24).at(0, 0, 2.55),
+    drum(k, 0.98, 0.84, p.cast, 16).at(0, 0, 2.55),
+    drum(k, 0.5, 1.06, p.frame, 12).at(0, 0, 2.55),
+    bolted(k, 1.36, 10, 0.15, p.cast)?.at(0, 0, 2.84),
   );
   const step = (x: number, y: number) =>
     k.fine &&
     k.tube(
       [
-        [x, y, 1.9],
-        [x, y, 2.2],
-        [x + 0.62, y - 0.02, 2.2],
-        [x + 0.62, y - 0.02, 1.9],
+        [x, y, 2.1],
+        [x, y, 2.6],
+        [x + 0.7, y - 0.02, 2.6],
+        [x + 0.7, y - 0.02, 2.1],
       ],
       0.05,
       p.pale,
@@ -134,17 +136,17 @@ export function thighCover(k: Kit, p: Paints, side: 1 | -1): Piece {
         )?.at(0, 0, 0.08),
       )
         .turn(0, 0, 39)
-        .at(...along(-0.1, -2.15), 1.98)
+        .at(...flank(-0.1, -2.28), 2.42)
     : null;
-  return joined(shell, hub, pad, step(-2.4, 0.2), step(-2.15, 0.95), step(-1.8, 1.7));
+  return joined(shell, hub, pad, step(-3.0, 0.3), step(-2.7, 1.1), step(-2.2, 1.9));
 }
 
 const SHIN: readonly Station[] = [
-  { x: 0.75, y: 0.63, up: 0.45, down: 0.85, wide: 1.7 },
-  { x: 0, y: 0, up: 1.05, down: 1.15, wide: 1.95 },
-  { x: -1.6, y: -1.34, up: 1.0, down: 1.2, wide: 1.8 },
-  { x: -3.6, y: -3.02, up: 0.72, down: 0.82, wide: 1.55 },
-  { x: -5.35, y: -4.5, up: 0.62, down: 0.62, wide: 1.4 },
+  { x: 0.75, y: 0.63, up: 0.5, down: 0.95, wide: 2.0 },
+  { x: 0, y: 0, up: 1.2, down: 1.3, wide: 2.3 },
+  { x: -1.6, y: -1.34, up: 1.15, down: 1.4, wide: 2.1 },
+  { x: -3.6, y: -3.02, up: 0.82, down: 0.94, wide: 1.8 },
+  { x: -5.35, y: -4.5, up: 0.7, down: 0.7, wide: 1.6 },
 ];
 
 export function shin(k: Kit, p: Paints): Piece {
@@ -170,24 +172,54 @@ export function shin(k: Kit, p: Paints): Piece {
         c.text("足元注意", [0, 0], 0.46, { fill: INK }),
       ])
         .turn(0, 0, 40)
-        .at(-1.95, -1.8, 0.93)
+        .at(-1.95, -1.8, 1.07)
     : null;
+  const flask: P2[] = [
+    [0, 0],
+    [0.34, 0.06],
+    [0.62, 0.34],
+    [0.62, 2.9],
+    [0.34, 3.2],
+    [0.16, 3.26],
+    [0.16, 3.6],
+    [0, 3.6],
+  ];
+  const bottle = (side: number) => {
+    const [from, to]: V3[] = [
+      [-0.55, -1.75, side * 1.1],
+      [-3.6, -4.3, side * 0.86],
+    ];
+    return k.fine
+      ? between(rolled(k, flask, p.pale, 12), from!, to!)
+      : k.rod(from!, to!, 0.62, p.pale, 9);
+  };
+  const strap = (share: number) =>
+    k.fine &&
+    k
+      .block(0.26, 1.5, 3.5, p.cast, 0, 0)
+      .turn(0, 0, 40)
+      .at(-0.55 - 3.05 * share, -1.75 - 2.55 * share, 0);
   return joined(
     bone,
     care,
+    ...SIDES.map(bottle),
+    strap(0.24),
+    strap(0.66),
     ...SIDES.map((s) =>
-      k.prism(crest, 0.24, p.body, { bevel: 0.05, wear: 0.12 }).at(0, 0, s * 0.72),
+      k.prism(crest, 0.24, p.body, { bevel: 0.05, wear: 0.12 }).at(0, 0, s * 0.84),
     ),
-    drum(k, 0.24, 1.9, p.cast, 10).at(...PINS.crest),
-    ...SIDES.map((s) => k.prism(calf, 0.2, p.deep, { bevel: 0.04, wear: 0 }).at(0, 0, s * 0.48)),
-    drum(k, 0.2, 1.3, p.cast, 10).at(...PINS.calf),
+    k.fine && drum(k, 0.28, 2.2, p.cast, 10).at(...PINS.crest),
+    ...SIDES.map(
+      (s) => k.fine && k.prism(calf, 0.2, p.deep, { bevel: 0.04, wear: 0 }).at(0, 0, s * 0.56),
+    ),
+    k.fine && drum(k, 0.2, 1.5, p.cast, 10).at(...PINS.calf),
     k.fine &&
       k.hose(
         [
-          [0.4, -0.85, 0.95],
-          [-1.4, -2.2, 0.98],
-          [-3.4, -3.75, 0.85],
-          [-4.7, -4.75, 0.75],
+          [0.4, -0.95, 1.1],
+          [-1.4, -2.35, 1.14],
+          [-3.4, -3.85, 0.98],
+          [-4.7, -4.8, 0.85],
         ],
         0.09,
         p.rubber,
@@ -195,10 +227,10 @@ export function shin(k: Kit, p: Paints): Piece {
     k.fine &&
       k.hose(
         [
-          [0.3, -0.85, -0.95],
-          [-1.5, -2.25, -0.98],
-          [-3.5, -3.8, -0.85],
-          [-4.6, -4.7, -0.75],
+          [0.3, -0.95, -1.1],
+          [-1.5, -2.4, -1.14],
+          [-3.5, -3.9, -0.98],
+          [-4.6, -4.75, -0.85],
         ],
         0.09,
         p.rubber,
@@ -207,11 +239,11 @@ export function shin(k: Kit, p: Paints): Piece {
 }
 
 const HOCK: readonly Station[] = [
-  { x: -0.4, y: 0.53, up: 0.65, down: 0.8, wide: 1.5 },
-  { x: 0, y: 0, up: 0.95, down: 1.0, wide: 1.65 },
-  { x: 1.1, y: -1.45, up: 0.8, down: 0.85, wide: 1.35 },
-  { x: 1.95, y: -2.57, up: 0.56, down: 0.56, wide: 0.66 },
-  { x: 2.5, y: -3.3, up: 0.42, down: 0.42, wide: 0.5 },
+  { x: -0.4, y: 0.53, up: 0.72, down: 0.88, wide: 1.72 },
+  { x: 0, y: 0, up: 1.06, down: 1.1, wide: 1.9 },
+  { x: 1.1, y: -1.45, up: 0.9, down: 0.95, wide: 1.55 },
+  { x: 1.95, y: -2.57, up: 0.6, down: 0.6, wide: 0.68 },
+  { x: 2.5, y: -3.3, up: 0.44, down: 0.44, wide: 0.5 },
 ];
 
 export function hock(k: Kit, p: Paints): Piece {
@@ -224,13 +256,13 @@ export function hock(k: Kit, p: Paints): Piece {
   ];
   return joined(
     girder(k, HOCK, p.frame, { lip: 0.06 }),
-    boss(k, p, 0.98, 2.1, p.body),
+    boss(k, p, 1.08, 2.36, p.body),
     ...SIDES.map((s) =>
       k.prism(lever, 0.22, p.frame, { bevel: 0.05, wear: 0.1 }).at(0, 0, s * 0.42),
     ),
     drum(k, 0.2, 1.2, p.cast, 10).at(...PINS.spur),
     drum(k, 0.34, 1.35, p.cast, 14).at(...TOE),
-    k.fine && striped(k, 1.5, 0.34, 0.04, p.yellow).turn(0, 0, -53).at(1.0, -1.35, 0.7),
-    k.fine && striped(k, 1.5, 0.34, 0.04, p.yellow).turn(0, 0, -53).at(1.0, -1.35, -0.7),
+    k.fine && striped(k, 1.5, 0.34, 0.04, p.yellow).turn(0, 0, -53).at(1.0, -1.35, 0.8),
+    k.fine && striped(k, 1.5, 0.34, 0.04, p.yellow).turn(0, 0, -53).at(1.0, -1.35, -0.8),
   );
 }

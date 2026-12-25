@@ -130,6 +130,21 @@ export function boss(k: Kit, p: Paints, radius: number, wide: number, paint: num
   return joined(drum(k, radius, wide, paint, 14), k.fine && face, k.fine && face.copy().flip("z"));
 }
 
+export function turntable(k: Kit, p: Paints, radius: number, teeth = 18): Piece {
+  if (!k.fine) return drum(k, radius, 0.7, p.pale, 14).turn(90, 0, 0).at(0, 0.35, 0);
+  const gear = Array.from({ length: teeth * 2 }, (_, i): P2 => {
+    const a = ((Math.floor(i / 2) + (i % 2 ? 0.5 : 0)) / teeth) * Math.PI * 2;
+    const r = radius * (i % 2 ? 0.9 : 1.04);
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  });
+  return joined(
+    k.prism(gear, 0.3, p.worn, { bevel: 0, wear: 0 }).at(0, 0, -0.15),
+    drum(k, radius * 0.84, 0.36, p.pale, 18).at(0, 0, -0.44),
+    bolted(k, radius * 0.68, 8, radius * 0.075, p.cast)?.at(0, 0, -0.62),
+    drum(k, radius * 0.4, 0.3, p.cast, 14).at(0, 0, -0.74),
+  ).turn(90, 0, 0);
+}
+
 function disc(k: Kit, radius: number, paint: number, sides: number): Piece {
   return k
     .turn(

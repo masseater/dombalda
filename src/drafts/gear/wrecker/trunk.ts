@@ -6,6 +6,7 @@ import { drum, girder, ladder, louvre, rail, rolled, SIDES } from "./parts.ts";
 import type { Station } from "./parts.ts";
 
 export const DATUM: V3 = [-1, 15.8, 0];
+export const GIRTH = 1.26;
 
 const SPINE: readonly Station[] = [
   { x: -6.7, y: 16.7, up: 0.95, down: 1.0, wide: 2.0 },
@@ -120,10 +121,34 @@ export function pelvis(k: Kit, p: Paints): Piece {
     body,
     arm,
     arm.copy().flip("z"),
-    drum(k, 1.2, 7.3, p.cast, 20).at(-1, 14.6, 0),
-    ...SIDES.map((s) => drum(k, 1.75, 0.5, p.deep, 18).at(-1, 14.6, s * 3.25)),
+    drum(k, 1.3, 8.4, p.cast, 20).at(-1, 14.6, 0),
+    ...SIDES.map((s) => drum(k, 1.95, 0.5, p.deep, 18).at(-1, 14.6, s * 3.7)),
     k.turn(k.fine ? SLEW : SLEW.slice(2, 4), p.cast, { sides: 26 }).at(-1, 0, 0),
+  ).grow(1, 1, GIRTH);
+}
+
+function shoulder(k: Kit, p: Paints): Piece {
+  const box = k.prism(
+    [
+      [-0.4, 19.5],
+      [0.7, 20.6],
+      [2.9, 20.9],
+      [4.7, 19.2],
+      [5.4, 16.6],
+      [2.6, 15.4],
+      [0, 17.0],
+    ],
+    1.0,
+    p.body,
+    { bevel: 0.1, wear: 0.22 },
   );
+  return skinned(k, box, { fine: 30 }, (c) => [
+    c.seam([0.9, 20.5], [1.2, 16.4]),
+    c.seam([3.6, 20.2], [3.4, 15.8]),
+    c.rivets([1.4, 20.35], [3.2, 20.45], 6),
+    c.rivets([4.45, 18.9], [5.05, 16.7], 6),
+    c.tape([1.35, 16.6], [3.3, 16.35], 0.42),
+  ]);
 }
 
 export function backbone(k: Kit, p: Paints): Piece {
@@ -164,22 +189,7 @@ export function backbone(k: Kit, p: Paints): Piece {
     ]),
     p.deep,
   );
-  const cheeks = SIDES.map((s) =>
-    k
-      .prism(
-        [
-          [0.8, 19.0],
-          [3.4, 19.2],
-          [4.6, 18.2],
-          [5.0, 16.4],
-          [2.6, 15.8],
-        ],
-        0.36,
-        p.body,
-        { bevel: 0.06, wear: 0.14 },
-      )
-      .at(0, 0, s * 1.72),
-  );
+  const cheeks = SIDES.map((s) => shoulder(k, p).at(0, 0, s * 2.3));
   const lamps = SIDES.map((s) => k.block(0.38, 0.3, 0.1, p.lamp, 0, 0).at(s * 1.05, 1.86, 0.16));
   const grille = joined(
     louvre(k, [2.5, 2.5], 9, p.cast, p.void),
@@ -203,53 +213,81 @@ export function backbone(k: Kit, p: Paints): Piece {
     keel,
     breast,
     ...cheeks,
-    drum(k, 1.0, 4.1, p.frame, 16).at(2.6, 17.8, 0),
-  );
+    drum(k, 1.0, 5.2, p.frame, 16).at(2.6, 17.8, 0),
+  ).grow(1, 1, GIRTH);
 }
 
-function stack(k: Kit, p: Paints, high: number): Piece {
-  const flap = k
-    .turn(
-      [
-        [0, 0],
-        [0.42, 0],
-        [0.42, 0.06],
-        [0, 0.1],
-      ],
-      p.cast,
-      { sides: 12 },
-    )
-    .at(0.42, 0, 0)
-    .turn(0, 0, 48)
-    .at(-0.4, high + 0.04, 0);
+const PIPES = [
+  { x: 2.0, high: 4.4, side: 1, splay: 6, torn: false },
+  { x: 0.5, high: 5.6, side: 1, splay: 15, torn: false },
+  { x: -1.1, high: 6.2, side: 1, splay: 25, torn: false },
+  { x: -2.7, high: 5.4, side: 1, splay: 37, torn: false },
+  { x: 1.8, high: 4.8, side: -1, splay: 7, torn: false },
+  { x: 0.2, high: 6.0, side: -1, splay: 17, torn: false },
+  { x: -1.4, high: 3.1, side: -1, splay: 23, torn: true },
+  { x: -3.0, high: 5.8, side: -1, splay: 35, torn: false },
+] as const;
+const RAKE = 24;
+
+function stack(k: Kit, p: Paints, high: number, torn: boolean): Piece {
+  const r = 0.5;
   const pipe: P2[] = [
-    [0.44, -0.6],
-    [0.44, 0.35],
-    [0.3, 0.45],
-    [0.3, high],
-    [0.36, high],
-    [0.36, high - 0.5],
+    [r, -0.5],
+    [r, high - 0.9],
   ];
-  const shield: P2[] = [
-    [0.46, 0.7],
-    [0.46, high * 0.72],
+  const tip: P2[] = [
+    [r * 1.1, high - 0.96],
+    [r * 1.1, high],
+    [r * 0.84, high],
+    [r * 0.84, high - 0.5],
   ];
+  const guard: P2[] = [
+    [r * 1.34, 0.9],
+    [r * 1.34, high * 0.66],
+  ];
+  const throat = k.turn(
+    [
+      [r * 0.86, 0],
+      [0, 0],
+    ],
+    p.void,
+    { sides: 10 },
+  );
+  const band = (y: number) =>
+    drum(k, r * 1.42, 0.2, p.cast, 12)
+      .turn(90, 0, 0)
+      .at(0, y, 0);
   return joined(
-    k.turn(k.fine ? pipe : pipe.slice(2, 4), p.frame, { sides: 12 }),
-    k.fine && k.turn(shield, p.pipe, { sides: 12, arc: 250 }),
-    k.fine && flap,
+    k.turn(pipe, p.frame, { sides: 12 }),
+    k.turn(k.fine ? tip : tip.slice(0, 2), torn ? p.rust : p.chrome, { sides: 12 }),
+    k.fine && throat.at(0, high - 0.42, 0),
+    k.fine && k.turn(guard, p.pipe, { sides: 12, arc: 230 }).turn(0, 150, 0),
+    k.fine && band(0.8),
+    k.fine && !torn && band(high * 0.68),
   );
 }
 
 export function stacks(k: Kit, p: Paints): Piece {
   return joined(
-    ...(
-      [
-        [-3.4, 18.5, 0.75, 2.5],
-        [-2.2, 18.7, 0.75, 3.1],
-        [-1.0, 18.9, 0.75, 2.75],
-      ] as const
-    ).map(([x, y, z, high]) => stack(k, p, high).turn(0, 0, 24).at(x, y, z)),
+    ...PIPES.map(({ x, high, side, splay, torn }) =>
+      joined(
+        stack(k, p, high, torn)
+          .turn(0, 0, torn ? RAKE + 14 : RAKE)
+          .turn(side * splay, 0, 0)
+          .at(x, 19.1, side * 3.2),
+        k.fine &&
+          k.tube(
+            [
+              [x + 0.7, 15.7, side * 2.2],
+              [x + 0.5, 16.8, side * 2.9],
+              [x + 0.15, 18.8, side * 3.12],
+            ],
+            0.38,
+            p.pipe,
+            { sides: 9, caps: false },
+          ),
+      ),
+    ),
   );
 }
 
@@ -293,21 +331,21 @@ export function house(k: Kit, p: Paints, side: 1 | -1): Piece {
   const walk = k.hull(
     [-3.6, 4.2].map((x): V3[] => [
       [x, 15.55, 3.7],
-      [x, 15.55, 5.0],
-      [x, 15.4, 5.0],
+      [x, 15.55, 4.72],
+      [x, 15.4, 4.72],
       [x, 15.4, 3.7],
     ]),
     p.frame,
     { bevel: 0.03, wear: 0 },
   );
-  const posts: V3[] = [-3.4, -1.5, 0.4, 2.3, 4.0].map((x) => [x, 15.5, 4.9]);
+  const posts: V3[] = [-3.4, -1.5, 0.4, 2.3, 4.0].map((x) => [x, 15.5, 4.64]);
   return joined(
     shell,
     side > 0 ? joined(vent(-2.2, 1.7, 9), vent(-0.2, 1.7, 9)) : vent(2.85, 1.7, 9),
     side > 0 && k.block(1.5, 1.9, 0.08, p.pale, 0.03, 0).turn(-6, 0, 0).at(2.4, 16.85, 3.98),
     walk,
     rail(k, posts, 1.15, p.pale, 0.06),
-  );
+  ).grow(1, 1, GIRTH);
 }
 
 export function tank(k: Kit, p: Paints, side: 1 | -1): Piece {
@@ -346,114 +384,5 @@ export function tank(k: Kit, p: Paints, side: 1 | -1): Piece {
     side > 0
       ? ladder(k, 0.7, 3.4, p.frame).turn(5, 0, 0).at(3.9, 12.0, 3.95)
       : k.fine && drum(k, 0.3, 0.3, p.cast, 12).at(1.4, 14.75, 3.95),
-  );
-}
-
-export function ballast(k: Kit, p: Paints): Piece {
-  const lobe = (side: 1 | -1) =>
-    skinned(
-      k,
-      k.hull(
-        (
-          [
-            [2.0, -8.9, -4.6],
-            [4.5, -8.8, -4.4],
-            [5.7, -8.0, -4.4],
-            [6.2, -6.8, -4.6],
-          ] as const
-        ).map(([z, back, front]): V3[] => [
-          [front, 17.3, z],
-          [back + 0.1, 17.3, z],
-          [back, 14.9, z],
-          [back + 1.1, 13.5, z],
-          [front, 13.5, z],
-        ]),
-        p.body,
-        { bevel: 0.14, wear: 0.36, smooth: 40 },
-      ),
-      { side, face: "rear", frame: [2, 13.5, 6.2, 17.3] },
-      (c) => [
-        c.seam([4.75, 13.6], [4.75, 17.2]),
-        c.rivets([5.0, 16.9], [5.0, 15.0], 5),
-        c.tape([2.1, 14.98], [6.1, 14.98], 0.42),
-        side > 0
-          ? [c.text("旋回範囲内", [3.35, 15.95], 0.4), c.text("立入禁止", [3.35, 15.6], 0.34)]
-          : [c.text("何でも", [3.35, 15.95], 0.44), c.text("喰います", [3.35, 15.58], 0.4)],
-      ],
-    );
-  const lamps = joined(
-    k.block(0.12, 0.46, 1.7, p.void, 0.02, 0).at(-8.86, 16.65, 3.25),
-    ...[2.7, 3.25, 3.8].map((z) => k.block(0.14, 0.32, 0.44, p.lamp, 0.02, 0).at(-8.92, 16.65, z)),
-  );
-  const lug = k.fine
-    ? k.tube(
-        [
-          [-8.3, 17.2, 5.0],
-          [-8.3, 17.62, 5.0],
-          [-7.6, 17.62, 5.0],
-          [-7.6, 17.2, 5.0],
-        ],
-        0.1,
-        p.cast,
-        { sides: 6 },
-      )
-    : null;
-  const own = joined(lamps, lug);
-  return joined(lobe(1), own, lobe(-1).flip("z"), own.copy().flip("z"));
-}
-
-export function crown(k: Kit, p: Paints): Piece {
-  const slab = k.hull(
-    (
-      [
-        [-6.0, -7.1, -4.7],
-        [-5.4, -8.4, -4.5],
-        [-3.8, -9.15, -4.4],
-        [3.8, -9.15, -4.4],
-        [5.4, -8.4, -4.5],
-        [6.0, -7.1, -4.7],
-      ] as const
-    ).map(([z, back, front]): V3[] => [
-      [front, 19.4, z],
-      [back + 0.5, 19.4, z],
-      [back, 18.95, z],
-      [back, 17.35, z],
-      [front, 17.35, z],
-    ]),
-    p.pale,
-    { bevel: 0.12, wear: 0.34, smooth: 40 },
-  );
-  skinned(k, slab, { face: "rear", fine: 44, frame: [-6, 17.35, 6, 19.4] }, (c) => [
-    c.text("丸喰", [-3.55, 18.22], 1.34, { fill: INK, wide: 1.16 }),
-    c.text("解体", [3.55, 18.22], 1.34, { fill: INK, wide: 1.16 }),
-    c.fill(
-      [
-        [-6, 17.35],
-        [6, 17.35],
-        [6, 17.5],
-        [-6, 17.5],
-      ],
-      RED,
-    ),
-    c.text("工業", [5.62, 17.95], 0.34, { fill: INK }),
-    c.rivets([-5.6, 19.1], [5.6, 19.1], 18),
-  ]);
-  return joined(
-    slab,
-    ...SIDES.map(
-      (s) =>
-        k.fine &&
-        k.tube(
-          [
-            [-6.6, 19.3, s * 2.2],
-            [-6.6, 19.85, s * 2.2],
-            [-5.7, 19.85, s * 2.2],
-            [-5.7, 19.3, s * 2.2],
-          ],
-          0.12,
-          p.cast,
-          { sides: 7 },
-        ),
-    ),
-  );
+  ).grow(1, 1, GIRTH);
 }

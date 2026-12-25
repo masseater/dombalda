@@ -4,19 +4,21 @@ import type { Mark } from "#/label/index.ts";
 import { INK, PAPER, skinned } from "./livery.ts";
 import type { Chalk } from "./livery.ts";
 import type { Paints } from "./paints.ts";
-import { boss, drum, girder, SIDES, striped } from "./parts.ts";
+import { boss, drum, girder, SIDES, striped, turntable } from "./parts.ts";
 import type { Station } from "./parts.ts";
 
 export const NECK: V3 = [2.4, 16.6, 0];
 export const NAPE: V3 = [4.5, 19.9, 0];
 export const HEAD: V3 = [7.0, 20.7, 0];
+export const MANE: V3 = [4.4, 22.3, 0];
+export const HOIST = 1.85;
 
 const THROAT: readonly Station[] = [
-  { x: 1.5, y: 15.1, up: 1.0, down: 1.4, wide: 2.3, chop: 0.3 },
-  { x: 2.4, y: 16.6, up: 1.55, down: 1.75, wide: 2.7, chop: 0.4 },
-  { x: 3.5, y: 18.4, up: 1.6, down: 1.7, wide: 2.7, chop: 0.4 },
-  { x: 4.5, y: 19.9, up: 1.35, down: 1.45, wide: 2.5, chop: 0.4 },
-  { x: 4.95, y: 20.6, up: 0.9, down: 1.0, wide: 2.2, chop: 0.3 },
+  { x: 1.5, y: 15.1, up: 1.2, down: 1.5, wide: 3.4, chop: 0.4 },
+  { x: 2.4, y: 16.6, up: 1.95, down: 1.95, wide: 4.0, chop: 0.55 },
+  { x: 3.5, y: 18.4, up: 2.0, down: 1.9, wide: 4.0, chop: 0.6 },
+  { x: 4.5, y: 19.9, up: 1.7, down: 1.6, wide: 3.6, chop: 0.55 },
+  { x: 4.95, y: 20.6, up: 1.1, down: 1.1, wide: 3.1, chop: 0.4 },
 ];
 
 export function neck(k: Kit, p: Paints): Piece {
@@ -24,12 +26,12 @@ export function neck(k: Kit, p: Paints): Piece {
     [0, 1].map((i) =>
       k.hose(
         [
-          [1.4 - i * 0.34, 15.4 + i * 0.3, s * (0.5 + i * 0.3)],
-          [1.0 - i * 0.24, 17.5 + i * 0.3, s * (0.55 + i * 0.32)],
-          [2.0 - i * 0.2, 19.4 + i * 0.32, s * (0.55 + i * 0.3)],
-          [3.6, 20.2 + i * 0.16, s * (0.5 + i * 0.26)],
+          [0.9 - i * 0.34, 16.2 + i * 0.3, s * (0.4 + i * 0.42)],
+          [0.6 - i * 0.24, 17.9 + i * 0.3, s * (0.45 + i * 0.44)],
+          [1.7 - i * 0.2, 19.9 + i * 0.32, s * (0.45 + i * 0.42)],
+          [3.5, 21.0 + i * 0.16, s * (0.42 + i * 0.36)],
         ],
-        0.13,
+        0.19,
         p.rubber,
         9,
       ),
@@ -38,21 +40,21 @@ export function neck(k: Kit, p: Paints): Piece {
   const throat = skinned(k, girder(k, THROAT, p.body), { fine: 28 }, (c) => [
     c.fill(
       [
-        [0.9, 17.55],
-        [4.9, 15.2],
-        [5.2, 15.72],
-        [1.2, 18.07],
+        [0.4, 17.85],
+        [5.2, 15.0],
+        [5.5, 15.52],
+        [0.7, 18.37],
       ],
       PAPER,
     ),
-    c.seam([1.6, 19.1], [5.4, 16.95]),
-    c.rivets([1.75, 18.7], [5.0, 16.85], 8),
-    c.seam([2.6, 20.9], [6.2, 18.85]),
+    c.seam([1.2, 19.35], [5.8, 16.7]),
+    c.rivets([1.5, 18.85], [5.4, 16.6], 9),
+    c.seam([2.3, 21.1], [6.5, 18.7]),
   ]);
   return joined(
     throat,
-    boss(k, p, 1.2, 3.1, p.frame).at(...NECK),
-    ...SIDES.map((s) => drum(k, 0.6, 0.5, p.frame, 14).at(4.95, 18.2, s * 1.45)),
+    boss(k, p, 1.3, 4.4, p.frame).at(...NECK),
+    ...SIDES.map((s) => drum(k, 0.6, 0.7, p.frame, 14).at(5.15, 18.1, s * 2.0)),
     ...(k.fine ? hoses : []),
   );
 }
@@ -65,24 +67,44 @@ const square = (x: number, y: number, high: number, wide: number): V3[] => [
 ];
 
 const CREST: readonly Station[] = [
-  { x: 3.1, y: 19.9, up: 0.85, down: 0.8, wide: 1.9, chop: 0.3 },
-  { x: 4.3, y: 20.35, up: 1.3, down: 1.3, wide: 2.3, chop: 0.35 },
-  { x: 5.6, y: 20.65, up: 1.25, down: 1.25, wide: 2.3, chop: 0.35 },
-  { x: 6.5, y: 20.7, up: 1.15, down: 1.15, wide: 2.3, chop: 0.35 },
+  { x: 3.0, y: 20.0, up: 1.15, down: 0.9, wide: 2.8, chop: 0.4 },
+  { x: 4.3, y: 20.4, up: 1.75, down: 1.45, wide: 3.4, chop: 0.55 },
+  { x: 5.6, y: 20.65, up: 1.65, down: 1.4, wide: 3.4, chop: 0.55 },
+  { x: 6.5, y: 20.7, up: 1.45, down: 1.3, wide: 3.1, chop: 0.5 },
 ];
 
 export function sleeve(k: Kit, p: Paints): Piece {
-  const collar = k.hull([square(6.15, 20.7, 2.5, 2.5), square(6.7, 20.7, 2.5, 2.5)], p.pale, {
-    bevel: 0.07,
+  const collar = k.hull([square(6.15, 20.75, 3.0, 3.3), square(6.75, 20.75, 3.0, 3.3)], p.pale, {
+    bevel: 0.08,
     wear: 0.12,
   });
-  return joined(girder(k, CREST, p.body), collar, boss(k, p, 1.05, 2.95, p.frame).at(...NAPE));
+  const lugs = SIDES.map((s) =>
+    k
+      .prism(
+        [
+          [-1.0, -0.5],
+          [0.9, -0.5],
+          [0.35, 0.95],
+          [-0.35, 0.95],
+        ],
+        0.24,
+        p.deep,
+        { bevel: 0.04, wear: 0 },
+      )
+      .at(MANE[0], MANE[1] - 0.55, s * (HOIST - 0.75)),
+  );
+  return joined(
+    girder(k, CREST, p.body),
+    collar,
+    ...lugs,
+    boss(k, p, 1.15, 3.9, p.frame).at(...NAPE),
+  );
 }
 
 export const STAGE = 3.2;
 
 export function telescope(k: Kit, p: Paints, nth: number): Piece {
-  const size = 1.72 - nth * 0.24;
+  const size = 2.1 - nth * 0.3;
   const paint = nth % 2 ? p.body : p.pale;
   return joined(
     k.hull([square(-STAGE + 0.2, 0, size, size), square(0, 0, size, size)], paint, {
@@ -215,6 +237,7 @@ function segment(
     fork(0.72),
     fork(-0.72),
     knuckle(k, p, up[0] * 1.95, wide[0] * 0.36).at(from[0], from[1], 0),
+    turntable(k, p, wide[0] * 0.56, 16).at(from[0], from[1] + up[0] * 0.98, 0),
     k.fine && pipes(k, p, at),
     board(1),
     board(-1)?.flip("z"),
@@ -235,9 +258,9 @@ export function tailOne(k: Kit, p: Paints): Piece {
     {
       from: TAIL[0]!,
       to: TAIL[1]!,
-      up: [1.5, 1.0],
-      down: [1.55, 1.05],
-      wide: [2.3, 1.75],
+      up: [2.0, 1.35],
+      down: [2.1, 1.4],
+      wide: [3.3, 2.35],
       paint: p.body,
     },
     (c) => [
@@ -264,9 +287,9 @@ export function tailTwo(k: Kit, p: Paints): Piece {
     {
       from: TAIL[1]!,
       to: TAIL[2]!,
-      up: [1.0, 0.7],
-      down: [1.05, 0.72],
-      wide: [1.7, 1.35],
+      up: [1.35, 0.95],
+      down: [1.4, 0.95],
+      wide: [2.25, 1.65],
       paint: p.pale,
     },
     (c) => [
@@ -288,16 +311,17 @@ export function tailThree(k: Kit, p: Paints): Piece {
       {
         from: TAIL[2]!,
         to: TAIL[3]!,
-        up: [0.7, 0.45],
-        down: [0.72, 0.45],
-        wide: [1.3, 1.0],
+        up: [0.95, 0.6],
+        down: [0.95, 0.6],
+        wide: [1.6, 1.2],
         paint: p.body,
       },
       (c) => [c.seam([-22.6, 15.9], [-22.6, 17.9]), c.seam([-24.6, 15.9], [-24.6, 17.9])],
     ),
-    ...SIDES.map((s) => striped(k, 2.0, 0.78, 0.05, p.yellow).at(x + 1.6, y + 0.05, s * 0.54)),
-    drum(k, 0.75, 0.4, p.cast, 18).at(x, y, 0),
-    drum(k, 0.3, 1.2, p.frame, 12).at(x, y, 0),
+    ...SIDES.map((s) => striped(k, 2.2, 1.0, 0.05, p.yellow).at(x + 1.7, y + 0.05, s * 0.66)),
+    drum(k, 0.9, 0.44, p.cast, 18).at(x, y, 0),
+    drum(k, 0.36, 1.45, p.frame, 12).at(x, y, 0),
+    k.block(0.34, 0.5, 0.74, p.lamp, 0, 0).at(x + 0.5, y + 0.86, 0),
   );
 }
 
@@ -319,7 +343,7 @@ export function wreckingBall(k: Kit, p: Paints): { chain: Piece; ball: Piece; dr
   const chain = k.fine
     ? joined(...[-0.95, -1.45, -1.95, -2.45].map((y, i) => link(y, i % 2 ? 90 : 0)))
     : k.rod([0, -0.4, 0], [0, -drop, 0], 0.16, p.cast, 4);
-  const r = 1.75;
+  const r = 2.15;
   const round = Array.from({ length: 9 }, (_, i): P2 => {
     const a = (-90 + (i / 8) * 180) * (Math.PI / 180);
     return [Math.cos(a) * r, Math.sin(a) * r];
