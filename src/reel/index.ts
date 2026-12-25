@@ -5,3 +5,5 @@ export type { Track } from "./eye-track.ts";
 export { Rehearsal, trialOf } from "./rehearsal.ts";
 export type { Drama } from "./rehearsal.ts";
 export type { Shown } from "./shown.ts";
+export { STORYBOARD } from "./storyboard.ts";
+export type { Cut } from "./storyboard.ts";
