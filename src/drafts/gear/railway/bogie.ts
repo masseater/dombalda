@@ -1,6 +1,6 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece } from "#/forge/index.ts";
-import { railPaints } from "./rail-paints.ts";
+import { railPaints } from "./paints.ts";
 
 const AXLE = 0.95;
 const WHEEL = 0.55;
@@ -39,11 +39,10 @@ function wheel(k: Kit, seen: boolean): Piece {
     [0.2, 0],
     [0, -0.02],
   ];
-  const sides = 14;
   return joined(
-    k.turn(rim, tread, { sides }),
-    k.turn(web, iron, { sides: 12 }),
-    seen && k.turn(back, iron, { sides: 12 }).flip("y").at(0, -0.1, 0),
+    k.turn(rim, tread, { sides: 13 }),
+    k.turn(web, iron, { sides: 9 }),
+    seen && k.turn(back, iron, { sides: 9 }).flip("y").at(0, -0.1, 0),
   ).turn(90, 0, 0);
 }
 
@@ -63,8 +62,8 @@ function box(k: Kit): Piece {
   ];
   return joined(
     k.block(0.46, 0.42, 0.34, frame, 0, 0).at(0, WHEEL, 1.42),
-    k.turn(spring, grime, { sides: 8 }).at(-0.02, WHEEL + 0.18, 1.42),
-    k.turn(cap, iron, { sides: 10 }).turn(90, 0, 0).at(0, WHEEL, 1.59),
+    k.turn(spring, grime, { sides: 6 }).at(-0.02, WHEEL + 0.18, 1.42),
+    k.turn(cap, iron, { sides: 8 }).turn(90, 0, 0).at(0, WHEEL, 1.59),
   );
 }
 
@@ -91,7 +90,7 @@ export function bogie(k: Kit, seen = false): Piece {
     k.prism(FRAME, 0.26, frame, { bevel: 0, wear: 0.08, smooth: 20 }).at(0, 0, 1.42),
     ...[-1, 1].map((s) => box(k).at(s * AXLE, 0, 0)),
     ...[-1, 1].map((s) => wheel(k, seen).at(s * AXLE, WHEEL, 0.94)),
-    k.turn(bellows, rubber, { sides: 12 }).at(0, 0.88, 1.36),
+    k.turn(bellows, rubber, { sides: 9 }).at(0, 0.88, 1.36),
     k.rod([-0.95, 1.12, 1.66], [0.35, 1.12, 1.66], 0.075, grime, 6),
     k.rod([0.3, 1.12, 1.66], [0.95, 1.12, 1.66], 0.045, mark, 5),
     k.block(0.12, 0.5, 0.1, frame, 0, 0).at(1.66, 0.62, 1.38),
@@ -114,4 +113,22 @@ export function bogie(k: Kit, seen = false): Piece {
     ...[-1, 1].map((e) => k.block(0.34, 0.16, 0.3, iron, 0, 0).at(s * 1.56, 0.46, e)),
   ]);
   return joined(both, ...middle);
+}
+
+export function wheelset(k: Kit): Piece {
+  const { iron, grime } = railPaints(k);
+  if (!k.fine) return k.rod([0, 0, -1.1], [0, 0, 1.1], 0.5, iron, 10);
+  const near = wheel(k, true).at(0, 0, 0.94);
+  const gear: readonly P2[] = [
+    [0.1, -0.24],
+    [0.36, -0.2],
+    [0.36, 0.2],
+    [0.1, 0.24],
+  ];
+  return joined(
+    near,
+    near.copy().flip("z"),
+    k.rod([0, 0, -1.45], [0, 0, 1.45], 0.1, iron, 7),
+    k.turn(gear, grime, { sides: 11 }).turn(90, 0, 0).at(0, 0, 0.2),
+  );
 }

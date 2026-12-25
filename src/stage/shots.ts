@@ -1,20 +1,28 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import type { Effects } from "#/effects/index.ts";
+import { ease, mix } from "#/math.ts";
 import type { Side, ZoneState } from "#/rules/index.ts";
 import type { Piles } from "./litter.ts";
 
 const CARS = 6;
 const COUPLED = 20.4;
+const HALF = 9.75;
+const THROAT = 11.5;
+const MOUTH = 9.4;
+const ROAD = 2.4;
+const GLIDE = 40;
 
 const [at, turn, one] = [new Vector3(), new Quaternion(), new Vector3()];
 const lean = new Euler();
 const matrix = new Matrix4();
+const heightAt = (along: number) => mix(MOUTH, ROAD, ease((along - THROAT - 4) / GLIDE));
 
 export class Shots {
   readonly #piles: Piles;
   readonly #effects: Effects;
   readonly #own: Side;
   readonly #landed = new Set<number>();
+  #beat = 0;
 
   constructor(piles: Piles, effects: Effects, own: Side) {
     this.#piles = piles;
@@ -23,10 +31,15 @@ export class Shots {
   }
 
   show(zones: readonly ZoneState[], tick: number, size: (by: number) => number): void {
+    const beat = Math.floor(tick);
+    const fresh = beat !== this.#beat;
+    this.#beat = beat;
     for (const zone of zones) {
       const foe = zone.side !== this.#own;
       if (zone.zone === "crate") this.#thrown(zone, tick, foe, size(zone.by));
-      if (zone.zone === "express") this.#passing(zone, tick, foe, size(zone.by));
+      if (zone.zone !== "express") continue;
+      const front = this.#passing(zone, tick, foe, size(zone.by));
+      if (fresh && front > 0) this.#raked(zone, beat, front, size(zone.by));
     }
     for (const id of this.#landed)
       if (!zones.some((zone) => zone.id === id)) this.#landed.delete(id);
@@ -47,32 +60,57 @@ export class Shots {
     this.#effects.trail(zone, at, 2.4 * size, "dust");
   }
 
-  #passing(zone: ZoneState, tick: number, foe: boolean, size: number): void {
+  #passing(zone: ZoneState, tick: number, foe: boolean, size: number): number {
     const share = (tick - zone.born - zone.arm) / Math.max(1, zone.last - zone.arm);
-    if (share < 0) return;
+    if (share < 0) return 0;
     const [c, s] = [Math.cos(zone.face), Math.sin(zone.face)];
-    const nose = zone.size * share * 1.35;
+    const throat = THROAT * size;
+    const nose = throat + zone.size * share * 1.45;
     for (let n = 0; n < CARS; n++) {
-      const along = nose - n * COUPLED * size;
-      if (along < -6 || along > zone.size + 14) continue;
-      at.set(zone.x + c * along, 2.4 * size, zone.z + s * along);
-      lean.set(0, -zone.face, Math.sin(tick * 1.9 + n) * 0.012, "YXZ");
-      matrix.compose(at, turn.setFromEuler(lean), one.setScalar(size));
-      this.#piles.of("kanjo-shot", foe).put(matrix);
+      const front = nose - n * COUPLED * size;
+      const rear = Math.max(front - 2 * HALF * size, throat);
+      if (front - rear < size || rear > zone.size + 14) continue;
+      const [low, high] = [heightAt(front / size) * size, heightAt(rear / size) * size];
+      const along = (front + rear) / 2;
+      const sway = Math.sin(tick * 1.9 + n) * 0.012;
+      at.set(zone.x + c * along, (low + high) / 2, zone.z + s * along);
+      lean.set(sway, -zone.face, Math.atan2(low - high, front - rear), "YXZ");
+      one.set((front - rear) / (2 * HALF), size, size);
+      matrix.compose(at, turn.setFromEuler(lean), one);
+      this.#piles.of(n ? "kanjo-coach" : "kanjo-shot", foe).put(matrix);
     }
-    const front = Math.min(nose, zone.size);
-    const [x, z] = [zone.x + c * front, zone.z + s * front];
-    this.#effects.sparks({
-      x,
-      y: 1,
-      z,
-      dirX: -c,
-      dirY: 0.5,
-      dirZ: -s,
-      speed: 40,
-      count: 6,
-      size: 1,
+    return nose;
+  }
+
+  #raked(zone: ZoneState, beat: number, nose: number, size: number): void {
+    const [c, s] = [Math.cos(zone.face), Math.sin(zone.face)];
+    const landed = (THROAT + GLIDE * 0.8) * size;
+    const rear = nose - CARS * COUPLED * size;
+    const spot = (along: number, aside: number) => ({
+      x: zone.x + c * along - s * aside,
+      z: zone.z + s * along + c * aside,
     });
-    this.#effects.puff({ x, y: 3, z, size: 9, driftX: c * 8, driftZ: s * 8 });
+    const front = Math.min(nose, zone.size);
+    if (nose > landed && nose < zone.size + 30) {
+      const heading = { dirX: -c, dirY: 0.5, dirZ: -s, spread: 0.6, speed: 48 };
+      for (const side of [-1.9, 1.9])
+        this.#effects.sparks({ ...spot(front, side * size), y: 0.8, ...heading, count: 8, size });
+      this.#effects.scar({ ...spot(front, 0), size: 9 * size, face: zone.face, kind: "drag" });
+    }
+    for (const n of [0, 1, 2]) {
+      const along = nose - (n * 1.7 + (beat % 2) * 0.85) * COUPLED * size;
+      if (along < landed || along < rear || along > zone.size) continue;
+      const side = ((beat + n) % 2 ? 1 : -1) * 3.6 * size;
+      this.#effects.puff({
+        ...spot(along, side),
+        y: 2,
+        size: 7.5 * size,
+        driftX: c * 16 - s * side,
+        driftY: 3,
+        driftZ: s * 16 + c * side,
+        secs: 1.5,
+        tone: "earth",
+      });
+    }
   }
 }

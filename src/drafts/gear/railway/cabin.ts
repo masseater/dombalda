@@ -1,6 +1,6 @@
 import type { Kit, Piece } from "#/forge/index.ts";
 import type { Mark } from "#/label/index.ts";
-import { railPaints } from "./rail-paints.ts";
+import { railPaints } from "./paints.ts";
 
 const POSTERS = ["#c8412f", "#e9e2cf", "#2d6b58", "#e0a02c", "#efeae0", "#27384a"];
 const FINE = 72;

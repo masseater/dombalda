@@ -1,6 +1,6 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece } from "#/forge/index.ts";
-import { railPaints } from "./rail-paints.ts";
+import { railPaints } from "./paints.ts";
 
 export function inverter(k: Kit, long: number): Piece {
   const p = railPaints(k);

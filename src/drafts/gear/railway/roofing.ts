@@ -1,6 +1,6 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
-import { railPaints } from "./rail-paints.ts";
+import { railPaints } from "./paints.ts";
 
 function fan(k: Kit, radius: number): Piece {
   const p = railPaints(k);

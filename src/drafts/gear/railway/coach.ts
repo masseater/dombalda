@@ -1,7 +1,7 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
 import { cabin } from "./cabin.ts";
-import { railPaints } from "./rail-paints.ts";
+import { railPaints } from "./paints.ts";
 
 export const SHELL = { half: 2.4, floor: -1.45, eave: 1.62, top: 2.42, rail: -2.9, fold: 0.5 };
 

@@ -1,14 +1,16 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
-import { railPaints } from "./rail-paints.ts";
+import { talon } from "./claw.ts";
+import { railPaints } from "./paints.ts";
 
-function hooded(k: Kit, radius: number): Piece {
+const lensOf = (radius: number): readonly P2[] => [
+  [radius, 0],
+  [radius * 0.8, 0.1],
+  [0, 0.16],
+];
+
+function hooded(k: Kit, radius: number, lit = true): Piece {
   const p = railPaints(k);
-  const lens: readonly P2[] = [
-    [radius, 0],
-    [radius * 0.8, 0.1],
-    [0, 0.16],
-  ];
   const hood: readonly P2[] = [
     [radius + 0.05, 0],
     [radius + 0.09, 0.62],
@@ -16,7 +18,7 @@ function hooded(k: Kit, radius: number): Piece {
     [radius, 0],
   ];
   return joined(
-    k.turn(lens, p.lamp, { sides: 12 }),
+    k.turn(lensOf(radius), lit ? p.lamp : p.glass, { sides: 12 }),
     k.fine && k.turn(hood, p.trim, { sides: 12, arc: 210 }).turn(0, -105, 0),
   ).turn(0, 0, -90);
 }
@@ -38,7 +40,7 @@ export function crossing(k: Kit): Piece {
         k.block(0.12, 5.2, 0.56, p.mark, 0, 0).turn(turn, 0, 0).at(0.16, 2.6, 0),
       ),
       k.block(0.24, 4.6, 0.26, p.second, 0, 0).at(0, 2.1, 0),
-      k.block(0.3, 0.8, 2.7, p.lamp, 0, 0).at(0, 0.66, 0),
+      k.block(0.2, 0.9, 2.8, p.trim, 0, 0).at(0, 0.66, 0),
     );
   const arm = (turn: number) => {
     const long = 5.2;
@@ -57,11 +59,23 @@ export function crossing(k: Kit): Piece {
     k.fine && k.tube(ring, 0.06, p.frame, { sides: 6 }).at(0, 1.0, 0),
     k.block(0.2, 0.9, 0.9, p.trim, 0.04).at(0.02, 0.66, 0.95),
     k.block(0.2, 0.9, 0.9, p.trim, 0.04).at(0.02, 0.66, -0.95),
-    hooded(k, 0.36).at(0.13, 0.66, 0.95),
-    hooded(k, 0.36).at(0.13, 0.66, -0.95),
-    hooded(k, 0.36).flip("x").at(-0.09, 0.66, 0.95),
-    hooded(k, 0.36).flip("x").at(-0.09, 0.66, -0.95),
+    ...[-WINK.side, WINK.side].flatMap((z) => [
+      hooded(k, WINK.radius, false).at(0.13, WINK.high, z),
+      hooded(k, WINK.radius, false).flip("x").at(-0.09, WINK.high, z),
+    ]),
   );
+}
+
+export const WINK = { radius: 0.4, high: 0.66, side: 0.95 };
+
+export function winker(k: Kit): Piece {
+  const { lamp } = railPaints(k);
+  const lens = () =>
+    k
+      .turn(lensOf(WINK.radius * 0.97), lamp, { sides: 12 })
+      .turn(0, 0, -90)
+      .at(0.15, 0, 0);
+  return joined(lens(), lens().flip("x"));
 }
 
 export function signal(k: Kit, lamps: number): Piece {
@@ -136,17 +150,59 @@ export function gantry(k: Kit): Piece {
     for (let n = 0; n < 4; n++) line.push([0.18, 0.08 + n * 0.14], [0.08, 0.14 + n * 0.14]);
     line.push([0.06, 0.66], [0, 0.66]);
     return k
-      .turn(line, p.insulator, { sides: 10, smooth: 8 })
+      .turn(line, p.insulator, { sides: 8, smooth: 8 })
       .turn(0, 0, turn)
       .at(...at);
   };
   return joined(
-    k.lattice([0, 0, 0], [0, 6.4, 0], 0.7, 0.7, p.frame, { bays: 6, chord: 0.11, brace: 0.07 }),
+    k.lattice([0, 0, 0], [0, 6.4, 0], 0.7, 0.7, p.frame, { bays: 4, chord: 0.12, brace: 0.08 }),
     k.rod([0, 5.7, 0], [-3.4, 6.3, 0], 0.08, p.tread, 8),
     k.rod([0, 4.5, 0], [-3.0, 6.1, 0], 0.07, p.tread, 8),
     k.rod([-3.4, 6.3, 0], [-3.9, 5.4, 0], 0.05, p.tread, 6),
     k.fine && shed([-0.6, 5.76, 0], 80),
     k.fine && shed([-0.6, 4.8, 0], 62),
     k.fine && k.cable([-3.7, 5.5, 0], [-6.4, 3.4, 1.2], 0.5, 0.05, p.copper),
+  );
+}
+
+export function railTail(k: Kit): Piece {
+  const p = railPaints(k);
+  const rail = (path: readonly P2[], yaw: number, tilt: number, at: V3) =>
+    talon(k, path, 0.92, p.iron)
+      .flip("x")
+      .turn(tilt, 0, 0)
+      .turn(0, yaw, 0)
+      .at(...at);
+  const long: readonly P2[] = [
+    [-0.8, 0],
+    [1.6, 0.1],
+    [4.0, 0.9],
+    [6.2, 2.7],
+    [7.6, 5.2],
+  ];
+  const middle: readonly P2[] = [
+    [-0.8, 0],
+    [1.4, 0.1],
+    [3.4, 0.5],
+    [5.4, 1.5],
+    [6.8, 3.3],
+  ];
+  const short: readonly P2[] = [
+    [-0.8, 0],
+    [1.2, 0],
+    [2.8, -0.3],
+    [4.4, -0.2],
+    [5.6, 0.7],
+  ];
+  const tie = (x: number, y: number, turn: number) =>
+    k.block(0.7, 0.42, 3.1, p.sleeper, 0.05).turn(0, turn, 18).at(x, y, 0);
+  return joined(
+    rail(long, 5, 0, [0, 1.0, 0.7]),
+    rail(middle, -9, 8, [0, 0.9, -0.7]),
+    rail(middle, 24, -26, [0.1, 0.2, 1.2]),
+    rail(short, -27, 24, [0.1, 0, -1.2]),
+    k.fine && rail(short, 6, -12, [0.1, -0.9, 0.2]),
+    tie(-2.3, 1.15, 8),
+    k.fine && tie(-3.7, 1.55, -14),
   );
 }

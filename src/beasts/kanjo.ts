@@ -129,8 +129,8 @@ const LOOP: Moves = {
 const EXPRESS: Moves = {
   grip: "0:0 0.1:1 1.6:1 2.02:0",
   x: "0:0 0.3:-5:out 0.53:-6.5 0.62:10.5:in 0.74:12 0.84:9.5 1.45:8 1.56:3:out 2.02:2",
-  y: "0:18 0.3:24:out 0.53:25.5 0.62:11:in 0.74:9 0.84:10 1.45:9.4 1.58:14 2.02:18",
-  pitch: "0:0 0.3:0.6:out 0.53:0.7 0.62:-0.1:in 0.74:-0.16 0.86:0 1.45:0 1.56:0.26 2.02:0",
+  y: "0:18 0.3:24:out 0.53:25.5 0.62:11:in 0.74:8.4 0.84:9.2 1.45:8.8 1.58:14 2.02:18",
+  pitch: "0:0 0.3:0.6:out 0.53:0.7 0.62:-0.1:in 0.74:-0.2 0.86:-0.1 1.45:-0.08 1.56:0.26 2.02:0",
   up: "0:0.1 0.3:0.6:out 0.53:0.95 0.62:0.9 0.72:1.05:out 1.45:1 1.56:0.4 1.8:0.1",
   low: "0:0.15 0.3:0.6:out 0.53:0.85 0.62:0.8 0.72:0.95:out 1.45:0.9 1.56:0.4 1.8:0.15",
   horn: "0:0.5 0.2:1 1.6:1 2.02:0.6",
@@ -206,13 +206,13 @@ const NECK = 3;
 const STAND = 2.9;
 const GAP = 1;
 const POINTS = 74;
-const LONG = 50.8;
+const LONG = 51.1;
 const TIGHT = 9.5;
 const WAVE = 42;
-const WEAVE = 3.6;
+const WEAVE = 4.4;
 const FALL = 260;
 const JAWS = { up: 0.1222, low: 0.2618 };
-const FANG = 8.8;
+const FANG = 11.4;
 const COILED: readonly (readonly [number, number])[] = [
   [-3.6, 6.7],
   [-7.6, 9.6],
@@ -273,7 +273,7 @@ const bent = new Euler();
 const spun = new Quaternion();
 const heading = (yaw: number, pitch: number) =>
   new Vector3(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw));
-const sizeAt = (s: number) => mix(1, 0.62, ease((s - 22) / 27));
+const sizeAt = (s: number) => mix(1.1, 0.67, ease((s - 18) / 34));
 
 interface Horn {
   hip: string;
@@ -314,7 +314,7 @@ class Kanjo implements Motion {
   readonly #horns: readonly Horn[];
   readonly #fins: readonly Fin[];
   readonly #hands: readonly Hand[];
-  readonly #whiskers: readonly Lash[];
+  readonly #hair: readonly Lash[];
   readonly #root = new Vector3();
   readonly #look = new Vector3();
   readonly #near = new Vector3();
@@ -345,7 +345,7 @@ class Kanjo implements Motion {
     this.#effects = effects;
     this.#cars = new Cars(rig, "head", TRAIN, NECK);
     this.#horns = SIDES.map(([side, s]) => {
-      const lean = (s * 27 * Math.PI) / 180;
+      const lean = (s * 32 * Math.PI) / 180;
       const axis = new Vector3(0, -Math.sin(lean), Math.cos(lean));
       axis.applyAxisAngle(new Vector3(0, 0, 1), JAWS.up);
       return { hip: `hip${side}`, knee: `knee${side}`, bow: `bow${side}`, axis };
@@ -371,7 +371,12 @@ class Kanjo implements Motion {
       wait: 0.5,
     }));
     const lashing = { stiff: 130, damp: 0.24, slack: 0.86, heavy: 26 };
-    this.#whiskers = SIDES.map(([side]) => new Lash(rig, `wis${side}`, lashing));
+    const hanging = { stiff: 70, damp: 0.2, slack: 0.8, heavy: 40 };
+    this.#hair = SIDES.flatMap(([side]) => [
+      new Lash(rig, `wis${side}`, lashing),
+      new Lash(rig, `mane${side}`, hanging),
+      new Lash(rig, `lock${side}`, hanging),
+    ]);
     rig.spread(95);
   }
 
@@ -379,7 +384,7 @@ class Kanjo implements Motion {
     this.#laid = false;
     this.#ease.reset();
     this.#head.stop();
-    for (const lash of this.#whiskers) lash.reset();
+    for (const lash of this.#hair) lash.reset();
   }
 
   flinch(face: number, power: number): void {
@@ -463,8 +468,8 @@ class Kanjo implements Motion {
     const short = 1 - parts / 10;
     const breath = Math.sin(this.#secs * 1.9);
     const beat = (this.#ran / WAVE) * TAU;
-    pose.x = mix(2.4 + 0.5 * Math.sin(this.#secs * 0.8), 10.5, run);
-    pose.y = mix(20.4 - short * 4.5 + breath * 0.35, 12.4 - short * 2, run) + proud * 1.4;
+    pose.x = mix(2.4 + 0.5 * Math.sin(this.#secs * 0.8), 9, run);
+    pose.y = mix(20.4 - short * 4.5 + breath * 0.35, 14.8 - short * 2.4, run) + proud * 1.4;
     pose.y += going * 0.9 * Math.sin(beat * 2);
     pose.z = 1.2 * Math.sin(this.#secs * 0.63) * (1 - going) - going * 1.6 * Math.sin(beat + 0.6);
     pose.pitch = -0.05 - run * 0.06 + breath * 0.02 + going * 0.05 * Math.cos(beat * 2);
@@ -474,7 +479,7 @@ class Kanjo implements Motion {
     pose.up = 0.09 + 0.04 * breath + run * 0.12 + proud * 0.07;
     pose.low = 0.15 + 0.05 * breath + run * 0.2 + proud * 0.12;
     pose.horn = mix(0.62, 0.34, run) + proud * 0.38;
-    pose.bristle = proud * 0.8 + 0.06 * breath;
+    pose.bristle = Math.max(proud * 0.8, run * 0.4) + 0.06 * breath;
     pose.lead = mix(5.5, 8.5, run);
     pose.rise = mix(0.45, 0.25, run);
     if (scene === "calm") this.#scans(stance, pose, 1 - run * 0.7, secs);
@@ -767,7 +772,7 @@ class Kanjo implements Motion {
     const root = inward(stance, this.#trail.front, new Vector3());
     const wide = this.#weave * Math.cos((this.#ran / WAVE) * TAU) * (TAU / WAVE);
     const foot = {
-      at: root.clone().setY(root.y + STAND),
+      at: root.clone().setY(root.y + STAND * sizeAt(0)),
       way: heading(this.#way + Math.atan(wide) - face, pose.rise),
     };
     const back = Math.atan2(lead.at.z - root.z, lead.at.x - root.x);
@@ -891,7 +896,7 @@ class Kanjo implements Motion {
 
   #beard(stance: Stance, speed: number, secs: number): void {
     const wind = clamp(speed / 40, 0, 1.2);
-    for (const lash of this.#whiskers)
+    for (const lash of this.#hair)
       lash.swing(
         (at, into) => outward(stance, at, into),
         (at, into) => inward(stance, at, into),
@@ -1142,13 +1147,20 @@ class Kanjo implements Motion {
     }
   }
 
-  #lamps({ fallen }: Stance): void {
+  #lamps({ fallen, full }: Stance): void {
     const { bright } = this.#rig.coat;
     if (this.#head.scene === "dead") {
       const flicker = Math.sin(fallen * 53) + Math.sin(fallen * 31) > fallen * 2.2 - 0.6 ? 1 : 0.05;
       bright.value = fallen > 1.3 ? 0 : flicker;
     } else if (this.#head.scene === "stun") bright.value = Math.sin(this.#secs * 47) > 0 ? 1 : 0.2;
     else bright.value = 1;
+    const { bones } = this.#rig;
+    const warns = this.#head.scene === "a" || this.#head.scene === "ult" || full >= 0.75;
+    const beat = Math.sin(this.#secs * 7.5) > 0;
+    SIDES.forEach(([side, s]) => {
+      const lit = warns && this.#head.scene !== "dead" && beat === s > 0;
+      bones[`wink${side}`]!.scale.setScalar(lit ? 1 : 0.001);
+    });
   }
 }
 

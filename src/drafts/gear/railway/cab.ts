@@ -2,7 +2,7 @@ import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
 import { flank, SHELL } from "./coach.ts";
 import { coupler, hose } from "./coupler.ts";
-import { railPaints } from "./rail-paints.ts";
+import { railPaints } from "./paints.ts";
 
 export const CAB = {
   rear: 0.85,
@@ -143,6 +143,19 @@ function eye(k: Kit): Piece {
           )
           .turn(0, 0, -90),
     ).at(0, y, z);
+  const pod: readonly P2[] = [
+    [0.36, -0.5],
+    [0.6, -0.1],
+    [0.6, 0.16],
+    [0.5, 0.16],
+  ];
+  const temple = joined(
+    lamp(0, 0, 0.5, p.lamp),
+    k.turn(pod, p.trim, { sides: 14 }).turn(0, 0, -90),
+    k.block(1.7, 0.2, 0.34, p.trim, 0, 0).turn(0, 0, -14).at(-0.35, 0.62, 0),
+  )
+    .turn(0, -58, 0)
+    .at(-0.62, 0.8, 2.36);
   const across = (outline: P2[], depth: number, paint: number, wear = 0) =>
     k.prism(outline, depth, paint, { bevel: 0, wear, smooth: 10 }).turn(0, 90, 0).flip("z");
   const socket: P2[] = [
@@ -169,9 +182,10 @@ function eye(k: Kit): Piece {
   ];
   return joined(
     across(socket, 0.12, p.grime).at(-0.12, 0, 0),
-    lamp(0.76, 1.6, 0.37, p.lamp),
-    lamp(0.62, 0.98, 0.2, p.beam),
-    k.fine && k.rod([0.27, 0.4, 1.56], [0.27, 1.1, 1.66], 0.045, p.trim, 5),
+    lamp(0.78, 1.66, 0.46, p.lamp),
+    lamp(0.6, 0.92, 0.25, p.beam),
+    k.fine && k.rod([0.3, 0.34, 1.6], [0.3, 1.2, 1.74], 0.05, p.trim, 5),
+    temple,
     across(brow, 0.62, p.trim, 0.1).at(0.16, 0, 0),
     across(lid, 0.4, p.first, 0.1).at(0.14, 0, 0),
   );
@@ -194,10 +208,28 @@ export function skull(k: Kit): Piece {
       own,
       own.copy().flip("z"),
     );
+  const marker = (s: number) =>
+    joined(
+      k.block(0.34, 0.42, 0.62, p.trim, 0, 0),
+      k
+        .turn(
+          [
+            [0.17, 0],
+            [0.1, 0.07],
+            [0, 0.09],
+          ],
+          p.lamp,
+          { sides: 9 },
+        )
+        .turn(0, 0, 90)
+        .at(-0.17, 0, 0),
+    ).at(CAB.rear + 0.7, 1.86, s * 1.72);
   return joined(
     own,
     own.copy().flip("z"),
     back,
+    marker(1),
+    marker(-1),
     k.block(long + 0.4, 0.16, 4.3, p.floor, 0, 0).at(x, SHELL.floor + 0.1, 0),
     k.block(0.1, 2.1, 1.5, p.trim, 0, 0).at(CAB.rear + 0.58, -0.25, 0),
     k.block(1.6, 0.05, 0.5, p.beam, 0, 0).at(x, 1.62, 0),
@@ -301,11 +333,11 @@ export function upperJaw(k: Kit): Piece {
       from: [7.3, -0.18, z - 0.07],
       to: [9.0, -0.18, z - 0.07],
       count: 3,
-      long: [0.4, 0.85],
+      long: [0.6, 1.1],
       down: true,
     }),
   );
-  const lid = k.loft([lidOf(split, 1), lidOf(8.3, 1), lidOf(9.0, 0.8)], p.roof, {
+  const lid = k.loft([lidOf(split, 1), lidOf(8.3, 1), lidOf(9.0, 0.8)], p.second, {
     smooth: 32,
     caps: !k.fine,
   });
@@ -339,7 +371,7 @@ export function upperJaw(k: Kit): Piece {
       from: [nose - 0.35, -0.24, 1.9],
       to: [nose - 0.35, -0.24, -1.9],
       count: 6,
-      long: [0.4, 1.05],
+      long: [0.6, 1.35],
       down: true,
     }),
     k.block(0.5, 0.2, 3.4, p.trim, 0, 0).at(nose - 0.35, -0.12, 0),
@@ -389,7 +421,7 @@ export function lowerJaw(k: Kit): Piece {
       from: [from + 0.6, -0.48, z - 0.12],
       to: [to, -0.48, z - 0.12],
       count: k.fine ? 8 : 4,
-      long: [0.25, 0.65],
+      long: [0.35, 0.85],
       down: false,
     }),
     k.fine && k.block(4.2, 0.36, 0.8, p.seat, 0, 0).at(5.8, -0.98, z - 0.66),
@@ -411,7 +443,7 @@ export function lowerJaw(k: Kit): Piece {
       from: [nose - 0.3, -0.52, 2.0],
       to: [nose - 0.3, -0.52, -2.0],
       count: 7,
-      long: [0.35, 0.85],
+      long: [0.5, 1.1],
       down: false,
     }),
     k.block(0.7, 0.62, 2.6, p.trim, 0, 0).at(nose - 0.95, -0.95, 0),
