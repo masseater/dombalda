@@ -1,4 +1,5 @@
-import { HEROES, SPICES } from "#/rules/index.ts";
+import { HEROES, POT, rival, SPICES } from "#/rules/index.ts";
+import type { Side } from "#/rules/index.ts";
 import type { MatchRecord, SeatRecord } from "./match.ts";
 import { CAUSES } from "./muster.ts";
 
@@ -56,13 +57,13 @@ function musterOf(records: readonly MatchRecord[]): string[] {
   const causes = CAUSES.map(
     (cause) => cause + " " + pct(all.filter((each) => each === cause).length / all.length, 0),
   );
-  const long = records.filter((each) => each.shime && each.secs > 460);
+  const long = records.filter((each) => each.shime && each.secs > POT.times.shime + 25);
   const finale = long.filter((each) => each.turnout.finale).length / Math.max(1, long.length);
   const near = (pick: (each: MatchRecord["turnout"]) => number[]) =>
     mean(turnouts.flatMap(pick)).toFixed(1);
   return [
     `${within(melee, 0.15, 0.25)}2対2以上 ${pct(melee)} 固まり1〜6体 ${sizes.join(" ")}`,
-    `${within(middle, 3, 99)}総力戦 中央 ${middle} 平均 ${mean(brawls).toFixed(1)}（${causes.join(" ")}） ${within(finale, 0.95, 1)}シメの総力戦 ${pct(finale)} 3体続けて倒れる ${mean(turnouts.map((each) => each.routs)).toFixed(2)} 周りの具 おたま ${near((each) => each.poured)} 袋 ${near((each) => each.broken)}`,
+    `${within(middle, 3, 99)}総力戦 中央 ${middle} 平均 ${mean(brawls).toFixed(1)}（${causes.join(" ")}） ${within(finale, 0.95, 1)}シメの総力戦 ${pct(finale)} 始まりの周り ${mean(long.map((each) => each.turnout.opening)).toFixed(1)} 3体続けて倒れる ${mean(turnouts.map((each) => each.routs)).toFixed(2)} 周りの具 おたま ${near((each) => each.poured)} 袋 ${near((each) => each.broken)}`,
   ];
 }
 
@@ -113,6 +114,30 @@ function crewOf(seats: readonly SeatRecord[]): string[] {
   return table([head, ...rows]);
 }
 
+const CROWNS = {
+  受: "taken",
+  治: "healed",
+  袋: "toPosts",
+  染: "painted",
+  捕: "snared",
+  煮: "stewed",
+  食: "primes",
+  箸狙: "hunted",
+} as const;
+
+function crownsOf(seats: readonly SeatRecord[]): string {
+  const crowns = Object.entries(CROWNS).map(([label, key]) => {
+    const [first, second] = HEROES.map((hero) => {
+      const own = seats.filter((each) => each.hero === hero);
+      const secs = own.reduce((sum, each) => sum + each.secs, 1);
+      return { hero, pace: own.reduce((sum, each) => sum + each[key], 0) / secs };
+    }).toSorted((a, b) => b.pace - a.pace);
+    const margin = second!.pace > 0 ? `${(first!.pace / second!.pace).toFixed(2)}倍` : "だけ";
+    return `${label} ${first!.hero}（${margin}）`;
+  });
+  return "次の具と比べた1位 " + crowns.join(" ");
+}
+
 function spicesOf(seats: readonly SeatRecord[]): string {
   const cards = SPICES.filter((spice) => spice !== "none").map((spice) => {
     let gain = 0;
@@ -139,32 +164,41 @@ function gaitOf(seats: readonly SeatRecord[]): string {
   return `動き 引っかかり ${share((each) => each.stuck)} 往復 ${share((each) => each.sway)} 団子 ${share((each) => each.huddle)} 通った広さ ${mean(seats.map((each) => each.cells)).toFixed(0)}升`;
 }
 
-function duelsOf(records: readonly MatchRecord[]): string[] {
-  const sides = new Map<string, number[]>();
-  for (const { seats } of records)
-    for (const side of [0, 1] as const) {
-      const crew = seats.filter((each) => each.side === side);
-      const rivals = seats.filter((each) => each.side !== side);
-      const name = [crew, rivals]
-        .map((each) => each.map(({ wits }) => wits).join("+"))
-        .join(" 対 ");
-      sides.set(name, [...(sides.get(name) ?? []), crew[0]!.won]);
-    }
-  return [...sides].map(([name, won]) => `${name} 勝ち ${pct(mean(won))}（${won.length}）`);
+function witsOf({ seats }: MatchRecord, side: Side): string {
+  return seats
+    .filter((each) => each.side === side)
+    .map(({ wits }) => wits)
+    .join("+");
 }
 
-export function reportOf(records: readonly MatchRecord[]): string {
+function duelOf(record: MatchRecord): string {
+  return `${witsOf(record, record.crew)} 対 ${witsOf(record, rival(record.crew))}`;
+}
+
+function headOf(duel: string, records: readonly MatchRecord[]): string {
+  const won = mean(records.map(({ crew, seats }) => seats.find((each) => each.side === crew)!.won));
+  const error = Math.sqrt((won * (1 - won)) / records.length);
+  return `■ ${duel} ${records.length}試合 勝ち ${pct(won)}（±${pct(error)}）`;
+}
+
+function chapterOf(duel: string, records: readonly MatchRecord[]): string[] {
   const seats = records.flatMap((record) => record.seats);
   const kinds = [...new Set(seats.map((each) => each.wits))];
   return [
-    `試合 ${records.length}`,
-    ...duelsOf(records),
+    headOf(duel, records),
     ...shapeOf(records),
     ...musterOf(records),
     gaitOf(seats),
     spicesOf(seats),
+    crownsOf(seats),
     ...(kinds.length > 1
       ? kinds.flatMap((wits) => [wits, ...crewOf(seats.filter((each) => each.wits === wits))])
       : crewOf(seats)),
-  ].join("\n");
+  ];
+}
+
+export function reportOf(records: readonly MatchRecord[]): string {
+  return [...Map.groupBy(records, duelOf)]
+    .flatMap(([duel, each]) => chapterOf(duel, each))
+    .join("\n");
 }

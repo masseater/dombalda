@@ -39,6 +39,7 @@ export interface SeatRecord extends Gait {
 
 export interface MatchRecord {
   seed: number;
+  crew: Side;
   winner: World["flow"]["winner"];
   secs: number;
   timeUp: boolean;
@@ -188,6 +189,7 @@ export function playOut(card: Card): MatchRecord {
   const won = flow.winner === "aka" ? 1 : flow.winner === "shiro" ? -1 : 0;
   return {
     seed: card.seed,
+    crew: card.crew,
     winner: flow.winner,
     secs: Math.round(flow.clock),
     timeUp: world.posts.every((post) => post.post !== "core" || post.hp > 0),
