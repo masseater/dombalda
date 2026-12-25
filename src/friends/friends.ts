@@ -1,4 +1,4 @@
-import type { Ear, Link, Parcel } from "#/net/index.ts";
+import type { Ear, Link, Parcel, Visitor } from "#/net/index.ts";
 import { CREW } from "#/rules/index.ts";
 
 const APP = "masseater.github.io/dombalda";
@@ -80,12 +80,6 @@ export async function openDoor(sit: (token: string, link: Link) => Ear): Promise
   };
 }
 
-export interface Visitor {
-  join(link: Link): void;
-  hear(parcel: Parcel): void;
-  leave(why: string): void;
-}
-
 export async function visit(code: string, token: string, visitor: Visitor): Promise<void> {
   const room = await enter(code);
   let waiting = 0;
@@ -122,7 +116,9 @@ export async function visit(code: string, token: string, visitor: Visitor): Prom
         else link.send(token);
       }, KNOCK);
       channel.addEventListener("close", () => {
-        if (seated) wait("鍋の主が席を立った");
+        if (!seated) return;
+        visitor.lose();
+        wait("鍋の主が席を立った");
       });
     },
     { replay: true },

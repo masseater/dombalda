@@ -38,8 +38,9 @@ export class Soup {
     );
   }
 
-  paint(side: Side, x: number, z: number, size: number, strength: number): void {
+  paint(side: Side, x: number, z: number, size: number, strength: number): number {
     const goal = tint(side);
+    let won = 0;
     const cell = this.#size;
     const low = Math.max(0, Math.floor((x - size + this.#radius) / cell));
     const high = Math.min(N - 1, Math.floor((x + size + this.#radius) / cell));
@@ -53,8 +54,12 @@ export class Soup {
         if (near <= 0) continue;
         const at = iz * N + ix;
         const share = Math.min(1, strength * Math.min(1, near * 2));
-        this.#cells[at] = this.#cells[at]! + (goal - this.#cells[at]!) * share;
+        const before = this.#cells[at]!;
+        const after = before + (goal - before) * share;
+        this.#cells[at] = after;
+        if (before * goal <= 0 && after * goal > 0) won += this.#inside[at]!;
       }
+    return won * cell * cell;
   }
 
   settle(secs: number): void {

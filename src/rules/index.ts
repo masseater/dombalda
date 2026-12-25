@@ -47,6 +47,7 @@ export type {
   PostState,
   ShotState,
   Snapshot,
+  Tally,
   ZoneState,
 } from "./state.ts";
 export { inside } from "./threat.ts";

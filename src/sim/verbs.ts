@@ -220,7 +220,7 @@ export function verbsOf(world: World): BodyVerbs {
       shield(own(by), amount * powerOf(by.level), secs);
     },
     splash: (by, x, z, size) => {
-      world.field.paint(by.side, x, z, size, 0.9);
+      own(by).painted += world.field.paint(by.side, x, z, size, 0.9);
       cue(world, { kind: "splash", ago: 0, side: by.side, x, z, size });
     },
     refund: (by, slot, share) => {

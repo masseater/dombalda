@@ -26,11 +26,12 @@ import type {
   ShotState,
   Side,
   Snapshot,
+  Tally,
   ZoneState,
 } from "#/rules/index.ts";
 import { Soup } from "./soup.ts";
 
-export interface Hero extends HeroState, OwnState {
+export interface Hero extends HeroState, OwnState, Tally {
   homeX: number;
   homeZ: number;
   slow: number;
@@ -54,10 +55,6 @@ export interface Hero extends HeroState, OwnState {
   offers: number[];
   offerLeft: number;
   shell: number;
-  dealt: number;
-  toPosts: number;
-  taken: number;
-  healed: number;
   callLeft: number;
 }
 
@@ -218,6 +215,7 @@ function heroOf(seat: Seat, id: number, arena: Arena, order: number): Hero {
     toPosts: 0,
     taken: 0,
     healed: 0,
+    painted: 0,
     callLeft: 0,
   };
 }

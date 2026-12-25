@@ -204,5 +204,11 @@ function crowd(world: World): void {
 export function paintHeroes(world: World, secs: number): void {
   for (const hero of world.heroes)
     if (alive(hero))
-      world.field.paint(hero.side, hero.x, hero.z, SOUP.hero.size, SOUP.hero.rate * secs);
+      hero.painted += world.field.paint(
+        hero.side,
+        hero.x,
+        hero.z,
+        SOUP.hero.size,
+        SOUP.hero.rate * secs,
+      );
 }

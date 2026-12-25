@@ -55,9 +55,9 @@ export function reward(world: World, side: Side, x: number, z: number, amount: n
   for (const hero of near) earn(world, hero, each);
 }
 
-function splash(world: World, side: Side, x: number, z: number, size: number): void {
-  world.field.paint(side, x, z, size, 1);
+function splash(world: World, side: Side, x: number, z: number, size: number): number {
   cue(world, { kind: "splash", ago: 0, side, x, z, size });
+  return world.field.paint(side, x, z, size, 1);
 }
 
 export function cheapen(hero: Hero): void {
@@ -87,21 +87,25 @@ export function felled(world: World, hero: Hero, by: Hero | undefined): void {
     by.price += PRICE.kill;
     earn(world, by, LEVELS.hero + Math.max(0, price - by.price * 0.5) * LEVELS.heroPrice * 2);
   }
+  let aid = 0;
   for (const [id, tick] of hero.wrongs) {
     const helper = world.heroes[id];
     if (!helper || helper === by || tick < since) continue;
+    aid |= 1 << id;
     helper.assists += 1;
     helper.price += PRICE.assist;
     earn(world, helper, LEVELS.hero * 0.6);
   }
   hero.wrongs.clear();
   cheapen(hero);
-  splash(world, rival(hero.side), hero.x, hero.z, SOUP.fall);
+  const won = splash(world, rival(hero.side), hero.x, hero.z, SOUP.fall);
+  if (by) by.painted += won;
   cue(world, {
     kind: "fall",
     ago: 0,
     to: hero.id,
     by: by?.id ?? 0xff,
+    aid,
     price,
     streak: by?.streak ?? 0,
     x: hero.x,

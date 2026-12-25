@@ -84,7 +84,7 @@ function fly(world: World, shot: Shot): boolean {
         return false;
   for (const rock of world.arena.rocks)
     if (gap(toX, toZ, rock.x, rock.z) < rock.r + shot.radius * 0.5) return false;
-  if (shot.paint > 0) world.field.paint(shot.side, toX, toZ, shot.paint, 0.85);
+  if (shot.paint > 0) by.painted += world.field.paint(shot.side, toX, toZ, shot.paint, 0.85);
   shot.atX = toX;
   shot.atZ = toZ;
   shot.left -= step;

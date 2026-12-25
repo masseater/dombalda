@@ -37,12 +37,13 @@ export class Stage {
     ]);
   }
 
-  dress(arena: Arena, side: Side): void {
+  async dress(arena: Arena, side: Side): Promise<void> {
     this.#set?.close();
     const eye = new Eye(side);
     this.#eye = eye;
     this.#set = new Set(arena, () => eye.turn);
     this.#lay();
+    await this.renderer.compileAsync(this.#set.space, eye.camera);
   }
 
   grade(grade: Grade): void {

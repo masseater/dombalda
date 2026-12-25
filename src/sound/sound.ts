@@ -5,8 +5,29 @@ import type { Cue } from "#/rules/index.ts";
 import type { Eye } from "#/stage/index.ts";
 
 export type Place = "front" | "gather" | "match" | "receipt";
-export type Tap = "press" | "pick" | "ready" | "back" | "deny";
+export type Tap =
+  | "press"
+  | "pick"
+  | "ready"
+  | "back"
+  | "deny"
+  | "join"
+  | "count"
+  | "print"
+  | "stamp";
 export type Bus = "music" | "effects";
+
+const TAPS: Record<Tap, number> = {
+  press: 520,
+  pick: 620,
+  ready: 780,
+  back: 390,
+  deny: 240,
+  join: 700,
+  count: 460,
+  print: 900,
+  stamp: 200,
+};
 
 interface Voice {
   gain: number;
@@ -221,6 +242,11 @@ export class Sound {
   tap(tap: Tap): void {
     if (this.#context?.state !== "running") return;
     const voice = { gain: 0.22, pan: 0, at: this.#context.currentTime };
-    this.#wood(voice, { press: 520, pick: 620, ready: 780, back: 390, deny: 240 }[tap]);
+    this.#wood(voice, TAPS[tap]);
+  }
+
+  hush(on: boolean): void {
+    if (on) void this.#context?.suspend();
+    else void this.#context?.resume();
   }
 }

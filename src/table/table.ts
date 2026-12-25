@@ -15,7 +15,7 @@ import {
   TEMPERS,
   TICKS,
 } from "#/rules/index.ts";
-import type { HeroId, Intent, OwnState, Side, TemperId } from "#/rules/index.ts";
+import type { HeroId, Intent, OwnState, Side, Tally, TemperId } from "#/rules/index.ts";
 import { Bout } from "#/sim/index.ts";
 import { Reader, Writer } from "#/wire/index.ts";
 
@@ -71,6 +71,7 @@ function askOf(text: string): Ask | undefined {
     const temper = TEMPERS.find((each) => each === body.temper);
     return temper ? { kind: "temper", temper } : undefined;
   }
+  if (body.kind === "hold" && "on" in body) return { kind: "hold", on: body.on === true };
   if (body.kind === "name" && "name" in body && typeof body.name === "string")
     return { kind: "name", name: Array.from(body.name.trim()).slice(0, 12).join("") };
   return undefined;
@@ -88,6 +89,7 @@ export class Table {
   #now = 0;
   #began = 0;
   #ticked = 0;
+  #held = false;
 
   constructor(plan: Plan) {
     this.#dice = diceOf(plan.seed);
@@ -150,6 +152,7 @@ export class Table {
     chair.card.linked = true;
     chair.fresh = true;
     chair.queue = [];
+    if (this.#company() > 1) this.#held = false;
     this.#tellAll();
     return {
       hear: (parcel) => {
@@ -176,6 +179,10 @@ export class Table {
     chair.card.name = "";
   }
 
+  #company(): number {
+    return this.#chairs.filter((each) => each.card.human && each.link).length;
+  }
+
   #tellAll(): void {
     for (const chair of this.#chairs) {
       if (!chair.link) continue;
@@ -186,9 +193,21 @@ export class Table {
         you: chair.card.id,
         host: this.#host,
         seats: this.#chairs.map((each) => each.card),
+        held: this.#held,
+        bill: this.#stage === "over" ? this.#bill() : [],
       };
       chair.link.send(JSON.stringify(card));
     }
+  }
+
+  #bill(): Tally[] {
+    return this.#bout!.world.heroes.map((hero) => ({
+      dealt: Math.round(hero.dealt),
+      taken: Math.round(hero.taken),
+      healed: Math.round(hero.healed),
+      toPosts: Math.round(hero.toPosts),
+      painted: Math.round(hero.painted),
+    }));
   }
 
   #hear(chair: Chair, link: Link, parcel: Parcel): void {
@@ -231,6 +250,7 @@ export class Table {
   #grant(chair: Chair, ask: Ask): void {
     if (ask.kind === "name") chair.card.name = ask.name;
     if (ask.kind === "again" && this.#stage === "over") this.#gather();
+    if (ask.kind === "hold" && this.#stage === "play") this.#held = ask.on && this.#company() === 1;
     if (this.#stage === "gather") {
       if (ask.kind === "hero") this.#claim(chair, ask.hero);
       if (ask.kind === "ready") chair.card.ready = true;
@@ -258,6 +278,7 @@ export class Table {
 
   start(now: number): void {
     this.#stage = "play";
+    this.#held = false;
     this.#now = now;
     this.#began = now;
     this.#ticked = 0;
@@ -282,6 +303,10 @@ export class Table {
     if (this.#stage === "gather") {
       const guests = this.#chairs.filter((chair) => chair.card.human);
       if (guests.length > 0 && guests.every((chair) => chair.card.ready)) this.start(now);
+      return;
+    }
+    if (this.#held) {
+      this.#began = now - this.#ticked * STEP;
       return;
     }
     const due = Math.floor((now - this.#began) / STEP + 1e-6);

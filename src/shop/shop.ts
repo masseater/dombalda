@@ -39,6 +39,10 @@ export class Shop {
     window.addEventListener("pointerdown", () => {
       this.#sound.wake();
     });
+    document.addEventListener("visibilitychange", () => {
+      this.#sound.hush(document.hidden);
+      this.#host?.ask({ kind: "hold", on: document.hidden });
+    });
     root.addEventListener("click", (event) => {
       if (event.target instanceof Element && event.target.closest("button"))
         this.#sound.tap("press");
@@ -85,7 +89,7 @@ export class Shop {
   }
 
   #dress(): void {
-    this.#stage.dress(POT, AKA);
+    void this.#stage.dress(POT, AKA);
     this.#fit();
   }
 
@@ -155,7 +159,8 @@ export class Shop {
     host.onRoom((card) => {
       if (this.#host !== host) return;
       if (card.stage === "gather") this.#gather(host, card);
-      else if (card.stage === "play" && !this.#match) this.#begin(host, card);
+      else if (!this.#match && card.stage === "play") this.#begin(host, card);
+      else this.#match?.update(card);
     });
   }
 
