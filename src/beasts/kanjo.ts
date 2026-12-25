@@ -249,15 +249,14 @@ const SIDES = [
 ] as const;
 const SPINE = [
   ["fin1", "n3"],
-  ["fin2", "n3"],
+  ["fin2", "n2"],
   ["fin3", "n2"],
-  ["fin4", "n2"],
-  ["fin5", "n1"],
-  ["fin6", "b1"],
-  ["fin7", "b2"],
-  ["fin8", "b3"],
-  ["fin9", "t1"],
-  ["fin10", "t2"],
+  ["fin4", "n1"],
+  ["fin5", "b1"],
+  ["fin6", "b2"],
+  ["fin7", "b3"],
+  ["fin8", "t1"],
+  ["fin9", "t2"],
 ] as const;
 const WRECK: readonly (readonly [yaw: number, high: number, roll: number])[] = [
   [0.9, 0, 0.5],
@@ -311,6 +310,7 @@ class Kanjo implements Motion {
   readonly #keen = new Spring(34, 0.9);
   readonly #gaze = new Swing(150, 0.8);
   readonly #dial = new Spring(320, 0.5);
+  readonly #post = new Spring(90, 0.26);
   readonly #antlers = [new Spring(210, 0.35), new Spring(170, 0.32)] as const;
   readonly #horns: readonly Horn[];
   readonly #fins: readonly Fin[];
@@ -469,8 +469,8 @@ class Kanjo implements Motion {
     const short = 1 - parts / 10;
     const breath = Math.sin(this.#secs * 1.9);
     const beat = (this.#ran / WAVE) * TAU;
-    pose.x = mix(2.4 + 0.5 * Math.sin(this.#secs * 0.8), 9, run);
-    pose.y = mix(20.4 - short * 4.5 + breath * 0.35, 14.8 - short * 2.4, run) + proud * 1.4;
+    pose.x = mix(2.4 + 0.5 * Math.sin(this.#secs * 0.8), 10, run);
+    pose.y = mix(20.4 - short * 3 + breath * 0.35, 17 - short * 1.6, run) + proud * 1.4;
     pose.y += going * 0.9 * Math.sin(beat * 2);
     pose.z = 1.2 * Math.sin(this.#secs * 0.63) * (1 - going) - going * 1.6 * Math.sin(beat + 0.6);
     pose.pitch = -0.05 - run * 0.06 + breath * 0.02 + going * 0.05 * Math.cos(beat * 2);
@@ -483,7 +483,8 @@ class Kanjo implements Motion {
     pose.low = 0.15 + 0.05 * breath + run * 0.2 + proud * 0.12 + keen * 0.16;
     pose.horn = mix(0.62, 0.34, run) + proud * 0.38;
     pose.bristle = Math.max(proud * 0.8, run * 0.4) + 0.06 * breath;
-    pose.lead = mix(5.5, 8.5, run);
+    pose.lead = mix(5.5, 9.5, run);
+    pose.nod = run * 0.1;
     pose.rise = mix(0.45, 0.25, run);
     if (scene === "calm") this.#scans(stance, pose, 1 - run * 0.7, secs);
     if (scene === "stun") this.#dazed(pose);
@@ -835,11 +836,15 @@ class Kanjo implements Motion {
     bones.low!.rotation.z = JAWS.low - pose.low;
     const sign = SIGNS[this.#head.scene];
     if (sign !== this.#sign % 6) this.#sign += (sign - (this.#sign % 6) + 6) % 6;
-    bones.drum!.rotation.z = -this.#dial.to(this.#sign, secs) * (TAU / 6);
+    const turned = this.#dial.to(this.#sign, secs) * (TAU / 6);
+    bones.drum!.rotation.z = -turned;
+    bones.tag!.rotation.z = turned;
   }
 
   #crest(pose: Posture, speed: number, secs: number): void {
     const { bones } = this.#rig;
+    const pitch = Math.asin(clamp(this.#cars.ways[0]!.y, -1, 1));
+    bones.crown!.rotation.z = this.#post.to(clamp(0.59 - pitch, -0.6, 1.1), secs);
     this.#horns.forEach(({ hip, knee, bow, axis }, i) => {
       const sag = clamp(speed * 0.003, 0, 0.2);
       const up = clamp(this.#antlers[i]!.to(pose.horn - sag, secs), 0, 1.25);
@@ -948,6 +953,8 @@ class Kanjo implements Motion {
     const local = new Vector3(pivot.x - way.z * side, pivot.y - 2.7, pivot.z + way.x * side);
     if (local.y > 1.6) return;
     const at = this.#out(stance, local);
+    if (this.#dice() < 0.45)
+      this.#effects.flash(at.x, 2.5, at.z, (2.6 + count * 0.22) * stance.size);
     this.#effects.sparks({
       x: at.x,
       y: 0.5,
@@ -1067,7 +1074,7 @@ class Kanjo implements Motion {
       if (this.#head.hits(0.12)) this.#stamps(stance, new Vector3(-8, 0, 0), 9);
       return;
     }
-    if (this.#head.hits(0.27)) this.#stamps(stance, new Vector3(-4, 0, 0), 14);
+    if (this.#head.hits(0.27)) this.#stamps(stance, new Vector3(-4, 0, 0), 9);
     if (at < 0.95 && this.#head.every(0.025))
       for (const car of [3, 5]) this.#grinds(stance, car, at > 0.85 ? 16 : 9, 58);
     if (at < 0.9) {
@@ -1141,8 +1148,11 @@ class Kanjo implements Motion {
     if (this.#head.hits(1.14)) this.#stamps(stance, new Vector3(20, 0, 9), 8);
     WRECK.forEach((_, n) => {
       if (stance.parts < n * 1.6 || !this.#head.hits(0.55 + n * 0.09)) return;
-      this.#stamps(stance, this.#cars.pivots[NECK + n]!, 9);
+      const place = this.#cars.pivots[NECK + n]!;
+      this.#stamps(stance, place, 9);
       this.#grinds(stance, NECK + n, 16, 30);
+      const { x, y, z } = this.#out(stance, place);
+      this.#effects.flash(x, y + 3, z, 11 * stance.size);
     });
     if (this.#head.at > 1.2 && this.#head.every(0.28)) {
       const { x, y, z } = this.#spot(stance, "back");

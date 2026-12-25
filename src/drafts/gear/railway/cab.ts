@@ -1,5 +1,6 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
+import { aisle } from "./aisle.ts";
 import { flank, SHELL } from "./coach.ts";
 import { coupler, hose } from "./coupler.ts";
 import { railPaints } from "./paints.ts";
@@ -231,7 +232,9 @@ export function skull(k: Kit): Piece {
     marker(1),
     marker(-1),
     k.block(long + 0.4, 0.16, 4.3, p.floor, 0, 0).at(x, SHELL.floor + 0.1, 0),
-    k.block(0.1, 2.1, 1.5, p.trim, 0, 0).at(CAB.rear + 0.58, -0.25, 0),
+    aisle(k)
+      .turn(0, 90, 0)
+      .at(CAB.rear + 0.58, 0.16, 0),
     k.block(1.6, 0.05, 0.5, p.beam, 0, 0).at(x, 1.62, 0),
   );
 }
@@ -476,7 +479,7 @@ export function drum(k: Kit, words: readonly string[]): Piece {
     { back: "#1b1d20", ink: "#f4f1e8" },
     { back: "#f0c419", ink: "#16181b" },
   ];
-  const lit = k.paint({ color: 0xffffff, rough: 0.5, glow: 0.8 });
+  const lit = k.paint({ color: 0xffffff, rough: 0.5, glow: 0.85 });
   const faces = words.map((text, n) => {
     const { back, ink } = paper[n % paper.length]!;
     const marks = [

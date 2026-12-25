@@ -6,9 +6,9 @@ export const railPaints = (k: Kit) => ({
   torn: k.paint({ color: 0xe8e6e0, rough: 0.27, metal: 0.8 }),
   first: k.paint({ color: 0xe6e6e6, rough: 0.42, team: "first" }),
   second: k.paint({ color: 0xf2f2f2, rough: 0.45, team: "second" }),
-  lamp: k.paint({ color: 0xffffff, rough: 0.3, glow: 1.25, team: "lamp" }),
-  beam: k.paint({ color: 0xfff1d6, rough: 0.2, glow: 1.7 }),
-  pane: k.paint({ color: 0xffe9c0, rough: 0.12, glow: 0.72 }),
+  lamp: k.paint({ color: 0xffffff, rough: 0.3, glow: 1.6, team: "lamp" }),
+  beam: k.paint({ color: 0xfff1d6, rough: 0.2, glow: 2.6 }),
+  pane: k.paint({ color: 0xffe9c0, rough: 0.12, glow: 1.9 }),
   glass: k.paint({ color: 0x15191c, rough: 0.07 }),
   trim: k.paint({ color: 0x1b1e20, rough: 0.55 }),
   roof: k.paint({ color: 0x74787a, rough: 0.82 }),
@@ -27,7 +27,7 @@ export const railPaints = (k: Kit) => ({
   wall: k.paint({ color: 0xd6d0c1, rough: 0.7 }),
   floor: k.paint({ color: 0x5d5a58, rough: 0.75 }),
   seat: k.paint({ color: 0x8c1a24, rough: 0.95 }),
-  hot: k.paint({ color: 0xff5a1e, rough: 0.8, glow: 0.75 }),
+  hot: k.paint({ color: 0xff5a1e, rough: 0.8, glow: 1.4 }),
 });
 
 export type RailPaints = ReturnType<typeof railPaints>;

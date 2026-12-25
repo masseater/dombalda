@@ -200,7 +200,7 @@ function bulkhead(k: Kit, x: number): Piece {
 }
 
 function tailSign(k: Kit, title: string): Piece {
-  const lit = k.paint({ color: 0xffffff, rough: 0.5, glow: 0.8 });
+  const lit = k.paint({ color: 0xffffff, rough: 0.5, glow: 0.9 });
   const wide = 1.34;
   const disc = k
     .turn(

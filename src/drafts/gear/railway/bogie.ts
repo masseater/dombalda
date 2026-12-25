@@ -114,21 +114,3 @@ export function bogie(k: Kit, seen = false): Piece {
   ]);
   return joined(both, ...middle);
 }
-
-export function wheelset(k: Kit): Piece {
-  const { iron, grime } = railPaints(k);
-  if (!k.fine) return k.rod([0, 0, -1.1], [0, 0, 1.1], 0.5, iron, 10);
-  const near = wheel(k, true).at(0, 0, 0.94);
-  const gear: readonly P2[] = [
-    [0.1, -0.24],
-    [0.36, -0.2],
-    [0.36, 0.2],
-    [0.1, 0.24],
-  ];
-  return joined(
-    near,
-    near.copy().flip("z"),
-    k.rod([0, 0, -1.45], [0, 0, 1.45], 0.1, iron, 7),
-    k.turn(gear, grime, { sides: 11 }).turn(90, 0, 0).at(0, 0, 0.2),
-  );
-}

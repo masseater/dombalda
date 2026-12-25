@@ -32,15 +32,25 @@ export function tailLamp(k: Kit): Piece {
   );
 }
 
+export const WINK = { radius: 0.44, high: 1.4, side: 2.42 };
+export const BOARD = { size: 1.32, wide: 1.86 };
+
 export function crossing(k: Kit): Piece {
   const p = railPaints(k);
+  const { high, side } = WINK;
+  const middle = 3.6;
+  const beam = k.block(0.14, 0.2, side * 2, p.frame, 0, 0).at(-0.62, high, 0);
+  const cheeks = [-1, 1].map((s) =>
+    k.block(1.5, 1.5, 0.08, p.trim, 0, 0).at(0, high, s * BOARD.wide),
+  );
+  const hood = k.block(1.7, 0.1, BOARD.wide * 2 + 0.1, p.first, 0, 0).at(0.05, high + 0.8, 0);
   if (!k.fine)
     return joined(
       ...[-48, 48].map((turn) =>
-        k.block(0.12, 5.2, 0.56, p.mark, 0, 0).turn(turn, 0, 0).at(0.16, 2.6, 0),
+        k.block(0.12, 5.2, 0.56, p.mark, 0, 0).turn(turn, 0, 0).at(0.16, middle, 0),
       ),
-      k.block(0.24, 4.6, 0.26, p.second, 0, 0).at(0, 2.1, 0),
-      k.block(0.2, 0.9, 2.8, p.trim, 0, 0).at(0, 0.66, 0),
+      k.block(0.24, middle + 1.4, 0.26, p.second, 0, 0).at(-0.6, middle / 2, 0),
+      k.block(0.2, 1, side * 2 + 1, p.trim, 0, 0).at(-0.1, high, 0),
     );
   const arm = (turn: number) => {
     const long = 5.2;
@@ -51,22 +61,19 @@ export function crossing(k: Kit): Piece {
     );
     return joined(...bands).turn(turn, 0, 0);
   };
-  const ring: V3[] = [];
-  for (let n = 0; n <= 4; n++) ring.push([0, -0.35, (n / 4 - 0.5) * 2.2]);
   return joined(
-    joined(arm(48), arm(-48).at(0.06, 0, 0)).at(0.16, 2.6, 0),
-    k.rod([0, -0.2, 0], [0, 4.4, 0], 0.13, p.second, 8),
-    k.fine && k.tube(ring, 0.06, p.frame, { sides: 6 }).at(0, 1.0, 0),
-    k.block(0.2, 0.9, 0.9, p.trim, 0.04).at(0.02, 0.66, 0.95),
-    k.block(0.2, 0.9, 0.9, p.trim, 0.04).at(0.02, 0.66, -0.95),
-    ...[-WINK.side, WINK.side].flatMap((z) => [
-      hooded(k, WINK.radius, false).at(0.13, WINK.high, z),
-      hooded(k, WINK.radius, false).flip("x").at(-0.09, WINK.high, z),
+    joined(arm(48), arm(-48).at(0.06, 0, 0)).at(0.1, middle, 0),
+    k.rod([-0.62, -0.2, 0], [-0.1, middle + 1.6, 0], 0.13, p.second, 8),
+    beam,
+    ...cheeks,
+    hood,
+    ...[-side, side].flatMap((z) => [
+      k.block(0.2, 1.04, 1.04, p.trim, 0.04).at(0.02, high, z),
+      hooded(k, WINK.radius, false).at(0.13, high, z),
+      hooded(k, WINK.radius, false).flip("x").at(-0.09, high, z),
     ]),
   );
 }
-
-export const WINK = { radius: 0.4, high: 0.66, side: 0.95 };
 
 export function winker(k: Kit): Piece {
   const { lamp } = railPaints(k);
@@ -117,7 +124,8 @@ export function nameBoard(
   const p = railPaints(k);
   const [wide, high] = [4.4, 1.5];
   if (!k.fine) return k.block(wide, high, 0.24, p.second, 0, 0);
-  const face = k.plate({
+  const lit = k.paint({ color: 0xffffff, rough: 0.5, glow: 0.9 });
+  const face = k.stamp(k.panel(wide, high, lit), {
     wide,
     high,
     marks: [

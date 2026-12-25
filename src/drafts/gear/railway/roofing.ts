@@ -1,5 +1,6 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
+import type { Mark } from "#/label/index.ts";
 import { railPaints } from "./paints.ts";
 
 function fan(k: Kit, radius: number): Piece {
@@ -117,4 +118,22 @@ export function arrester(k: Kit): Piece | null {
   for (let n = 0; n < 4; n++) sheds.push([0.17, 0.06 + n * 0.14], [0.09, 0.12 + n * 0.14]);
   sheds.push([0, 0.66]);
   return k.turn(sheds, p.insulator, { sides: 9, smooth: 10 });
+}
+
+export function louvre(k: Kit, wide: number, high: number): Piece {
+  const { pane } = railPaints(k);
+  const own = k.panel(wide, high, pane);
+  const slats = Math.max(2, Math.round(high / 0.24));
+  const marks: Mark[] = [
+    { rect: [0, 0, wide, high], fill: "#c98f45" },
+    ...Array.from({ length: slats }, (_, n): Mark => {
+      const step = high / slats;
+      return { rect: [0, n * step + step * 0.58, wide, step * 0.42], fill: "#2a1c0e" };
+    }),
+    ...[0, 0.5, 1].map((s): Mark => ({
+      rect: [s * (wide - 0.12), 0, 0.12, high],
+      fill: "#1e150c",
+    })),
+  ];
+  return k.stamp(own, { wide, high, marks, fine: 48 }).turn(0, -90, 0);
 }

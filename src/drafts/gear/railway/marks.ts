@@ -20,7 +20,7 @@ export function numberPlate(k: Kit, text: string): Piece | null {
 export function sideSign(k: Kit, text: string): Piece | null {
   if (!k.fine) return null;
   const [wide, high] = [1.7, 0.36];
-  const lit = k.paint({ color: 0xffffff, rough: 0.4, glow: 0.7 });
+  const lit = k.paint({ color: 0xffffff, rough: 0.4, glow: 2.2 });
   return k.stamp(k.panel(wide, high, lit), {
     wide,
     high,

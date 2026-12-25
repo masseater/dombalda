@@ -10,10 +10,19 @@ import { roofNumber } from "./gear/railway/marks.ts";
 import { hornBase, hornBow, HORN_HIP, hornLower, hornUpper } from "./gear/railway/pantograph.ts";
 import { railPaints } from "./gear/railway/paints.ts";
 import type { RailPaints } from "./gear/railway/paints.ts";
-import { arrester, boards, conduit, cooler, dome, fuseBox } from "./gear/railway/roofing.ts";
+import {
+  arrester,
+  boards,
+  conduit,
+  cooler,
+  dome,
+  fuseBox,
+  louvre,
+} from "./gear/railway/roofing.ts";
 import type { Cooler } from "./gear/railway/roofing.ts";
 import { strand } from "./gear/railway/strand.ts";
 import {
+  BOARD,
   crossing,
   gantry,
   nameBoard,
@@ -28,6 +37,7 @@ const HEAD: V3 = [2.2, 21.7, 0];
 const BIG = 1.48;
 const HORN = 1.26;
 const CROWN = 1.15;
+const BOUND = ["環状", "急行", "特急", "外回り", "回送", "非常"];
 const GAPE = { up: 7, low: -15 };
 const NAPE = { pitch: 36, size: 1.1, gap: 1.75 };
 const CARS: readonly Car[] = [
@@ -186,10 +196,7 @@ function mouth(plan: Plan): void {
   b.put("up", hung(CAB.upper, GAPE.up, upperJaw(k)));
   b.put("low", hung(CAB.lower, GAPE.low, lowerJaw(k)));
   b.joint("drum", "up", up(CAB.drum));
-  b.put(
-    "drum",
-    drum(k, ["環状", "急行", "特急", "外回り", "回送", "非常"]).turn(0, 0, GAPE.up).grow(BIG),
-  );
+  b.put("drum", drum(k, BOUND).turn(0, 0, GAPE.up).grow(BIG));
   b.spot("head", "up", less(up([8.6, 2.4, 0]), at(CAB.upper)));
   b.spot("jaw", "low", less(low([8.6, 0.6, 0]), at(CAB.lower)));
   for (const [side, s] of SIDES) {
@@ -226,7 +233,7 @@ function horn({ b, k }: Plan, side: string, s: number): void {
 }
 
 function hair({ b, k, p }: Plan, side: string, s: number): void {
-  const plug = () => (k.fine ? k.block(0.7, 0.42, 0.42, p.tread, 0, 0).at(0.2, 0, 0) : null);
+  const plug = () => (k.fine ? k.block(0.7, 0.42, 0.42, p.frame, 0, 0).at(0.2, 0, 0) : null);
   const whisker: V3[] = [
     [8.6, 0.05, s * 2.42],
     [9.4, 0.1, s * 4.0],
@@ -313,13 +320,13 @@ function crest(k: Kit, p: RailPaints, shape: Cooler, tilt: number): Piece {
       .at(-long / 2, 0, 0)
       .turn(0, 0, -tilt),
     duct,
+    louvre(k, wide * 0.7, rise * 0.86).at(-long * 0.94 - 0.02, rise * 0.46, 0),
   );
 }
 
 type Fin = readonly [host: string, x: number, tilt: number, shape: Cooler];
 const FINS: readonly Fin[] = [
-  ["n3", 2.6, 27, { long: 2.4, wide: 3, high: 0.85, fans: 1 }],
-  ["n3", 0.1, 29, { long: 2.7, wide: 3.4, high: 1, fans: 1 }],
+  ["n3", 0.4, 27, { long: 2.9, wide: 3.4, high: 1, fans: 1 }],
   ["n2", 2.8, 28, { long: 2.7, wide: 3.6, high: 1.05, fans: 1, coat: "first" }],
   ["n2", 0, 26, { long: 2.8, wide: 3.7, high: 1.15, fans: 1 }],
   ["n1", 2.7, 19, { long: 4.4, wide: 3.7, high: 1.1, fans: 2 }],
@@ -360,17 +367,19 @@ function rooftop({ b, k, p, berthOf }: Plan): void {
   still("t2", dome(k).at(-1.6, 0, 0.7), boards(k, 2)?.at(-1.7, 0, -0.7));
   still("t3", ...[1.4, 0, -1.4].map((x) => dome(k).at(x, 0, 0)));
 
-  const tilt = 24;
+  const tilt = -24;
   const [c, n] = turned(tilt);
   const stood = (piece: Piece) => piece.turn(0, 180, 0).turn(0, 0, tilt).grow(CROWN);
   const nape = berthOf("n3");
-  const root: V3 = [2.9, top - 0.1, 0];
+  const root: V3 = [2.5, top - 0.1, 0];
   add("crown", "n3", root, stood(crossing(k)));
-  for (const [side, s] of SIDES) {
-    const lamp = times([-WINK.high * n, WINK.high * c, s * WINK.side], CROWN);
-    b.joint(`wink${side}`, "crown", plus(nape.point(root), nape.turned(lamp)));
-    b.put(`wink${side}`, nape.set(stood(winker(k))));
-  }
+  const hung = (name: string, aside: number, piece: Piece) => {
+    const spot = times([-WINK.high * n, WINK.high * c, aside], CROWN);
+    b.joint(name, "crown", plus(nape.point(root), nape.turned(spot)));
+    b.put(name, nape.set(stood(piece)));
+  };
+  hung("tag", 0, drum(k, BOUND).grow(BOARD.size));
+  for (const [side, s] of SIDES) hung(`wink${side}`, s * WINK.side, winker(k));
   add("mast", "b1", [-3.1, top + 0.1, 0], gantry(k));
   add("lights", "b2", [-2.9, top, -1.7], signal(k, 3).turn(0, 180, 0).at(0, 2.6, 0));
   add(
@@ -421,14 +430,14 @@ const draft: Draft = (k) => {
   b.spot("tail", "t3", berthOf("t3").turned([-3, 0, 0]));
 
   const car = (name: string, ...more: string[]) => [name, `${name}a`, `${name}b`, ...more];
+  b.stage("crown", "fin1");
   b.stage(...car("b1"));
   b.stage("armR", "fin2");
   b.stage(...car("b2"));
-  b.stage("armL", "fin4");
+  b.stage("armL", "fin3");
   b.stage(...car("b3"));
-  b.stage(...car("t1"), "fin3");
-  b.stage(...car("t2"), "fin5");
-  b.stage("crown", "fin1");
+  b.stage(...car("t1"), "fin4");
+  b.stage(...car("t2"));
   b.stage(...car("t3"));
   return b.stage("mast", "lights", "board");
 };
