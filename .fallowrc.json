@@ -189,6 +189,10 @@
         ]
       },
       {
+        "from": "module/frames",
+        "allow": []
+      },
+      {
         "from": "module/match",
         "allow": [
           "module/rules",
@@ -198,7 +202,8 @@
           "module/signs",
           "module/controls",
           "module/hud",
-          "module/stage"
+          "module/stage",
+          "module/frames"
         ]
       },
       {

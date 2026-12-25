@@ -8,11 +8,7 @@ import { HEROES } from "#/rules/index.ts";
 const app = document.querySelector<HTMLElement>("#app")!;
 const asked = new URLSearchParams(location.search).get("hero");
 const hero = HEROES.find((each) => each === asked) ?? HEROES[0];
-const small = matchMedia("(pointer: coarse)").matches;
-const means = {
-  quality: small ? "low" : "high",
-  ratio: Math.min(devicePixelRatio, small ? 1.5 : 1),
-} as const;
+const quality = matchMedia("(pointer: coarse)").matches ? "low" : "high";
 
 const { host } = join(location.hash.slice(1).toUpperCase(), "plain");
 let round: Round | undefined;
@@ -22,7 +18,7 @@ async function open(card: RoomCard): Promise<void> {
   opened = true;
   round?.close();
   host.ask({ kind: "hold", on: true });
-  const next = await Round.open(app, host, card, means);
+  const next = await Round.open(app, host, card, quality);
   round = next;
   host.ask({ kind: "hold", on: false });
   requestAnimationFrame(function frame(now) {

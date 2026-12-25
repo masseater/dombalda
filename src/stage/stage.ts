@@ -95,9 +95,10 @@ export class Stage {
     return stage;
   }
 
-  size(wide: number, high: number, ratio: number): void {
-    this.renderer.setPixelRatio(ratio);
+  size(wide: number, high: number, ratio: number, scale = 1): void {
+    this.renderer.setPixelRatio(ratio * scale);
     this.renderer.setSize(wide, high);
+    this.#view.scale = scale;
     this.chase.size(wide, high);
   }
 

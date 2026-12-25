@@ -1,4 +1,5 @@
 import { Pilot } from "#/controls/index.ts";
+import { Fit } from "#/frames/index.ts";
 import { Hud } from "#/hud/index.ts";
 import type { RoomCard } from "#/net/index.ts";
 import { Session } from "#/play/index.ts";
@@ -8,12 +9,9 @@ import { POST_IDS } from "#/rules/index.ts";
 import { mark } from "#/signs/index.ts";
 import { Stage } from "#/stage/index.ts";
 
-export interface Means {
-  quality: Quality;
-  ratio: number;
-}
-
 const LONGEST = 0.1;
+const FINEST = 1440;
+const KEPT = "dombalda.fit";
 
 export class Round {
   readonly #stage: Stage;
@@ -21,13 +19,12 @@ export class Round {
   readonly #hud: Hud;
   readonly #pilot: Pilot;
   readonly #off = new AbortController();
-  readonly #ratio: number;
+  readonly #fit = new Fit(Number(localStorage.getItem(KEPT)));
   #before = 0;
   #begun = false;
 
-  private constructor(app: HTMLElement, stage: Stage, host: Host, card: RoomCard, ratio: number) {
+  private constructor(app: HTMLElement, stage: Stage, host: Host, card: RoomCard) {
     this.#stage = stage;
-    this.#ratio = ratio;
     this.#hud = new Hud();
     this.#pilot = new Pilot(stage.renderer.domElement, this.#hud.buttons, {
       turning: () => stage.chase.turn,
@@ -45,7 +42,7 @@ export class Round {
     app: HTMLElement,
     host: Host,
     card: RoomCard,
-    { quality, ratio }: Means,
+    quality: Quality,
   ): Promise<Round> {
     const canvas = document.createElement("canvas");
     app.append(canvas);
@@ -53,11 +50,13 @@ export class Round {
     const { side } = card.seats[card.you]!;
     const stage = await Stage.open(canvas, size, side, quality);
     await document.fonts.ready;
-    return new Round(app, stage, host, card, ratio);
+    return new Round(app, stage, host, card);
   }
 
   readonly #sized = (): void => {
-    this.#stage.size(window.innerWidth, window.innerHeight, this.#ratio);
+    const [wide, high] = [window.innerWidth, window.innerHeight];
+    const ratio = Math.min(devicePixelRatio, Math.max(1, FINEST / high));
+    this.#stage.size(wide, high, ratio, this.#fit.scale(wide * high * ratio * ratio));
   };
 
   update(card: RoomCard): void {
@@ -65,13 +64,15 @@ export class Round {
   }
 
   frame(now: number): boolean {
-    const secs = Math.min(LONGEST, (now - this.#before) / 1000);
+    const [gap, began] = [now - this.#before, performance.now()];
+    const secs = Math.min(LONGEST, gap / 1000);
     this.#before = now;
     const scene = this.#session.frame(now);
     if (!scene?.me) return true;
     if (!this.#begun) this.#stage.reset(scene.now);
     this.#begun = true;
     this.#draw(scene, scene.me, secs);
+    if (this.#fit.feed(gap, performance.now() - began)) this.#sized();
     return scene.now.flow.phase !== "over";
   }
 
@@ -90,6 +91,7 @@ export class Round {
   }
 
   close(): void {
+    localStorage.setItem(KEPT, String(this.#fit.kept));
     this.#off.abort();
     this.#pilot.close();
     this.#hud.root.remove();
