@@ -39,12 +39,10 @@ export interface Cooler {
   wide: number;
   high: number;
   fans: number;
-  coat?: "first" | "second" | "bare";
 }
 
-export function cooler(k: Kit, { long, wide, high, fans, coat = "bare" }: Cooler): Piece {
+export function cooler(k: Kit, { long, wide, high, fans }: Cooler): Piece {
   const p = railPaints(k);
-  const paint = coat === "bare" ? p.cooler : p[coat];
   const [a, b] = [wide / 2, long / 2];
   const profile: readonly P2[] = [
     [-a, 0],
@@ -64,7 +62,7 @@ export function cooler(k: Kit, { long, wide, high, fans, coat = "bare" }: Cooler
   const spots = Array.from({ length: fans }, (_, n) => ((n + 0.5) / fans - 0.5) * long * 0.94);
   const grille = k.panel(wide - 0.9, high * 0.4, p.vent).turn(0, 90, 0);
   return joined(
-    k.prism(profile, long, paint, { bevel: 0, wear: 0.1, smooth: 10 }).turn(0, 90, 0),
+    k.prism(profile, long, p.cooler, { bevel: 0, wear: 0.1, smooth: 10 }).turn(0, 90, 0),
     ...spots.map((x) => fan(k, radius).at(x, high - 0.02, 0)),
     k.fine && slats(1),
     k.fine && slats(-1),

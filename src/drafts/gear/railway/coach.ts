@@ -6,7 +6,7 @@ import { railPaints } from "./paints.ts";
 export const SHELL = { half: 2.4, floor: -1.45, eave: 1.62, top: 2.42, rail: -2.9, fold: 0.5 };
 
 export type Glass = "lit" | "dark" | "none";
-export type Skin = "ribbed" | "plain" | "coat";
+export type Skin = "ribbed" | "plain" | "banded";
 
 export interface Bay {
   door?: boolean;
@@ -25,6 +25,7 @@ export interface Coach {
 const SILL = -1.2;
 const WAIST = -0.42;
 const BELT = -0.08;
+const BAND = { ribbed: 0.34, plain: 0.34, banded: 0.66 } as const satisfies Record<Skin, number>;
 const HEAD = 1.2;
 const FLAT = { bevel: 0, wear: 0 };
 
@@ -56,8 +57,7 @@ interface Look {
 function wall(k: Kit, { bay: { wide, glass }, skin, seed }: Look): Piece {
   const p = railPaints(k);
   const z = SHELL.half;
-  const tone = skin === "coat" ? p.first : p.steel;
-  const belt = skin === "coat" ? p.second : p.first;
+  const belt = BAND[skin];
   const clear = Math.max(0.5, wide - 0.5);
   const [tall, middle, half] = [0.98, 0.6, clear / 2];
   const lower = WAIST - SILL;
@@ -65,18 +65,18 @@ function wall(k: Kit, { bay: { wide, glass }, skin, seed }: Look): Piece {
   if (!k.fine)
     return joined(
       k.panel(clear, tall, glass === "lit" ? p.pane : p.glass).at(0, middle, z + 0.05),
-      k.panel(wide, BELT - WAIST, belt).at(0, (BELT + WAIST) / 2, z + 0.05),
+      k.panel(wide, belt, p.first).at(0, BELT - belt / 2, z + 0.05),
     );
   const ribs =
     skin === "ribbed"
       ? k.corrugated(lower, wide, p.ribbed, 0.24, 0.07).turn(0, 0, 90)
-      : k.panel(wide, lower, tone);
+      : k.panel(wide, lower, p.steel);
   const holes = [rect(-half, half, middle - tall / 2, middle + tall / 2)];
   return joined(
     ribs.at(0, low, z - 0.02),
-    k.block(wide, BELT - WAIST, 0.14, belt, 0, 0).at(0, (BELT + WAIST) / 2, z - 0.06),
+    k.block(wide, belt, 0.14, p.first, 0, 0).at(0, BELT - belt / 2, z - 0.06),
     k
-      .prism(rect(-wide / 2, wide / 2, BELT, HEAD), 0.12, tone, { ...FLAT, holes })
+      .prism(rect(-wide / 2, wide / 2, BELT, HEAD), 0.12, p.steel, { ...FLAT, holes })
       .at(0, 0, z - 0.06),
     framed(k, clear, tall, 0.07, p.trim).at(0, middle, z + 0.01),
     pane(k, clear, tall, glass, seed)?.at(0, middle, z - 0.07),
@@ -88,19 +88,20 @@ export interface Doorway {
   wide: number;
   glass: Glass;
   ajar?: number;
-  bare?: boolean;
+  skin?: Skin;
   seed?: number;
 }
 
-function leaf(k: Kit, wide: number, { glass, bare = false, seed = 0 }: Doorway): Piece {
+function leaf(k: Kit, wide: number, { glass, skin = "plain", seed = 0 }: Doorway): Piece {
   const p = railPaints(k);
+  const belt = BAND[skin];
   const [y0, y1] = [SILL + 0.02, HEAD - 0.04];
   const [w, h, middle] = [wide * 0.56, 1.02, 0.52];
   const holes = [rect(-w / 2, w / 2, middle - h / 2, middle + h / 2)];
   return joined(
-    k.prism(rect(-wide / 2, wide / 2, y0, y1), 0.08, bare ? p.steel : p.first, { ...FLAT, holes }),
+    k.prism(rect(-wide / 2, wide / 2, y0, y1), 0.08, p.steel, { ...FLAT, holes }),
     framed(k, w, h, 0.05, p.trim).at(0, middle, 0.03),
-    bare && k.panel(wide, BELT - WAIST, p.first).at(0, (BELT + WAIST) / 2 - 0.17, 0.045),
+    k.panel(wide, belt, p.first).at(0, BELT - belt / 2, 0.045),
     pane(k, w, h, glass, seed)?.at(0, middle, -0.01),
   );
 }
@@ -112,7 +113,7 @@ export function doors(k: Kit, way: Doorway): Piece {
   const z = SHELL.half;
   if (!k.fine)
     return joined(
-      k.panel(wide, HEAD - SILL, way.bare ? p.steel : p.first).at(0, (HEAD + SILL) / 2, z + 0.03),
+      k.panel(wide, HEAD - SILL, p.steel).at(0, (HEAD + SILL) / 2, z + 0.03),
       k.panel(wide * 0.6, 1, glass === "lit" ? p.pane : p.glass).at(0, 0.52, z + 0.07),
     );
   const own = leaf(k, half - 0.03, way);
@@ -137,9 +138,7 @@ export function flank(k: Kit, bays: readonly Bay[], skin: Skin, seed = 0): Piece
   bays.forEach((bay, n) => {
     const { wide, glass } = bay;
     const look = { bay, skin, seed: seed + n };
-    const piece = bay.door
-      ? doors(k, { wide, glass, bare: skin === "ribbed", seed: seed + n })
-      : wall(k, look);
+    const piece = bay.door ? doors(k, { wide, glass, skin, seed: seed + n }) : wall(k, look);
     parts.push(piece.at(x + wide / 2, 0, 0));
     x += wide;
   });
@@ -147,11 +146,9 @@ export function flank(k: Kit, bays: readonly Bay[], skin: Skin, seed = 0): Piece
   if (!k.fine) return joined(...parts);
   return joined(
     ...parts,
-    k.block(long, SHELL.eave - HEAD, 0.14, p.first, 0, 0).at(0, frieze, z - 0.05),
-    k
-      .block(long, SILL - SHELL.floor, 0.2, skin === "coat" ? p.first : p.steel, 0, 0)
-      .at(0, (SHELL.floor + SILL) / 2, z - 0.12),
-    k.panel(long, 0.05, p.second).at(0, HEAD + 0.05, z + 0.03),
+    k.block(long, SHELL.eave - HEAD, 0.14, p.steel, 0, 0).at(0, frieze, z - 0.05),
+    k.block(long, SILL - SHELL.floor, 0.2, p.steel, 0, 0).at(0, (SHELL.floor + SILL) / 2, z - 0.12),
+    k.panel(long, 0.13, p.first).at(0, HEAD + 0.12, z + 0.03),
     k.block(long, 0.07, 0.12, p.trim, 0, 0).at(0, SHELL.eave + 0.02, z + 0.03),
     k.block(0.34, 0.2, 0.12, p.trim, 0, 0).at(long * 0.18, frieze + 0.02, z + 0.04),
     k.panel(0.24, 0.13, p.lamp).at(long * 0.18, frieze + 0.02, z + 0.11),
@@ -193,7 +190,7 @@ function roof(k: Kit, long: number): Piece {
   const line = arch(0, 1, 1);
   const rims = [line.slice(0, 5), line.slice(-5)].map((own) => {
     const at = (x: number) => own.map(([, y, z]): V3 => [x, y + 0.012, z * 1.004]);
-    return k.loft([at(-cut), at(cut)], p.first, open);
+    return k.loft([at(-cut), at(cut)], p.steel, open);
   });
   const count = Math.floor((cut * 2) / 1.7);
   const beads = Array.from({ length: count }, (_, n) => {
@@ -234,11 +231,10 @@ export function endWall(k: Kit, open: boolean): Piece {
   );
 }
 
-function hull(k: Kit, { long, skin }: Coach): Piece {
+function hull(k: Kit, long: number): Piece {
   const p = railPaints(k);
   const half = long / 2;
   const cut = half - SHELL.fold;
-  const tone = skin === "coat" ? p.first : p.steel;
   const top = (x: number, high = 1, wide = 1) => arch(x, wide, high, LOW_ARCH);
   const base = (x: number, wide = 1): V3[] => [
     [x, SHELL.floor, 2.4 * wide],
@@ -246,7 +242,7 @@ function hull(k: Kit, { long, skin }: Coach): Piece {
     [x, SHELL.eave, -2.4 * wide],
     [x, SHELL.floor, -2.4 * wide],
   ];
-  const body = k.loft([base(-half, 0.6), base(-cut), base(cut), base(half, 0.6)], tone, {
+  const body = k.loft([base(-half, 0.6), base(-cut), base(cut), base(half, 0.6)], p.steel, {
     smooth: 10,
   });
   const lid = k.loft([top(-half, 0.5, 0.7), top(-cut), top(cut), top(half, 0.5, 0.7)], p.roof, {
@@ -254,12 +250,12 @@ function hull(k: Kit, { long, skin }: Coach): Piece {
     caps: false,
     closed: false,
   });
-  const band = k.panel(cut * 2, SHELL.eave - HEAD + 0.3, p.first);
+  const band = k.panel(cut * 2, 0.2, p.first);
   return joined(
     body,
     lid,
-    band.copy().at(0, SHELL.eave - 0.05, SHELL.half + 0.03),
-    band.turn(0, 180, 0).at(0, SHELL.eave - 0.05, -SHELL.half - 0.03),
+    band.copy().at(0, HEAD + 0.12, SHELL.half + 0.03),
+    band.turn(0, 180, 0).at(0, HEAD + 0.12, -SHELL.half - 0.03),
   );
 }
 
@@ -267,7 +263,7 @@ export function coach(k: Kit, spec: Coach): Piece {
   const { long, skin, right, left = right, seed = 0 } = spec;
   const half = long / 2;
   const sides = joined(flank(k, right, skin, seed), flank(k, left, skin, seed + 2).flip("z"));
-  if (!k.fine) return joined(hull(k, spec), sides);
+  if (!k.fine) return joined(hull(k, long), sides);
   const end = endWall(k, true);
   return joined(
     sides,

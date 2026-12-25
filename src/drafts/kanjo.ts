@@ -7,6 +7,7 @@ import { claws, paw, strut } from "./gear/railway/claw.ts";
 import { SHELL } from "./gear/railway/coach.ts";
 import { Berth, berths } from "./gear/railway/formation.ts";
 import { roofNumber } from "./gear/railway/marks.ts";
+import { morsel } from "./gear/railway/morsel.ts";
 import { hornBase, hornBow, HORN_HIP, hornLower, hornUpper } from "./gear/railway/pantograph.ts";
 import { railPaints } from "./gear/railway/paints.ts";
 import type { RailPaints } from "./gear/railway/paints.ts";
@@ -61,14 +62,14 @@ const CARS: readonly Car[] = [
     roll: 18,
     size: 1.06,
     gap: 1.75,
-    skin: "coat",
+    skin: "banded",
     neck: true,
   },
   { name: "b1", long: 9.9, yaw: -30, pitch: 0, size: 1.1, gap: 1.8, skin: "ribbed" },
-  { name: "b2", long: 9.9, yaw: 24, pitch: 0, size: 1.1, gap: 1.8, skin: "coat" },
+  { name: "b2", long: 9.9, yaw: 24, pitch: 0, size: 1.1, gap: 1.8, skin: "banded" },
   { name: "b3", long: 9.5, yaw: 76, pitch: 0, size: 1.05, gap: 1.7, skin: "ribbed" },
   { name: "t1", long: 8.4, yaw: 121, pitch: -5, size: 0.94, gap: 1.5, skin: "plain" },
-  { name: "t2", long: 7.2, yaw: 159, pitch: -22, size: 0.8, gap: 1.3, skin: "coat", short: true },
+  { name: "t2", long: 7.2, yaw: 159, pitch: -22, size: 0.8, gap: 1.3, skin: "banded", short: true },
   {
     name: "t3",
     long: 6.2,
@@ -195,9 +196,13 @@ function mouth(plan: Plan): void {
   b.joint("up", "head", at(CAB.upper)).joint("low", "head", at(CAB.lower));
   b.put("up", hung(CAB.upper, GAPE.up, upperJaw(k)));
   b.put("low", hung(CAB.lower, GAPE.low, lowerJaw(k)));
+  b.joint("meal", "up", up([7.1, -0.6, 0]));
+  b.put("meal", morsel(k).turn(9, 12, -8).grow(BIG));
   b.joint("drum", "up", up(CAB.drum));
   b.put("drum", drum(k, BOUND).turn(0, 0, GAPE.up).grow(BIG));
   b.spot("head", "up", less(up([8.6, 2.4, 0]), at(CAB.upper)));
+  for (const [side, s] of SIDES)
+    b.spot(`eye${side}`, "up", less(up([CAB.nose + 0.2, 0.78, s * 1.66]), at(CAB.upper)));
   b.spot("jaw", "low", less(low([8.6, 0.6, 0]), at(CAB.lower)));
   for (const [side, s] of SIDES) {
     horn(plan, side, s);
@@ -327,13 +332,13 @@ function crest(k: Kit, p: RailPaints, shape: Cooler, tilt: number): Piece {
 type Fin = readonly [host: string, x: number, tilt: number, shape: Cooler];
 const FINS: readonly Fin[] = [
   ["n3", 0.4, 27, { long: 2.9, wide: 3.4, high: 1, fans: 1 }],
-  ["n2", 2.8, 28, { long: 2.7, wide: 3.6, high: 1.05, fans: 1, coat: "first" }],
+  ["n2", 2.8, 28, { long: 2.7, wide: 3.6, high: 1.05, fans: 1 }],
   ["n2", 0, 26, { long: 2.8, wide: 3.7, high: 1.15, fans: 1 }],
   ["n1", 2.7, 19, { long: 4.4, wide: 3.7, high: 1.1, fans: 2 }],
-  ["b1", 2.9, 13, { long: 4.4, wide: 3.5, high: 1, fans: 2, coat: "first" }],
+  ["b1", 2.9, 13, { long: 4.4, wide: 3.5, high: 1, fans: 2 }],
   ["b2", 2.9, 18, { long: 3, wide: 3.5, high: 1.05, fans: 1 }],
   ["b3", 2.9, 12, { long: 4.4, wide: 3.5, high: 0.95, fans: 2 }],
-  ["t1", 2.6, 17, { long: 3, wide: 3.3, high: 0.95, fans: 1, coat: "first" }],
+  ["t1", 2.6, 17, { long: 3, wide: 3.3, high: 0.95, fans: 1 }],
   ["t2", 2.2, 19, { long: 2.9, wide: 3.1, high: 0.9, fans: 1 }],
 ];
 const PIPE: readonly V3[] = [
@@ -397,7 +402,10 @@ function stern({ b, k, berthOf }: Plan): void {
   const rails = railTail(k)
     .grow(1.05 / car.size)
     .at(end + 0.5, 0, 0);
-  b.put(car.name, berthOf(car.name).set(joined(...lamps, rails).grow(car.size)));
+  const own = berthOf(car.name);
+  b.put(car.name, own.set(joined(...lamps, rails).grow(car.size)));
+  for (const [side, s] of SIDES)
+    b.spot(`stop${side}`, car.name, own.turned(times([end - 0.3, 0.4, s * 1.75], car.size)));
 }
 
 const draft: Draft = (k) => {

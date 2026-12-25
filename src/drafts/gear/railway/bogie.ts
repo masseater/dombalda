@@ -25,7 +25,6 @@ function wheel(k: Kit, seen: boolean): Piece {
     [WHEEL - 0.12, -0.1],
     [WHEEL + 0.05, -0.1],
     [WHEEL + 0.05, -0.04],
-    [WHEEL - 0.02, 0],
     [WHEEL - 0.02, 0.1],
     [WHEEL - 0.12, 0.1],
   ];

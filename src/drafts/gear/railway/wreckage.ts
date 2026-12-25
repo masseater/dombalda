@@ -8,7 +8,7 @@ import { cooler } from "./roofing.ts";
 
 const FLAT = { bevel: 0, wear: 0 };
 
-function ragged(k: Kit, long: number, deep: number): P2[] {
+export function ragged(k: Kit, long: number, deep: number): P2[] {
   const spots: P2[] = [[long / 2, deep * 0.2]];
   let x = long / 2;
   for (let high = true; x > -long / 2 + 0.3; high = !high) {
@@ -66,7 +66,7 @@ function wall(k: Kit): Piece {
     ...ragged(k, 4.2, 1.1).map(([x, y]): P2 => [x, y + 0.1]),
   ];
   return joined(
-    flank(k, bays, "coat", 2),
+    flank(k, bays, "banded", 2),
     k.fine &&
       k
         .panel(4.2, eave - floor, p.wall)

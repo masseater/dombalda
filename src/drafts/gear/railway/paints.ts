@@ -1,8 +1,8 @@
 import type { Kit } from "#/forge/index.ts";
 
 export const railPaints = (k: Kit) => ({
-  steel: k.paint({ color: 0xd2d3d1, rough: 0.36, metal: 0.72 }),
-  ribbed: k.paint({ color: 0xb9bcbb, rough: 0.4, metal: 0.74 }),
+  steel: k.paint({ color: 0xc4c9ca, rough: 0.37, metal: 0.48 }),
+  ribbed: k.paint({ color: 0xacb2b3, rough: 0.4, metal: 0.5 }),
   torn: k.paint({ color: 0xe8e6e0, rough: 0.27, metal: 0.8 }),
   first: k.paint({ color: 0xe6e6e6, rough: 0.42, team: "first" }),
   second: k.paint({ color: 0xf2f2f2, rough: 0.45, team: "second" }),
