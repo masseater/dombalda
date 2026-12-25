@@ -3,6 +3,7 @@ import type { HeroId, Side } from "#/rules/index.ts";
 import type { Match } from "./broadcast.ts";
 import type { Caption } from "./captions.ts";
 import type { Track } from "./eye-track.ts";
+import type { Glow } from "./lamp.ts";
 import type { Gear, Landing } from "./pace.ts";
 import type { Drama } from "./rehearsal.ts";
 
@@ -15,6 +16,7 @@ export interface Cut {
   drama?: Drama;
   track?: Track;
   gears?: readonly Gear[];
+  lamp?: readonly Glow[];
   captions?: readonly Caption[];
   hud?: "whole" | "tags";
   phones?: readonly number[];

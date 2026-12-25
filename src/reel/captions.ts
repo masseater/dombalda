@@ -1,3 +1,4 @@
+import { mix } from "#/math.ts";
 import { hanko, logo, make, tanzaku } from "#/paper/index.ts";
 import "./captions.css";
 
@@ -10,17 +11,11 @@ interface Placed {
   tilt?: number;
 }
 
-interface Lamp {
-  kind: "lamp";
-  steps: readonly { at: number; dark: number }[];
-}
-
 export type Caption =
   | (Placed & { kind: "strip"; words: string; note?: string; price?: number })
   | (Placed & { kind: "sign" })
   | (Placed & { kind: "slip"; words: string })
-  | (Placed & { kind: "stamp" })
-  | Lamp;
+  | (Placed & { kind: "stamp" });
 
 interface Rest {
   drop: number;
@@ -29,6 +24,7 @@ interface Rest {
 }
 
 const BEAT = 1 / 12;
+const STREET = 0.6;
 const LANDING: readonly Rest[] = [
   { drop: -0.7, tilt: 7, scale: 1.12 },
   { drop: 0.015, tilt: -2.2, scale: 1.05 },
@@ -41,7 +37,7 @@ const PRESS: readonly Rest[] = [
   { drop: 0, tilt: 0, scale: 1 },
 ];
 
-function drawn(caption: Exclude<Caption, Lamp>): Element {
+function drawn(caption: Caption): Element {
   if (caption.kind === "strip") return tanzaku(caption.words, caption.note, caption.price);
   if (caption.kind === "slip") return make("div", "slip", caption.words);
   return caption.kind === "sign" ? logo() : hanko();
@@ -49,9 +45,9 @@ function drawn(caption: Exclude<Caption, Lamp>): Element {
 
 class Note {
   readonly root: HTMLElement;
-  readonly #caption: Exclude<Caption, Lamp>;
+  readonly #caption: Caption;
 
-  constructor(caption: Exclude<Caption, Lamp>) {
+  constructor(caption: Caption) {
     this.#caption = caption;
     this.root = make("div", `note note-${caption.kind}`, drawn(caption));
     this.root.style.left = `${(caption.x * 100).toString()}%`;
@@ -76,31 +72,17 @@ class Note {
   }
 }
 
-class Shade {
-  readonly root = make("div", "shade");
-  readonly #steps: Lamp["steps"];
-
-  constructor({ steps }: Lamp) {
-    this.#steps = steps;
-  }
-
-  draw(now: number): void {
-    this.root.style.opacity = (this.#steps.findLast(({ at }) => at <= now)?.dark ?? 0).toString();
-  }
-}
-
 export class Captions {
   readonly root = make("div", "captions");
-  readonly #notes: readonly (Note | Shade)[];
+  readonly #notes: readonly Note[];
 
   constructor(captions: readonly Caption[]) {
-    this.#notes = captions.map((caption) =>
-      caption.kind === "lamp" ? new Shade(caption) : new Note(caption),
-    );
+    this.#notes = captions.map((caption) => new Note(caption));
     this.root.append(...this.#notes.map(({ root }) => root));
   }
 
-  draw(now: number): void {
+  draw(now: number, light: number): void {
+    this.root.style.filter = `brightness(${mix(STREET, 1, light).toString()})`;
     for (const note of this.#notes) note.draw(now);
   }
 }

@@ -3,26 +3,13 @@ import { battle } from "./battle.ts";
 import { calls } from "./calls.ts";
 import type { Caption } from "./captions.ts";
 import type { Cut } from "./cut.ts";
+import { dead } from "./lamp.ts";
 import { opening, shore } from "./opening.ts";
 import { parade } from "./parade.ts";
 import { onset } from "./score.ts";
 import type { Score } from "./score.ts";
 
 const FACTS = ["3 対 3 のなべ合戦", "友だちと 3 人まで", "ブラウザですぐ開店"];
-
-function flicker(end: number): Caption {
-  return {
-    kind: "lamp",
-    steps: [
-      { at: end - 1.6, dark: 0.55 },
-      { at: end - 1.52, dark: 0 },
-      { at: end - 1.3, dark: 0.7 },
-      { at: end - 1.22, dark: 0.15 },
-      { at: end - 0.9, dark: 0.9 },
-      { at: end - 0.25, dark: 1 },
-    ],
-  };
-}
 
 function curtain(score: Score): Cut {
   const from = onset(score, "title", 1);
@@ -33,6 +20,7 @@ function curtain(score: Score): Cut {
     to: score.secs,
     land: { tick: 60, at: from },
     drama: shore(AKA),
+    lamp: dead(score.secs),
     track: {
       keys: [
         { ...key, at: from, far: 330 },
@@ -58,7 +46,6 @@ function curtain(score: Score): Cut {
         y: 0.86,
         size: 0.05,
       },
-      flicker(score.secs),
     ],
   };
 }
