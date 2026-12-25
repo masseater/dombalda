@@ -1,15 +1,16 @@
 import type { Match } from "./broadcast.ts";
 import type { Track } from "./eye-track.ts";
+import type { Gear, Landing } from "./pace.ts";
 import type { Drama } from "./rehearsal.ts";
 
 export interface Cut {
   name: string;
   secs: number;
-  from: number;
+  land: Landing;
   match?: Match;
   drama?: Drama;
   track?: Track;
-  speed?: number;
+  gears?: readonly Gear[];
   hud?: boolean;
 }
 
@@ -26,7 +27,7 @@ export const STORYBOARD: readonly Cut[] = [
   {
     name: "sea",
     secs: 3,
-    from: 1500,
+    land: { tick: 1500, at: 0 },
     match: CLASH,
     track: {
       on: { hero: 0 },

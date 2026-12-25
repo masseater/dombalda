@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { launch, serve } from "#/darkroom/index.ts";
-import { STORYBOARD } from "#/reel/index.ts";
+import { Pace, STORYBOARD } from "#/reel/index.ts";
 import type { Cut } from "#/reel/index.ts";
 
 const { values } = parseArgs({
@@ -40,6 +40,7 @@ type Reel = Record<"openFilm" | "openDrama", (take: object) => Promise<void>> & 
 mkdirSync(values.out, { recursive: true });
 const [browser, served] = await Promise.all([launch(), serve()]);
 for (const cut of mine()) {
+  const pace = new Pace(cut.gears);
   const page = await browser.newPage({
     viewport: { width, height },
     deviceScaleFactor: Number(values.ratio),
@@ -65,7 +66,7 @@ for (const cut of mine()) {
         track: cut.track,
         ...(cut.drama ? { drama: cut.drama } : cut.match),
       },
-      cut.from,
+      pace.opening(cut.land),
     ] as const,
   );
   const file = join(values.out, `${cut.name}.mp4`);
@@ -81,7 +82,7 @@ for (const cut of mine()) {
         (window as unknown as Reel).film.roll(span, speed);
         await new Promise(requestAnimationFrame);
       },
-      [1000 / fps, cut.speed ?? 1] as const,
+      [1000 / fps, pace.speed((frame + 0.5) / fps)] as const,
     );
     const { data } = await camera.send("Page.captureScreenshot", {
       format: "jpeg",
