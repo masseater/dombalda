@@ -25,15 +25,14 @@ import {
   lengthOf,
   limit,
   loudness,
-  RATE,
   samples,
   tone,
 } from "#/studio/index.ts";
 import type { Wave } from "#/studio/index.ts";
+import { strung, tidy } from "./string.ts";
+
 const LEAD = 0.06;
 const TAIL = 0.9;
-const MARK = 0.05;
-const START = 0.25;
 const PEAK = -2;
 
 interface Lane {
@@ -158,36 +157,20 @@ function cutTrack(track: Track): Wave[] {
   });
 }
 
-function marked(wave: Wave): void {
-  const at = samples(MARK);
-  for (const data of wave)
-    for (let step = -12; step <= 12; step++)
-      data[at + step] = 0.8 * Math.cos((step / 13) * (Math.PI / 2)) ** 2;
-}
-
 export function pressedDisc(disc: Disc): Pressed {
   const cuts = disc.tracks.map((track) => ({ track, lanes: cutTrack(track) }));
-  const total = cuts.reduce(
-    (sum, { lanes }) => sum + lanes.reduce((inner, lane) => inner + lengthOf(lane), 0),
-    samples(START),
-  );
-  const wave = blank(total);
-  marked(wave);
+  const { wave, spots } = strung(cuts.flatMap(({ lanes }) => lanes));
   const grooves: Record<string, Groove> = {};
-  let at = samples(START);
-  for (const { track, lanes } of cuts) {
-    const spots: Record<string, number> = {};
-    lanes.forEach((lane, turn) => {
-      lay(wave, lane, at);
-      spots[track.lanes[turn]!.name] = Math.round((at / RATE + LEAD) * 1e5) / 1e5;
-      at += lengthOf(lane);
-    });
+  let turn = 0;
+  for (const { track } of cuts) {
+    const lanes: Record<string, number> = {};
+    for (const { name } of track.lanes) lanes[name] = tidy(spots[turn++]! + LEAD);
     grooves[track.name] = {
       disc: disc.name,
       bars: track.bars,
       bpm: track.bpm,
       tail: track.tail,
-      lanes: spots,
+      lanes,
     };
   }
   return { wave, grooves };
