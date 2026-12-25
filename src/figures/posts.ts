@@ -1,0 +1,304 @@
+import {
+  CanvasTexture,
+  Group,
+  Mesh,
+  MeshBasicNodeMaterial,
+  PlaneGeometry,
+  DoubleSide,
+} from "three/webgpu";
+import {
+  float,
+  Fn,
+  normalLocal,
+  normalWorld,
+  positionGeometry,
+  sin,
+  texture,
+  uniform,
+  uv,
+  vec3,
+} from "three/tsl";
+import { chase, clamp, mix, TAU } from "#/math.ts";
+import { coated, f1, f3, lit, mixPaint, paintOf } from "#/gloss/index.ts";
+import { geometryOf, joined, placed, skin, tube } from "#/mold/index.ts";
+import type { Cast, Coat, Point } from "#/mold/index.ts";
+import type { PostState, Side } from "#/rules/index.ts";
+import { fleshed, fleshFor } from "./flesh.ts";
+import type { Flesh } from "./flesh.ts";
+
+const plain = (hex: number, shine: number): Coat => {
+  const paint = paintOf(hex);
+  return { raw: paint, done: paint, shine };
+};
+const CLOTH: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: -0.12 };
+
+function bagCast(): Cast {
+  const fold = (a: number, v: number) => Math.sin(a * 11 + Math.sin(a * 3) * 1.4) * 0.16 * v ** 2;
+  const body = skin({
+    across: 66,
+    along: 26,
+    loop: true,
+    shape: (u, v) => {
+      const a = -u * TAU;
+      const y = mix(-1.4, 2.7, v);
+      const belly = Math.sin(Math.min(1, v * 1.05) * Math.PI) ** 0.62 * 2.15;
+      const neck = 0.46 + Math.max(0, 0.2 - v) * 2;
+      const r = Math.max(neck, belly) + fold(a, clamp((v - 0.35) * 1.6, 0, 1));
+      return [Math.cos(a) * r, y, Math.sin(a) * r];
+    },
+    coat: (u, v) => {
+      const blister = Math.sin(u * 83 + v * 37) * Math.sin(u * 51 - v * 59);
+      const paint = mixPaint(
+        mixPaint(paintOf(0xe0a448), paintOf(0xb87425), clamp(v * 0.6 + blister * 0.3, 0, 1)),
+        paintOf(0xf2cb7d),
+        clamp((blister - 0.6) * 3, 0, 1),
+      );
+      return { raw: paint, done: paint, shine: 0.8 };
+    },
+  });
+  const frill = skin({
+    across: 66,
+    along: 8,
+    loop: true,
+    shape: (u, v) => {
+      const a = -u * TAU;
+      const r = 0.44 + v ** 0.8 * 1.0 + Math.sin(a * 9 + 1) * 0.24 * v;
+      return [
+        Math.cos(a) * r,
+        2.7 + v * 0.78 - v * v * 0.24 + Math.cos(a * 9) * 0.12 * v,
+        Math.sin(a) * r,
+      ];
+    },
+    coat: (_, v) => {
+      const paint = mixPaint(paintOf(0xc78733), paintOf(0xf0c579), v);
+      return { raw: paint, done: paint, shine: 0.7 };
+    },
+  });
+  const knot = tube(
+    (v) => [Math.cos(v * TAU * 2.2) * 0.54, 2.6 + v * 0.26, Math.sin(v * TAU * 2.2) * 0.54],
+    () => 0.12,
+    () => plain(0xf6ead0, 0.9),
+    8,
+    40,
+  );
+  const sash = skin({
+    across: 60,
+    along: 5,
+    loop: true,
+    shape: (u, v) => {
+      const a = -u * TAU;
+      const y = 0.55 + (v - 0.5) * 0.85;
+      const s = (y + 1.4) / 4.1;
+      const r = Math.sin(Math.min(1, s * 1.05) * Math.PI) ** 0.62 * 2.15 + 0.1;
+      return [Math.cos(a) * r, y, Math.sin(a) * r];
+    },
+    coat: () => CLOTH,
+  });
+  return joined([body, frill, knot, sash]);
+}
+
+function crease(x: number, y: number, z: number): number {
+  return (
+    Math.abs(Math.sin(x * 3.1 + y * 5.3 + z * 1.7)) * 0.07 +
+    Math.abs(Math.sin(x * 7.7 - y * 3.1 + z * 6.1)) * 0.05 +
+    Math.abs(Math.sin(z * 9.3 + y * 8.1)) * 0.03
+  );
+}
+
+function box(half: Point, wrinkled: number, coat: Coat, soft = 0.16): Cast {
+  const power = (value: number) => Math.sign(value) * Math.abs(value) ** soft;
+  return skin({
+    across: 72,
+    along: 44,
+    loop: true,
+    shape: (u, v) => {
+      const a = -u * TAU;
+      const b = (v - 0.5) * Math.PI;
+      const x = power(Math.cos(a)) * Math.abs(Math.cos(b)) ** soft;
+      const y = power(Math.sin(b));
+      const z = power(Math.sin(a)) * Math.abs(Math.cos(b)) ** soft;
+      const dent = 1 - crease(x * 1.9, y * 1.9, z * 1.9) * wrinkled;
+      return [x * half[0] * dent, y * half[1] * dent, z * half[2] * dent];
+    },
+    coat: () => coat,
+  });
+}
+
+function wrapCast(): Cast {
+  const foil = plain(0xb9b7ac, 2.1);
+  const body = box([2.05, 1.9, 2.05], 1, foil);
+  const ears = [0, 1, 2, 3].map((at) =>
+    placed(
+      skin({
+        across: 10,
+        along: 8,
+        shape: (u, v) => {
+          const wide = (1 - v) * 1.5;
+          return [
+            1.75 - v * 1.15,
+            1.95 + v * 0.5 + Math.sin(u * 9 + at) * 0.07,
+            (u - 0.5) * wide * 2 + Math.sin(v * 7) * 0.05,
+          ];
+        },
+        coat: () => foil,
+      }),
+      { turn: [0, (at * Math.PI) / 2, 0] },
+    ),
+  );
+  const label = skin({
+    across: 72,
+    along: 4,
+    loop: true,
+    shape: (u, v) => {
+      const a = -u * TAU;
+      const power = (value: number) => Math.sign(value) * Math.abs(value) ** 0.16;
+      return [power(Math.cos(a)) * 2.13, (v - 0.5) * 1.7 + 0.2, power(Math.sin(a)) * 2.13];
+    },
+    coat: () => CLOTH,
+  });
+  return joined([body, ...ears, label]);
+}
+
+function cubeCast(): Cast {
+  const coat = (): Coat => plain(0x9a4a1e, 1.3);
+  const body = box([1.9, 1.85, 1.9], 0.4, coat(), 0.22);
+  const petals = [0, 1, 2, 3].map((at) =>
+    placed(
+      skin({
+        across: 14,
+        along: 12,
+        shape: (u, v) => [
+          2 + v * 2.1 + Math.sin(u * 13 + at) * 0.06,
+          0.5 - v * 0.65 + Math.sin(v * 9 + u * 7) * 0.09,
+          (u - 0.5) * (4.1 - v * 1.2) + Math.sin(v * 11) * 0.06,
+        ],
+        coat: () => plain(0xb9b7ac, 2.1),
+      }),
+      { turn: [0, (at * Math.PI) / 2, 0] },
+    ),
+  );
+  return joined([body, ...petals]);
+}
+
+function signOf(side: Side): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 160;
+  canvas.height = 256;
+  const pen = canvas.getContext("2d")!;
+  pen.fillStyle = side === 0 ? "#cf2016" : "#fbf5e6";
+  pen.fillRect(0, 0, 160, 256);
+  pen.fillStyle = side === 0 ? "#fbf5e6" : "#1c1f1a";
+  pen.font = '112px "Dela Gothic One"';
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  pen.fillText(side === 0 ? "紅" : "白", 80, 128);
+  pen.strokeStyle = side === 0 ? "#8f140d" : "#1c1f1a";
+  pen.lineWidth = 6;
+  pen.strokeRect(8, 8, 144, 240);
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = "srgb";
+  map.anisotropy = 4;
+  return map;
+}
+
+const breeze = uniform(0);
+
+function banner(side: Side): Group {
+  const material = new MeshBasicNodeMaterial();
+  const wave = f1(positionGeometry.x.mul(1.5).sub(breeze.mul(4)));
+  material.positionNode = Fn(() => {
+    const loose = positionGeometry.x.div(2.2);
+    return positionGeometry.add(vec3(0, 0, sin(wave).mul(0.22).mul(loose)));
+  })();
+  material.colorNode = lit({
+    tint: f3(texture(signOf(side), uv()).rgb),
+    normal: f3(normalWorld.add(normalLocal.mul(sin(wave).mul(0.2))).normalize()),
+    shine: f1(float(0.25)),
+    blur: f1(float(2)),
+  });
+  material.side = DoubleSide;
+  const sheet = new Mesh(new PlaneGeometry(2.2, 3.4, 12, 2).translate(1.1, 0, 0), material);
+  sheet.position.y = 6.3;
+  const pole = new Mesh(
+    geometryOf(
+      tube(
+        (v) => [0, mix(-1, 8.3, v), 0],
+        () => 0.13,
+        () => plain(0xdcb878, 0.6),
+        8,
+        3,
+      ),
+    ),
+    coated(),
+  );
+  const group = new Group();
+  group.add(sheet, pole);
+  return group;
+}
+
+interface Stand {
+  root: Group;
+  body: Group;
+  wrap: Group | undefined;
+  flesh: Flesh;
+  hp: number;
+  hurt: number;
+  fallen: number;
+}
+
+export class Posts {
+  readonly root = new Group();
+  readonly #stands = new Map<number, Stand>();
+  readonly #turn: () => number;
+
+  constructor(turn: () => number) {
+    this.#turn = turn;
+  }
+
+  #standOf(post: PostState): Stand {
+    const kept = this.#stands.get(post.id);
+    if (kept) return kept;
+    const root = new Group();
+    const body = new Group();
+    const flesh = fleshFor(post.side);
+    let wrap: Group | undefined;
+    if (post.post === "bag") body.add(fleshed(bagCast(), flesh));
+    else {
+      body.add(fleshed(cubeCast(), flesh));
+      wrap = new Group();
+      wrap.add(fleshed(wrapCast(), flesh));
+      wrap.scale.setScalar(1.02);
+      body.add(wrap);
+      body.rotation.set(0.1, 0.5, -0.12);
+    }
+    const flag = banner(post.side);
+    flag.position.set(post.post === "bag" ? 0 : 0.4, post.post === "bag" ? -1 : 0, 0);
+    root.add(body, flag);
+    root.position.set(post.x, 0, post.z);
+    this.root.add(root);
+    const stand = { root, body, wrap, flesh, hp: post.hp, hurt: 0, fallen: 0 };
+    this.#stands.set(post.id, stand);
+    return stand;
+  }
+
+  draw(posts: readonly PostState[], clock: number, secs: number): void {
+    breeze.value = clock;
+    for (const post of posts) {
+      const stand = this.#standOf(post);
+      if (post.hp < stand.hp) stand.hurt = 1;
+      stand.hp = post.hp;
+      stand.hurt = Math.max(0, stand.hurt - secs * 7);
+      const share = post.hp / post.hpMax;
+      stand.fallen = chase(stand.fallen, post.hp > 0 ? 0 : 1, 2.4, secs);
+      stand.root.visible = stand.fallen < 0.985;
+      stand.root.position.y = -stand.fallen * 9;
+      stand.flesh.flash = stand.hurt * 0.4;
+      const shake = Math.sin(clock * 60) * stand.hurt * 0.05;
+      const slack = post.post === "bag" ? mix(0.72, 1, share) : mix(0.45, 1, share);
+      stand.body.scale.set(1.06 - slack * 0.06 + shake, slack - shake, 1.06 - slack * 0.06 + shake);
+      if (stand.wrap) stand.wrap.visible = post.shut;
+      const flag = stand.root.children[1]!;
+      flag.rotation.set(stand.fallen * 1.1, -this.#turn(), 0);
+    }
+  }
+}

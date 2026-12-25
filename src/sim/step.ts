@@ -1,0 +1,86 @@
+import { FLOW_RULE, SOUP, TICK, ticks } from "#/rules/index.ts";
+import type { Intent, Phase } from "#/rules/index.ts";
+import type { BodyVerbs } from "./body.ts";
+import { paintHeroes, stepHeroes } from "./heroes.ts";
+import { stepHashi } from "./hashi.ts";
+import { paintMobs, stepMobs } from "./mobs.ts";
+import { paintPosts, stepPosts } from "./posts.ts";
+import { stepShots } from "./shots.ts";
+import { verbsOf } from "./verbs.ts";
+import { createWorld, cue } from "./world.ts";
+import type { Setup, World } from "./world.ts";
+import { stepZones } from "./zones.ts";
+
+function enter(world: World, phase: Phase): void {
+  world.flow.phase = phase;
+  cue(world, { kind: "phase", ago: 0, phase });
+}
+
+function simmer(world: World): void {
+  world.soupTurn += 1;
+  if (world.soupTurn < SOUP.every) return;
+  world.soupTurn = 0;
+  const secs = SOUP.every * TICK;
+  world.field.settle(secs);
+  paintMobs(world, secs);
+  paintHeroes(world, secs);
+  paintPosts(world, secs);
+  world.soup = world.field.pack();
+  world.flow.share = world.field.share();
+}
+
+function judge(world: World): void {
+  const flow = world.flow;
+  if (flow.phase === "over") return;
+  if (flow.phase === "boil" && flow.clock >= FLOW_RULE.shime) enter(world, "shime");
+  if (flow.winner === "none" && flow.clock >= FLOW_RULE.end) {
+    const red = flow.share - 0.5;
+    const kills = flow.killsAka - flow.killsShiro;
+    flow.winner =
+      Math.abs(red) > 0.004
+        ? red > 0
+          ? "aka"
+          : "shiro"
+        : kills !== 0
+          ? kills > 0
+            ? "aka"
+            : "shiro"
+          : "draw";
+  }
+  if (flow.winner !== "none") enter(world, "over");
+}
+
+export class Bout {
+  readonly world: World;
+  readonly #verbs: BodyVerbs;
+
+  constructor(setup: Setup) {
+    this.world = createWorld(setup);
+    this.#verbs = verbsOf(this.world);
+  }
+
+  step(intents: readonly Intent[]): void {
+    const world = this.world;
+    world.cues = [];
+    world.tick += 1;
+    if (world.flow.phase === "ready") {
+      world.flow.clock = 0;
+      if (world.tick >= ticks(FLOW_RULE.ready)) {
+        world.nextWave += world.tick;
+        world.nextHashi += world.tick;
+        enter(world, "boil");
+      }
+      return;
+    }
+    if (world.flow.phase === "over") return;
+    world.flow.clock += TICK;
+    stepHeroes(world, intents, this.#verbs);
+    stepMobs(world);
+    stepPosts(world);
+    stepShots(world);
+    stepZones(world);
+    stepHashi(world);
+    simmer(world);
+    judge(world);
+  }
+}

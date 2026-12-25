@@ -1,0 +1,214 @@
+import { gap } from "#/math.ts";
+import { AKA, MOB_BODY, NOBODY, POST_BODY, SOUP, TICK, ticks, WAVES } from "#/rules/index.ts";
+import { hurtHero, hurtMob, hurtPost, spawnMob } from "./combat.ts";
+import { cue, freshId, reachable, SIDES } from "./world.ts";
+import type { Mob, World } from "./world.ts";
+import { settleOut } from "./body.ts";
+
+function sendWave(world: World): void {
+  world.wave += 1;
+  const shime = world.flow.phase === "shime";
+  const balls = shime ? WAVES.balls + 3 : WAVES.balls;
+  const eggs = shime ? 2 : world.wave % WAVES.eggEvery === 0 ? 1 : 0;
+  for (const side of SIDES)
+    for (let lane = 0; lane < world.arena.lanes.length; lane++) {
+      for (let at = 0; at < balls + eggs; at++)
+        world.spawns.push({
+          tick: world.tick + ticks(at * WAVES.gapBetween),
+          side,
+          lane,
+          mob: at < balls ? "ball" : "egg",
+        });
+    }
+  cue(world, { kind: "wave", ago: 0, number: world.wave });
+}
+
+function pathOf(world: World, mob: Mob): readonly { x: number; z: number }[] {
+  const lane = world.arena.lanes[mob.lane]!;
+  return mob.side === AKA ? lane : lane.toReversed();
+}
+
+function preyOf(world: World, mob: Mob): number {
+  const body = MOB_BODY[mob.mob];
+  let best = NOBODY;
+  let near: number = body.sight;
+  for (const foe of world.mobs) {
+    if (foe.side === mob.side || foe.health <= 0) continue;
+    const far = gap(mob.x, mob.z, foe.x, foe.z);
+    if (far < near) {
+      near = far;
+      best = foe.id;
+    }
+  }
+  if (best !== NOBODY) return best;
+  for (const post of world.posts) {
+    if (post.side === mob.side || post.hp <= 0 || post.shut) continue;
+    const far = gap(mob.x, mob.z, post.x, post.z) - POST_BODY[post.post].radius;
+    if (far < near) {
+      near = far;
+      best = post.id;
+    }
+  }
+  if (best !== NOBODY) return best;
+  near = Math.min(near, 5.5);
+  for (const hero of world.heroes) {
+    if (hero.side === mob.side || !reachable(hero)) continue;
+    const far = gap(mob.x, mob.z, hero.x, hero.z);
+    if (far < near) {
+      near = far;
+      best = hero.id;
+    }
+  }
+  return best;
+}
+
+interface Goal {
+  x: number;
+  z: number;
+  radius: number;
+  hit(harm: number, postHarm: number): void;
+}
+
+function goalOf(world: World, id: number, from: number): Goal | undefined {
+  if (id === NOBODY) return undefined;
+  if (id < 16) {
+    const hero = world.heroes[id]!;
+    if (!reachable(hero)) return undefined;
+    return {
+      x: hero.x,
+      z: hero.z,
+      radius: 1.1,
+      hit: (harm) => {
+        hurtHero(world, hero, harm, undefined, from, false);
+      },
+    };
+  }
+  if (id < 100) {
+    const post = world.posts.find((each) => each.id === id);
+    if (!post || post.hp <= 0 || post.shut) return undefined;
+    return {
+      x: post.x,
+      z: post.z,
+      radius: POST_BODY[post.post].radius,
+      hit: (_, harm) => {
+        hurtPost(world, post, harm, undefined, from);
+      },
+    };
+  }
+  const foe = world.mobs.find((each) => each.id === id);
+  if (!foe || foe.health <= 0) return undefined;
+  return {
+    x: foe.x,
+    z: foe.z,
+    radius: MOB_BODY[foe.mob].radius,
+    hit: (harm) => {
+      hurtMob(world, foe, harm, undefined);
+    },
+  };
+}
+
+function lob(world: World, mob: Mob, harm: number): void {
+  world.shots.push({
+    id: freshId(world),
+    side: mob.side,
+    shot: "yolk",
+    by: mob.id,
+    x: mob.x,
+    z: mob.z,
+    atX: mob.x,
+    atZ: mob.z,
+    face: 0,
+    speed: 15,
+    homing: true,
+    born: world.tick,
+    left: 99,
+    radius: 0.4,
+    blow: { harm },
+    power: 1,
+    to: mob.prey,
+    pierce: false,
+    paint: 0,
+    struck: new Set(),
+  });
+}
+
+function march(world: World, mob: Mob, x: number, z: number): void {
+  const body = MOB_BODY[mob.mob];
+  const far = gap(mob.x, mob.z, x, z);
+  let dx = far > 0.01 ? (x - mob.x) / far : 0;
+  let dz = far > 0.01 ? (z - mob.z) / far : 0;
+  for (const other of world.mobs) {
+    if (other === mob || other.health <= 0) continue;
+    const apart = gap(mob.x, mob.z, other.x, other.z);
+    const need = body.radius + MOB_BODY[other.mob].radius + 0.25;
+    if (apart >= need) continue;
+    const share = (need - apart) / need;
+    dx += ((mob.x - other.x) / Math.max(apart, 0.05)) * share * 1.6;
+    dz += ((mob.z - other.z) / Math.max(apart, 0.05)) * share * 1.6;
+  }
+  mob.x += dx * body.pace * TICK;
+  mob.z += dz * body.pace * TICK;
+  settleOut(world, mob, body.radius);
+}
+
+function drive(world: World, mob: Mob): void {
+  const body = MOB_BODY[mob.mob];
+  if (mob.wait > 0) mob.wait -= 1;
+  if ((world.tick + mob.id) % 8 === 0 && mob.windup === 0) mob.prey = preyOf(world, mob);
+  const goal = goalOf(world, mob.prey, mob.id);
+  if (!goal) {
+    mob.prey = NOBODY;
+    mob.windup = 0;
+    const path = pathOf(world, mob);
+    const next = path[Math.min(mob.leg, path.length - 1)]!;
+    if (gap(mob.x, mob.z, next.x, next.z) < 3 && mob.leg < path.length - 1) mob.leg += 1;
+    march(world, mob, next.x, next.z);
+    return;
+  }
+  const far = gap(mob.x, mob.z, goal.x, goal.z) - goal.radius - body.radius * 0.5;
+  if (mob.windup > 0) {
+    mob.windup -= 1;
+    if (mob.windup > 0) return;
+    const harm = body.harm * mob.power;
+    const postHarm = body.postHarm * mob.power;
+    if (mob.mob === "egg") lob(world, mob, mob.prey >= 16 && mob.prey < 100 ? postHarm : harm);
+    else if (far <= body.reach + 0.8) goal.hit(harm, postHarm);
+    return;
+  }
+  if (far > body.reach) {
+    march(world, mob, goal.x, goal.z);
+    return;
+  }
+  if (mob.wait === 0) {
+    mob.wait = ticks(body.every);
+    mob.windup = ticks(body.windup);
+    mob.swings = (mob.swings + 1) & 0xff;
+  } else march(world, mob, mob.x, mob.z);
+}
+
+export function stepMobs(world: World): void {
+  if (world.tick >= world.nextWave && world.flow.phase !== "over") {
+    world.nextWave = world.tick + ticks(WAVES.every);
+    sendWave(world);
+  }
+  world.spawns = world.spawns.filter((spawn) => {
+    if (spawn.tick > world.tick) return true;
+    const lane = world.arena.lanes[spawn.lane]!;
+    const path = spawn.side === AKA ? lane : lane.toReversed();
+    const from = path[0]!;
+    const next = path[1]!;
+    const face = Math.atan2(next.z - from.z, next.x - from.x);
+    spawnMob(world, spawn.side, spawn.lane, spawn.mob, {
+      x: from.x + Math.cos(face) * 4 + world.dice.between(-0.4, 0.4),
+      z: from.z + Math.sin(face) * 4 + world.dice.between(-0.8, 0.8),
+    });
+    return false;
+  });
+  for (const mob of world.mobs) if (mob.health > 0) drive(world, mob);
+  world.mobs = world.mobs.filter((mob) => mob.health > 0);
+}
+
+export function paintMobs(world: World, secs: number): void {
+  for (const mob of world.mobs)
+    world.field.paint(mob.side, mob.x, mob.z, SOUP.mob.size, SOUP.mob.rate * secs);
+}
