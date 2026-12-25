@@ -9,7 +9,7 @@ import {
   renameSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { Draft } from "./blueprint.ts";
 import { forge } from "./forge.ts";
@@ -17,15 +17,16 @@ import { forge } from "./forge.ts";
 const ROOT = new URL("../../", import.meta.url).pathname;
 const DRAFTS = join(ROOT, "src/drafts");
 const OUT = join(ROOT, "public/forged");
-const SHARED = ["src/forge", "src/label", "src/parcel", "src/drafts/gear"];
+const FORGE = join(ROOT, "src/forge/forge.ts");
+const FROM = /\bfrom "((?:#|\.)[^"]*)"/gu;
 
-function filesIn(folder: string): string[] {
-  const at = join(ROOT, folder);
-  if (!existsSync(at)) return [];
-  return readdirSync(at, { recursive: true, encoding: "utf8" })
-    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
-    .toSorted()
-    .map((name) => join(at, name));
+function readBy(file: string, known = new Map<string, string>()): Map<string, string> {
+  if (known.has(file)) return known;
+  const text = readFileSync(file, "utf8");
+  known.set(file, text);
+  for (const [, to = ""] of text.matchAll(FROM))
+    readBy(to.startsWith("#") ? join(ROOT, "src", to.slice(1)) : join(dirname(file), to), known);
+  return known;
 }
 
 export function draftNames(): string[] {
@@ -36,9 +37,9 @@ export function draftNames(): string[] {
 }
 
 function sumOf(name: string): string {
+  const read = readBy(join(DRAFTS, name + ".ts"), readBy(FORGE));
   const hash = createHash("sha256");
-  for (const file of [...SHARED.flatMap(filesIn), join(DRAFTS, name + ".ts")])
-    hash.update(readFileSync(file));
+  for (const file of [...read.keys()].toSorted()) hash.update(read.get(file)!);
   return hash.digest("hex");
 }
 
