@@ -18,6 +18,7 @@ export class Rig {
   readonly #home: Vector3[];
   readonly #model: Model;
   readonly #list: Bone[];
+  readonly #hop = new Vector3();
 
   constructor(model: Model, livery: Livery) {
     const { head, levels, decals, wide } = model;
@@ -77,16 +78,16 @@ export class Rig {
   }
 
   place(name: string): Place {
-    const chain: Bone[] = [];
-    for (let bone = this.bones[name]; bone; bone = bone.parent as Bone | undefined)
-      if (bone instanceof Bone) chain.push(bone);
-      else break;
-    const [at, turn] = [new Vector3(), new Quaternion()];
-    for (const bone of chain.toReversed()) {
-      at.add(bone.position.clone().applyQuaternion(turn));
-      turn.multiply(bone.quaternion);
-    }
-    return { at, turn };
+    const place = { at: new Vector3(), turn: new Quaternion() };
+    const bone = this.bones[name];
+    if (bone) this.#onto(bone, place);
+    return place;
+  }
+
+  #onto(bone: Bone, place: Place): void {
+    if (bone.parent instanceof Bone) this.#onto(bone.parent, place);
+    place.at.add(this.#hop.copy(bone.position).applyQuaternion(place.turn));
+    place.turn.multiply(bone.quaternion);
   }
 
   spot(name: string, into: Vector3): Vector3 {

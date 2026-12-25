@@ -19,3 +19,10 @@ export function track(at: number, keys: readonly Key[]): number {
   const [to, now, pace = "soft"] = keys[next]!;
   return mix(was, now, PACES[pace](clamp((at - from) / (to - from), 0, 1)));
 }
+
+export function score(text: string): Key[] {
+  return text.split(" ").map((note) => {
+    const [at, value, pace = "soft"] = note.split(":");
+    return [Number(at), Number(value), pace as Pace];
+  });
+}
