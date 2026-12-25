@@ -1,3 +1,4 @@
+import { clamp } from "#/math.ts";
 import { diceOf } from "./dice.ts";
 import type { Dice } from "./dice.ts";
 
@@ -153,9 +154,10 @@ function viaduct(): Draft[] {
 function weighed(draft: Draft, id: number): Lot {
   const bulk = draft.w * draft.d * draft.h;
   const mass = Math.round(
-    draft.kind === "rail" ? 40 : draft.kind === "gas" ? 90 : Math.sqrt(bulk) * 2.3,
+    draft.kind === "rail" ? 40 : draft.kind === "gas" ? 90 : Math.sqrt(bulk) * 3.7,
   );
-  const hp = Math.round(draft.kind === "gas" ? 90 : draft.kind === "rail" ? 30 : mass * 1.1);
+  const firm = clamp(draft.h / 24, 0.68, 1.8);
+  const hp = Math.round(draft.kind === "gas" ? 90 : draft.kind === "rail" ? 30 : mass * firm);
   return { id, ...draft, mass, hp };
 }
 

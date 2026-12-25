@@ -50,6 +50,7 @@ export const BODY = {
 export const CRUSH = {
   low: 0.34,
   raze: 0.9,
+  bite: 2,
   push: 42,
   dragLow: 0.82,
   dragHigh: 0.88,
@@ -75,8 +76,8 @@ export const MOB_BODY = {
 export const WAVES = { first: 5, every: 24, dumps: 3, pumps: 1, gapBetween: 0.75 } as const;
 
 export const POST_BODY = {
-  pylon: { hp: 2000, radius: 7, reach: 62, harm: 34, every: 0.8, high: 64 },
-  tower: { hp: 4600, radius: 17, reach: 66, harm: 52, every: 0.9, high: 210 },
+  pylon: { hp: 2500, radius: 7, reach: 62, harm: 34, every: 0.8, high: 64 },
+  tower: { hp: 5600, radius: 17, reach: 66, harm: 52, every: 0.9, high: 210 },
   hero: [0.6, 0.8, 1],
 } as const;
 

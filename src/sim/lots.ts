@@ -1,5 +1,14 @@
 import { atan2, cos, gap, sin } from "#/math.ts";
-import { GAS_RULE, LOTS, lotsNear, NOBODY, ticks, touches } from "#/rules/index.ts";
+import {
+  CRUSH,
+  GAS_RULE,
+  LOTS,
+  lotsNear,
+  nearestIn,
+  NOBODY,
+  ticks,
+  touches,
+} from "#/rules/index.ts";
 import type { Area, Lot, Spot } from "#/rules/index.ts";
 import { flingFrom, hurtHero, hurtMob } from "./combat.ts";
 import { dropped } from "./scraps.ts";
@@ -76,18 +85,20 @@ export function razed(
   harm: number,
   by: Hero | undefined,
 ): number {
-  let hit = 0;
   const mid = area.form === "disc" ? (area.ahead ?? 0) : area.size / 2;
   const x = at.x + cos(at.face) * mid;
   const z = at.z + sin(at.face) * mid;
   const far = area.form === "disc" ? area.size : area.size / 2 + area.wide;
-  for (const lot of lotsNear(x, z, far)) {
-    if (world.town[lot.id] === 0 || !touches(area, at, lot)) continue;
+  const met = lotsNear(x, z, far)
+    .filter((lot) => world.town[lot.id] !== 0 && touches(area, at, lot))
+    .map((lot) => ({ lot, ...nearestIn(lot, at.x, at.z) }))
+    .sort((one, two) => one.far - two.far || one.lot.id - two.lot.id)
+    .slice(0, by?.act === "attack" ? CRUSH.bite : undefined);
+  for (const { lot } of met) {
     const out = atan2(lot.z - at.z, lot.x - at.x);
     hurtLot(world, lot, harm, by, out, { x: at.x + cos(out) * 8, z: at.z + sin(out) * 8 });
-    hit += 1;
   }
-  return hit;
+  return met.length;
 }
 
 export function stepFuses(world: World): void {
