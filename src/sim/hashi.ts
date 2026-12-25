@@ -88,7 +88,7 @@ export function stepHashi(world: World): void {
     return;
   }
   if (flow.hashiSince >= ticks(HASHI_RULE.lift)) {
-    world.nextHashi = world.tick + ticks(HASHI_RULE.every);
+    world.nextHashi = world.tick + ticks(world.arena.times.hashiEvery);
     turnTo(world, "away");
   }
 }

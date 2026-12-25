@@ -8,7 +8,7 @@ export const NEGI: Kit = {
   name: "ねぎ",
   reading: "ねぎ",
   line: "熱い芯を撃ち出し、遠くまで自分の色の道を通す",
-  body: { hp: 880, hpUp: 74, pace: 7.9 },
+  body: { hp: 930, hpUp: 78, pace: 8.1 },
   cook: { secs: 25, keep: 1.8, over: 0.5 },
   attack: [
     {
@@ -28,7 +28,7 @@ export const NEGI: Kit = {
           speed: 27,
           reach: 11.5,
           radius: 0.6,
-          blow: { harm: 57 },
+          blow: { harm: 63 },
         });
       },
     },

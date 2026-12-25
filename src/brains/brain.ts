@@ -119,7 +119,7 @@ export class Brain {
     const closest = near[0];
     this.#foe = closest?.foe.id ?? -1;
     if (this.#resting && health > 0.92) this.#resting = false;
-    if (health < 0.3) this.#resting = true;
+    if (health < 0.24) this.#resting = true;
     if (this.#resting) {
       const finish = closest && closest.far < kit.brain.range + 1 && closest.foe.hp < me.hp * 0.6;
       if (!finish) {

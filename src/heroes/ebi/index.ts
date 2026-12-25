@@ -11,7 +11,7 @@ export const EBI: Kit = {
   name: "海老",
   reading: "えび",
   line: "煮えるほど丸まり、食べごろで車輪になって突っ込む",
-  body: { hp: 1180, hpUp: 96, pace: 8.2 },
+  body: { hp: 1140, hpUp: 94, pace: 8.2 },
   cook: { secs: 20, keep: 2, over: 0.55 },
   attack: [
     {
