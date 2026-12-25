@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +19,7 @@ const { values } = parseArgs({
     ratio: { type: "string", default: "1" },
     fps: { type: "string", default: "60" },
     still: { type: "string" },
+    song: { type: "string" },
   },
 });
 const [width = 1920, height = 1080] = values.size.split("x").map(Number);
@@ -128,10 +129,38 @@ async function stills(page: Page, cut: Cut): Promise<string> {
   return cut.name;
 }
 
+function joined(cuts: readonly Cut[], song: string): string {
+  const [list, file] = [join(values.out, "cuts.txt"), join(values.out, "trailer.mp4")];
+  writeFileSync(list, cuts.map(({ name }) => "file '" + name + ".mp4'\n").join(""));
+  const input = [
+    "-f",
+    "concat",
+    "-safe",
+    "0",
+    "-i",
+    list,
+    "-i",
+    song,
+    "-map",
+    "0:v",
+    "-map",
+    "1:a",
+  ];
+  const picture = ["-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p"];
+  const sound = ["-c:a", "aac", "-b:a", "320k", "-shortest", "-movflags", "+faststart"];
+  execFileSync("ffmpeg", ["-v", "error", "-y", ...input, ...picture, ...sound, file]);
+  return file;
+}
+
 const score = JSON.parse(readFileSync(values.score, "utf8")) as Score;
+const cuts = storyboard(score);
 mkdirSync(values.out, { recursive: true });
+if (values.song) {
+  console.log(joined(cuts, values.song));
+  process.exit();
+}
 const [browser, served] = await Promise.all([launch(), serve()]);
-for (const cut of mine(storyboard(score))) {
+for (const cut of mine(cuts)) {
   const page = await browser.newPage({
     viewport: { width, height },
     deviceScaleFactor: ratio,
