@@ -25,7 +25,6 @@ interface Show {
   gap: number;
   level: number;
   stage: number;
-  whole: number;
   foe: boolean;
   scale: boolean;
 }
@@ -87,7 +86,6 @@ async function open(show: Show): Promise<void> {
     const rig = new Rig(modelOf(name), LIVERY[show.foe ? "foe" : "friend"]);
     rig.detail(show.level);
     if (show.stage >= 0) for (let at = show.stage; at < rig.stages.length; at++) rig.grow(at, 0);
-    rig.gather(show.whole);
     rig.object.position.z = (i - (show.models.length - 1) / 2) * show.gap;
     scene.add(rig.object);
   });

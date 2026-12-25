@@ -147,12 +147,11 @@ export class Crowd {
   }
 
   veil(all: readonly Seen[], eye: Vector3, own: number, prey: number | null, secs: number): void {
-    const kept = new Set([own, prey]);
     for (const hero of all) {
       const friend = hero.side === this.#own;
       const behind = friend && prey !== null ? [own, prey] : [own];
       const over = behind
-        .filter((id) => id !== hero.id && !kept.has(hero.id) && all[id]!.out + hero.out === 0)
+        .filter((id) => id !== hero.id && hero.id !== prey && all[id]!.out === 0 && hero.out === 0)
         .map((id) => hides(eye, solidOf(hero), solidOf(all[id]!)));
       this.#beasts
         .get(hero.id)!
@@ -193,13 +192,12 @@ export class Crowd {
     beast.pose(
       {
         ...hero,
-        out: hero.whole < 1 ? 0 : hero.out,
-        size: hero.out > 0 && hero.whole === 1 ? (fallen?.size ?? 1) : sizeOf(hero.mass),
+        size: hero.out > 0 ? (fallen?.size ?? 1) : sizeOf(hero.mass),
         full: Math.min(1, hero.mass / Math.max(1, hero.cap)),
         parts: segmentsOf(hero.mass, hero.cap),
         prey: prey ? new Vector3(prey.x, prey.lift + tallOf(prey) * 0.65, prey.z) : null,
         eye,
-        fallen: hero.out > 0 && hero.whole === 1 ? (fallen?.secs ?? 99) : 0,
+        fallen: hero.out > 0 ? (fallen?.secs ?? 99) : 0,
       },
       secs,
       glows,

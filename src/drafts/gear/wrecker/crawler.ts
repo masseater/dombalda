@@ -2,7 +2,7 @@ import { CatmullRomCurve3, Vector3 } from "three";
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
 import type { Paints } from "./paints.ts";
-import { between, drum, SIDES } from "./parts.ts";
+import { between, drum, SIDES, striped } from "./parts.ts";
 
 const RUN = 8;
 const BEND = 5;
@@ -195,6 +195,7 @@ export function crawler(k: Kit, p: Paints): Crawler {
   );
   const fender = joined(
     k.prism(FENDER, WIDE + 0.12, p.body, { bevel: 0.03, wear: 0 }).at(0, 0, BELT),
+    k.fine && striped(k, 2.1, 0.22, 0.04, p.yellow).at(-0.35, 0.72, BELT + WIDE / 2 + 0.08),
   );
   parts.frame.add(
     ...SIDES.map((s) => inner?.copy().at(0, 0, s * BELT)),

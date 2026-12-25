@@ -1,8 +1,8 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
-import { PAPER, skinned } from "./livery.ts";
+import { INK, PAPER, skinned } from "./livery.ts";
 import type { Paints } from "./paints.ts";
-import { between, bolted, boss, drum, girder, rolled, SIDES, studs } from "./parts.ts";
+import { between, bolted, boss, drum, girder, rolled, SIDES, striped, studs } from "./parts.ts";
 import type { Station } from "./parts.ts";
 
 export const KNEE: V3 = [4.9, -5.15, 0.1];
@@ -89,8 +89,10 @@ const flank = (t: number, off: number): P2 => along(t, off * 1.28);
 export function thighCover(k: Kit, p: Paints, side: 1 | -1): Piece {
   const shell = skinned(k, drumstick(k, p.body), { side, fine: 30, frame: COVER }, (c) => [
     c.fill([flank(1.95, 3.2), flank(2.4, 3.2), flank(2.4, -3.2), flank(1.95, -3.2)], PAPER),
-    c.drips(flank(1.9, 2.4), flank(1.9, -2.2), 8, 1.5),
-    c.drips(flank(-1.9, 2.2), flank(-1.9, -2.2), 7, 1.1),
+    c.fill([flank(2.54, 3.2), flank(2.66, 3.2), flank(2.66, -3.2), flank(2.54, -3.2)], PAPER),
+    c.text("78", flank(4.05, 0.1), 2.3, { letters: "latin", turn: 26 }),
+    c.text("丸喰解体工業 機械部", flank(3.9, -1.28), 0.3, { turn: 51 }),
+    c.tape(flank(5.68, -1.6), flank(5.68, 1.6), 0.5),
     c.seam(flank(-1.95, 2.5), flank(-1.95, -2.5)),
     c.seam(flank(-1.95, 1.7), flank(0.2, 2.3), flank(1.9, 2.1)),
     c.seam(flank(-1.95, -1.7), flank(0.2, -2.25), flank(1.9, -1.8)),
@@ -163,8 +165,15 @@ export function shin(k: Kit, p: Paints): Piece {
   const bone = skinned(k, girder(k, SHIN, p.body, { lip: 0.07 }), { fine: 26 }, (c) => [
     c.seam([-1.0, 0.6], [-2.2, -2.9]),
     c.rivets([-1.5, -0.45], [-3.3, -2.0], 6),
-    c.seam([-4.85, -4.62], [-3.1, -3.15]),
+    c.tape([-4.85, -4.62], [-3.1, -3.15], 0.5),
   ]);
+  const care = k.fine
+    ? skinned(k, k.block(2.1, 0.58, 0.05, p.yellow, 0, 0), { fine: 40 }, (c) => [
+        c.text("足元注意", [0, 0], 0.46, { fill: INK }),
+      ])
+        .turn(0, 0, 40)
+        .at(-1.95, -1.8, 1.07)
+    : null;
   const flask: P2[] = [
     [0, 0],
     [0.34, 0.06],
@@ -192,6 +201,7 @@ export function shin(k: Kit, p: Paints): Piece {
       .at(-0.55 - 3.05 * share, -1.75 - 2.55 * share, 0);
   return joined(
     bone,
+    care,
     ...SIDES.map(bottle),
     strap(0.24),
     strap(0.66),
@@ -252,5 +262,7 @@ export function hock(k: Kit, p: Paints): Piece {
     ),
     drum(k, 0.2, 1.2, p.cast, 10).at(...PINS.spur),
     drum(k, 0.34, 1.35, p.cast, 14).at(...TOE),
+    k.fine && striped(k, 1.5, 0.34, 0.04, p.yellow).turn(0, 0, -53).at(1.0, -1.35, 0.8),
+    k.fine && striped(k, 1.5, 0.34, 0.04, p.yellow).turn(0, 0, -53).at(1.0, -1.35, -0.8),
   );
 }

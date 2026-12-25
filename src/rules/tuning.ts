@@ -93,7 +93,7 @@ export const POST_BODY = {
 
 export const GAS_RULE = { size: 42, harm: 190 } as const;
 
-export const FLOW_RULE = { ready: 4 } as const;
+export const FLOW_RULE = { ready: 3 } as const;
 
 export function respawnOf(clock: number): number {
   return BODY.respawn + BODY.respawnUp * clock;

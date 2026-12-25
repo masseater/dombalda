@@ -47,6 +47,7 @@ interface Loose {
   kind: Chunk;
   span: number;
   lead: Lead | null;
+  whole: boolean;
   x: number;
   y: number;
   z: number;
@@ -65,8 +66,8 @@ interface Loose {
 }
 
 export type Landed = (x: number, z: number, long: number, speed: number) => void;
-export type Led = Pick<Loose, "x" | "y" | "z" | "turn" | "age">;
-export type Lead = (body: Led, secs: number) => "held" | "rest" | "gone";
+export type Led = Pick<Loose, "x" | "y" | "z" | "vx" | "vy" | "vz" | "turn" | "age" | "stay">;
+export type Lead = (body: Led, secs: number) => "held" | "rest" | "gone" | "freed";
 
 export interface Hurled {
   kind: Chunk;
@@ -207,6 +208,7 @@ export class Chunks {
       kind,
       span,
       lead: lead ?? null,
+      whole: !!lead,
       x: at[0],
       y: at[1],
       z: at[2],
@@ -233,8 +235,9 @@ export class Chunks {
       const led = s.rest ? null : s.lead?.(s, secs);
       if (led === "gone") continue;
       if (led === "rest") s.rest = true;
+      if (led === "freed") s.lead = null;
       this.#list[kept++] = s;
-      if (s.rest || led) continue;
+      if (s.rest || s.lead) continue;
       if (s.dusty) trail(s);
       this.#fly(s, secs, landed);
     }
@@ -282,7 +285,7 @@ export class Chunks {
     const counts = this.meshes.map(() => 0);
     for (const s of this.#list) {
       const [far, big] = [farFrom(eye, s), Math.max(...s.size)];
-      const small = s.lead ? 1 : Math.min(1, (LARGEST * far) / (big * s.span));
+      const small = s.whole ? 1 : Math.min(1, (LARGEST * far) / (big * s.span));
       const shown = kept(far - big) * small * stand.shown(s.x, s.y, s.z);
       if (shown < 0.02) continue;
       const n = counts[s.kind]!++;

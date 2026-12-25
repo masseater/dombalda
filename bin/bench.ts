@@ -16,7 +16,6 @@ const { values, positionals } = parseArgs({
     gap: { type: "string", default: "40" },
     level: { type: "string", default: "0" },
     stage: { type: "string", default: "-1" },
-    whole: { type: "string", default: "1" },
     foe: { type: "boolean", default: false },
     bare: { type: "boolean", default: false },
   },
@@ -35,7 +34,6 @@ const show = {
   gap: Number(values.gap),
   level: Number(values.level),
   stage: Number(values.stage),
-  whole: Number(values.whole),
   foe: values.foe,
   scale: !values.bare,
 };

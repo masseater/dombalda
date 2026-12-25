@@ -29,18 +29,16 @@ export class Rig {
   readonly #model: Model;
   readonly #list: Bone[];
   readonly #caster: Jointed;
-  readonly #joints: Joints;
-  readonly #loose = uniform(0);
   readonly #hop = new Vector3();
 
   constructor(model: Model, livery: TeamLivery) {
-    const { head, levels, decals, wide, depot } = model;
+    const { head, levels, decals, wide } = model;
     this.#model = model;
     this.team = livery.team;
     this.coat = coat(decals, head.wear, livery, { backlit: true, lit: head.lit ?? false });
     const veil = uniform(0);
     this.veil = veil as unknown as { value: number };
-    this.coat.material.mrtNode = marked(livery.team, f1(f1(veil).add(this.#loose)));
+    this.coat.material.mrtNode = marked(livery.team, f1(veil));
     this.coat.material.maskNode = thinned(f1(veil));
     this.coat.material.maskShadowNode = bool(true);
     this.#home = head.joints.map(({ at, parent }) => {
@@ -60,8 +58,7 @@ export class Rig {
     const [root] = this.#list as [Bone];
     root.updateMatrixWorld(true);
     const rest = this.#list.map((bone) => bone.matrixWorld.clone().invert());
-    const joints = new Joints(this.#list, rest, depot);
-    this.#joints = joints;
+    const joints = new Joints(this.#list, rest);
     this.object = new Jointed(levels[0]!, joint(this.coat.material), joints, wide);
     this.object.receiveShadow = true;
     this.#caster = new Jointed(levels.at(-1)!, this.coat.material, joints, wide);
@@ -85,13 +82,6 @@ export class Rig {
       bone.quaternion.identity();
       bone.scale.setScalar(1);
     });
-  }
-
-  gather(share: number): Vector3[] {
-    const was = this.#joints.whole;
-    this.#joints.whole = share;
-    this.#loose.value = share < 1 ? 1 : 0;
-    return share > was ? this.#model.depot().arrivals(was, share) : [];
   }
 
   get stages(): readonly (readonly number[])[] {

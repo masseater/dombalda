@@ -14,7 +14,6 @@ import {
 import type { Key, Limb, Rig, Step } from "#/cast/index.ts";
 import type { Effects } from "#/effects/index.ts";
 import { chase, clamp, ease, mix, TAU, wrapTurn } from "#/math.ts";
-import { actionOf, kitOf } from "#/heroes/index.ts";
 import { lotsNear, MARK, nearestIn } from "#/rules/index.ts";
 import type { Lot } from "#/rules/index.ts";
 import type { Motion, Mover } from "./motion.ts";
@@ -51,8 +50,6 @@ const CALM = {
   aim: 0,
   far: 0,
   show: 0,
-  stretch: 0,
-  girth: 0,
   loose: 0,
 };
 type Posture = typeof CALM;
@@ -94,148 +91,88 @@ const RIP: Moves = {
 };
 
 const LASH: Moves = {
-  y: "0:0 0.16:-2.2:out 0.25:-2.4 0.36:1.8 0.56:2.2 0.7:-1.6:in 0.9:0",
-  pitch: "0:0 0.16:-0.06 0.4:0.14 0.58:0.12 0.86:0",
-  roll: "0:0 0.22:-0.14 0.46:0.14 0.62:0.08 0.9:0",
-  yaw: "0:0 0.16:0.5:out 0.25:0.62 0.46:-3.15:in 0.58:-3.75 0.96:-6.2832",
-  waist: "0:0 0.16:0.4:out 0.25:0.45 0.38:-0.3 0.5:0.1 0.9:0",
-  neck: "0:0 0.2:0.24 0.56:0.24 0.9:0",
-  look: "0:0 0.16:-0.4 0.25:-0.45 0.4:-0.7 0.56:-0.5 0.9:0",
-  jaw: "0:0 0.2:0.5 0.46:0.95 0.62:0.4 0.9:0",
-  tail: "0:0 0.2:0.1 0.26:0.14 0.46:-0.62:in 0.58:-0.55 0.9:0",
-  whip: "0:0 0.16:-0.6:out 0.25:-0.8 0.37:-0.9 0.48:0.5:in 0.6:0.7 0.9:0",
-  curl: "0:0 0.2:0.1 0.46:-0.06 0.9:0",
+  y: "0:0 0.08:-1.6:out 0.2:1.8 0.4:2.2 0.52:-1.4:in 0.68:0",
+  pitch: "0:0 0.08:-0.04 0.24:0.14 0.42:0.12 0.68:0",
+  roll: "0:0 0.12:-0.1 0.3:0.14 0.46:0.08 0.68:0",
+  yaw: "0:0 0.07:0.42 0.3:-3.15:in 0.42:-3.75 0.68:-6.2832",
+  waist: "0:0 0.07:0.3 0.22:-0.3 0.34:0.1 0.68:0",
+  neck: "0:0 0.12:0.2 0.4:0.24 0.68:0",
+  look: "0:0 0.07:-0.35 0.24:-0.7 0.4:-0.5 0.68:0",
+  jaw: "0:0 0.12:0.45 0.3:0.95 0.45:0.4 0.68:0",
+  tail: "0:0 0.1:-0.1 0.3:-0.62:in 0.42:-0.55 0.68:0",
+  whip: "0:0 0.12:-0.8 0.22:-0.9 0.32:0.5:in 0.45:0.7 0.68:0",
+  curl: "0:0 0.12:0.1 0.3:-0.06 0.68:0",
 };
 
 const SNATCH: Moves = {
-  x: "0:0 0.2:-3.4:out 0.36:-4.0 0.5:2.4:in 0.6:1.2 0.78:-3.0 0.94:0.8 1.15:0",
-  y: "0:0 0.2:-2.6:out 0.36:-3.0 0.5:-1.6 0.78:-3.0 0.96:0.3 1.15:0",
-  pitch: "0:0 0.2:0.12 0.36:0.14 0.5:-0.13:in 0.62:-0.08 0.78:0.15 1.15:0",
-  neck: "0:0 0.2:0.42:out 0.36:0.46 0.49:-0.36:in 0.68:-0.3 0.8:0.3 1.15:0",
-  nod: "0:0 0.2:0.3 0.48:0 0.8:0.3 1.15:0",
-  jaw: "0:0 0.16:1.0:out 0.47:1.08 0.505:-0.45:in 0.92:-0.45 1.15:0",
-  snout: "0:0 0.16:0.4:out 0.47:0.45 0.505:0:in 1.15:0",
-  aim: "0:0 0.2:0 0.32:1 0.78:1 0.94:0",
-  far: "0:0 0.35:0 0.5:1:in 0.54:1 0.8:0",
-  tail: "0:0 0.2:-0.15 0.52:0.34 0.78:-0.2 1.15:0",
-  whip: "0:0 0.2:0.2 0.52:-0.2 0.8:0.15 1.15:0",
-  paws: "0:0 0.2:0.7 0.5:-0.5 0.78:0.5 1.15:0",
+  x: "0:0 0.13:-3.4:out 0.32:2.4:in 0.42:1.2 0.6:-3.0 0.74:0.8 0.92:0",
+  y: "0:0 0.13:-2.6:out 0.32:-1.6 0.6:-3.0 0.76:0.3 0.92:0",
+  pitch: "0:0 0.13:0.12 0.32:-0.13:in 0.44:-0.08 0.6:0.15 0.92:0",
+  neck: "0:0 0.13:0.42:out 0.3:-0.36:in 0.5:-0.3 0.62:0.3 0.92:0",
+  nod: "0:0 0.13:0.3 0.3:0 0.62:0.3 0.92:0",
+  jaw: "0:0 0.12:1.0:out 0.29:1.05 0.325:-0.45:in 0.74:-0.45 0.92:0",
+  snout: "0:0 0.12:0.4:out 0.29:0.45 0.325:0:in 0.92:0",
+  aim: "0:0 0.12:0 0.18:1 0.6:1 0.76:0",
+  far: "0:0 0.13:0 0.32:1:in 0.36:1 0.62:0 0.92:0",
+  tail: "0:0 0.13:-0.15 0.34:0.34 0.6:-0.2 0.92:0",
+  whip: "0:0 0.13:0.2 0.34:-0.2 0.62:0.15 0.92:0",
+  paws: "0:0 0.13:0.7 0.32:-0.5 0.6:0.5 0.92:0",
 };
 
 const SPIN: Moves = {
-  y: "0:0 0.3:-2.8:out 0.48:-2.2 1.74:-2.2 1.9:-3.0 2.15:0",
-  jack: "0:0 0.3:-0.5 0.5:2.3:out 1.7:2.3 1.86:-0.5:in 2.1:0",
-  waist: "0:0 0.3:-0.85:out 0.42:-0.95 0.62:0.7:in 1.7:11.866:even 1.95:12.866:out 2.25:12.566",
-  neck: "0:0 0.3:0.1 0.54:-0.62 1.68:-0.62 1.95:0.2 2.2:0",
-  nape: "0:0 0.54:0.1 1.68:0.1 2.2:0",
-  jaw: "0:0 0.3:0.2 0.58:0.8 1.64:0.7 1.95:0.1 2.2:0",
-  tail: "0:0 0.3:0.1 0.54:-0.12 1.68:-0.1 1.9:0.25 2.2:0",
-  curl: "0:0 0.54:0.16 1.68:0.16 2.2:0",
-  paws: "0:0 0.3:0.3 0.58:1.0 1.68:0.9 2.2:0",
-  scoop: "0:0 0.58:-0.8 1.68:-0.8 2.2:0",
+  y: "0:0 0.16:-2.8:out 0.3:-2.2 1.52:-2.2 1.66:-3.0 1.84:0",
+  jack: "0:0 0.12:-0.5 0.3:2.3:out 1.46:2.3 1.62:-0.5:in 1.84:0",
+  waist: "0:0 0.18:-0.75:out 0.42:0.7:in 1.46:11.866:even 1.66:12.866:out 1.84:12.566",
+  neck: "0:0 0.18:0.1 0.36:-0.62 1.45:-0.62 1.7:0.2 1.84:0",
+  nape: "0:0 0.36:0.1 1.45:0.1 1.84:0",
+  jaw: "0:0 0.18:0.2 0.4:0.8 1.4:0.7 1.7:0.1 1.84:0",
+  tail: "0:0 0.18:0.1 0.36:-0.12 1.45:-0.1 1.66:0.25 1.84:0",
+  curl: "0:0 0.36:0.16 1.45:0.16 1.84:0",
+  paws: "0:0 0.18:0.3 0.4:1.0 1.45:0.9 1.84:0",
+  scoop: "0:0 0.4:-0.8 1.45:-0.8 1.84:0",
 };
 
 const BLAST: Moves = {
-  x: "0:0 0.16:-1.6:out 0.9:-2.6 1.05:-3.6 1.14:-4.4 1.21:3.4:in 1.32:1.0 1.6:-1.6 1.95:0",
-  y: "0:0 0.16:-1.8:out 0.9:0.6 1.05:-2.4:in 1.14:-4.6 1.21:-0.6:in 1.6:-1.6 1.75:-3.4 1.95:-2",
+  x: "0:0 0.12:-1.0 0.3:1.6:in 0.6:-1.4 0.76:0.6 1.28:0.8 1.36:-2.4:out 1.95:0",
+  y: "0:0 0.12:0.7:out 0.3:-5.6:in 0.4:-5.0 0.62:0.9 0.76:-2.2:in 1.28:-3.0 1.38:-5.4:out 1.62:-3.2 1.95:0",
   pitch:
-    "0:0 0.16:0.06 0.5:0.2 0.95:0.26 1.05:0.06:in 1.14:0.1 1.21:-0.16:in 1.6:-0.12 1.75:-0.06 1.95:0",
-  neck: "0:0 0.16:0.2 0.9:0.42 1.05:0.1 1.14:0.36 1.21:-0.42:in 1.6:-0.36 1.95:-0.3",
-  nod: "0:0 0.3:0.3 0.9:0.42 1.05:-0.2:in 1.14:0.3 1.21:-0.06:in 1.6:0 1.95:-0.2",
-  show: "0:0 0.3:0.6 1.0:0.6 1.14:0.3 1.2:0 1.95:0",
-  jaw: "0:0 0.2:0.9:out 0.95:1.15 1.01:-0.4:in 1.14:-0.4 1.2:1.2:out 1.58:1.15 1.7:0.4 1.95:0.55",
-  snout: "0:0 0.2:0.4:out 0.95:0.5 1.01:0:in 1.14:0 1.2:0.5:out 1.58:0.45 1.75:0.1 1.95:0",
-  tail: "0:0 0.5:0.5 0.95:0.75 1.06:-0.5:in 1.14:-0.7 1.22:0.6:in 1.6:0.4 1.95:-0.4",
-  paws: "0:0 0.2:1.2:out 0.95:1.4 1.06:-0.5:in 1.21:1.3:in 1.6:1.0 1.95:-0.6",
-  fins: "0:0 0.3:0.6 1.0:1.2 1.6:1.0 1.95:-1",
-  girth: "0:0 0.16:0 1.0:0.09 1.06:0.11 1.14:0.12 1.22:-0.03:in 1.95:-0.05",
+    "0:0 0.12:0.14 0.3:-0.42:in 0.42:-0.38 0.62:0.3 0.69:0.34 0.8:0.02:in 1.28:-0.08 1.36:0.12:out 1.95:0",
+  neck: "0:0 0.12:0.25 0.3:0.1:in 0.42:0.2 0.6:0.4 0.7:0.5 0.84:-0.5 1.28:-0.6 1.95:0",
+  nod: "0:0 0.3:0.2 0.44:0 0.6:0.5 0.7:0.58 0.84:0 1.28:-0.05 1.36:0.2 1.95:0",
+  look: "0:0 0.46:0 0.6:0.4:out 0.74:0.46 0.86:0",
+  jaw: "0:0 0.12:0.5 0.3:0.05:in 0.45:0.2 0.58:1.15:out 0.72:1.2 0.84:0.12:in 1.28:0.05 1.36:0.6 1.6:0.1 1.95:0",
+  snout: "0:0 0.45:0 0.58:0.4 0.72:0.45 0.84:0 1.95:0",
+  tail: "0:0 0.24:0.3 0.44:0.8 0.52:0.92 0.61:-1.05:in 0.84:-0.62 1.0:-0.6 1.28:-0.4 1.95:0",
+  curl: "0:0 0.44:0.5 0.52:0.6 0.61:-0.3:in 0.9:0 1.95:0",
+  paws: "0:0 0.12:1.0:out 0.3:-0.6:in 0.42:-0.6 0.62:0.8 0.84:0.1 1.95:0",
+  dig: "0:0 0.12:0.5 0.3:0.9:in 0.42:0.9 0.62:0 1.95:0",
+  fins: "0:0 0.45:0 0.6:1.0:out 1.4:0.8 1.95:0",
 };
 
 const CHOMP: Moves = {
-  x: "0:0 0.13:-2.6:out 0.28:0.6:in 0.35:0.3 0.5:-2.6:out 0.55:-3.0 0.63:-0.6 0.92:0",
-  y: "0:0 0.13:-2.4:out 0.28:1.4:in 0.36:0.4 0.5:-2.9:out 0.55:-3.1 0.63:1.2:out 0.92:0.4",
-  z: "0:0 0.13:0.6 0.28:-1.2:in 0.52:-1.4 0.62:0:out 0.92:0",
-  pitch: "0:0 0.13:0 0.28:0.24:in 0.5:0.04 0.55:0.08 0.63:0.22:out 0.8:0.18 0.92:0.06",
+  x: "0:0 0.13:-2.6:out 0.28:0.6:in 0.35:0.3 0.5:-2.6:out 0.56:-3.0 0.66:-0.6 0.92:0",
+  y: "0:0 0.13:-2.4:out 0.28:1.4:in 0.36:0.4 0.5:-2.9:out 0.56:-3.1 0.66:1.2:out 0.92:0",
+  z: "0:0 0.13:0.6 0.28:-1.2:in 0.52:-1.4 0.64:0:out 0.92:0",
+  pitch: "0:0 0.13:0 0.28:0.24:in 0.5:0.04 0.57:0.08 0.66:0.22:out 0.8:0.18 0.92:0",
   roll: "0:0 0.3:0 0.36:0.1 0.42:-0.12 0.48:0.12 0.55:0 0.92:0",
-  yaw: "0:0 0.13:-0.12 0.28:0.34:in 0.52:0.3 0.62:0.1:out 0.92:0",
-  waist: "0:0 0.3:0 0.36:0.2 0.42:-0.24 0.48:0.24 0.55:-0.12 0.64:0.25:out 0.82:0.2 0.92:0.1",
-  neck: "0:0 0.13:0.5:out 0.28:0.1:in 0.54:0 0.62:0.55:out 0.92:0.5",
-  nod: "0:0 0.13:0.35:out 0.28:0:in 0.54:0 0.62:0.88:out 0.67:0.7 0.71:0.92 0.76:0.86 0.92:0.7",
+  yaw: "0:0 0.13:-0.12 0.28:0.34:in 0.52:0.3 0.64:0.1:out 0.92:0",
+  waist: "0:0 0.3:0 0.36:0.2 0.42:-0.24 0.48:0.24 0.55:-0.12 0.66:0.25:out 0.82:0.2 0.92:0",
+  neck: "0:0 0.13:0.5:out 0.28:0.1:in 0.54:0 0.63:0.55:out 0.82:0.48 0.92:0.1",
+  nod: "0:0 0.13:0.35:out 0.28:0:in 0.55:0 0.63:0.85:out 0.7:0.66 0.74:0.9 0.84:0.75 0.92:0.1",
   cock: "0:0 0.3:0 0.36:0.45 0.42:-0.5 0.48:0.55 0.56:0 0.92:0",
-  show: "0:0 0.54:0 0.63:1:out 0.92:1",
-  stretch: "0:0 0.54:0 0.66:4.6:out 0.8:4.6 0.92:3.6",
-  jaw: "0:0 0.13:1.15:out 0.25:1.2 0.29:0.62:in 0.58:0.66 0.635:1.0:out 0.67:0.3:in 0.715:0.72:out 0.745:-0.4:in 0.92:0",
+  show: "0:0 0.55:0 0.64:1:out 0.84:1 0.92:0",
+  jaw: "0:0 0.13:1.15:out 0.25:1.2 0.29:0.34:in 0.62:0.34 0.66:0.85:out 0.695:0.2:in 0.75:0.75:out 0.79:-0.4:in 0.92:0",
   snout:
-    "0:0 0.13:0.5:out 0.25:0.5 0.29:0.22:in 0.58:0.22 0.635:0.4:out 0.67:0.1:in 0.715:0.3 0.745:0:in 0.92:0",
-  aim: "0:0 0.14:0 0.26:1 0.54:1 0.58:0:out 0.92:0",
+    "0:0 0.13:0.5:out 0.25:0.5 0.29:0.1:in 0.62:0.1 0.66:0.35 0.695:0.05:in 0.75:0.3 0.79:0:in 0.92:0",
+  aim: "0:0 0.14:0 0.26:1 0.54:1 0.59:0:out 0.92:0",
   far: "0:1 0.92:1",
-  tail: "0:0 0.13:0.1 0.28:-0.25:in 0.5:0.1 0.63:0.36 0.92:0.2",
+  tail: "0:0 0.13:0.1 0.28:-0.25:in 0.5:0.1 0.64:0.36 0.92:0",
   whip: "0:0 0.3:0 0.36:0.5 0.42:-0.6 0.48:0.6 0.6:-0.2 0.92:0",
   paws: "0:0 0.13:0.9 0.28:-0.6:in 0.5:1.1 0.66:0.3 0.92:0",
 };
-const CRUNCHES = [0.67, 0.745] as const;
 const BITTEN = { from: 13.5, high: 21, least: 5, share: 0.8, aside: 5, most: 9 } as const;
 const BRACED = score("0:0 0.1:0 0.28:1 0.56:1 0.9:0");
 const FACED = { side: 1.15, least: -0.5, most: 1.45 } as const;
-const HELD_BIG = score("0:0 0.27:0 0.295:1:out 0.667:1 0.68:0.66 0.742:0.62 0.755:0");
-const GRIPS = [
-  ["upper", new Vector3(4.7, -2.1, 0)],
-  ["jaw", new Vector3(5.5, 0.4, 0)],
-] as const;
-const CARVED = new Quaternion().setFromEuler(new Euler(0.34, 0.42, 0.12));
-const GAPED = 0.95;
-
-const SNAP: Moves = {
-  jaw: "0:0 0.07:0.95:out 0.12:1.0 0.16:-0.2:in 0.26:0",
-  snout: "0:0 0.07:0.4:out 0.12:0.4 0.16:0:in",
-  neck: "0:0 0.09:-0.3:out 0.17:0.05 0.27:0.2 0.42:0",
-  nod: "0:0 0.09:-0.2:out 0.17:0.1:in 0.27:0.3 0.42:0",
-  y: "0:0 0.1:-0.6 0.26:0.3 0.42:0",
-};
-const SWALLOW: Moves = {
-  neck: "0:0.5 0.3:0.5 0.5:0.3 0.68:0",
-  nod: "0:0.7 0.3:0.66 0.46:0.4 0.54:0.1 0.68:0",
-  show: "0:1 0.44:0.9 0.68:0",
-  stretch: "0:3.6 0.3:3.6 0.52:1.2 0.64:0",
-  y: "0:0.4 0.34:0.6 0.5:-1.4:in 0.68:0",
-  bow: "0:0 0.4:0 0.5:0.1:in 0.68:0",
-};
-const ROAR: Moves = {
-  y: "0:0 0.16:-2.4:out 0.36:1.6:out 0.9:1.3 1.25:0",
-  x: "0:0 0.16:-1.2 0.4:1.2 0.9:0.8 1.25:0",
-  pitch: "0:0 0.16:-0.08 0.36:0.2:out 0.9:0.18 1.25:0",
-  bow: "0:0 0.16:-0.05 0.36:0.14:out 0.9:0.12 1.25:0",
-  neck: "0:0 0.16:-0.3:out 0.36:0.42:out 0.95:0.36 1.25:0",
-  nod: "0:0 0.16:-0.3:out 0.36:0.66:out 0.95:0.56 1.25:0",
-  show: "0:0 0.16:0 0.36:0.9:out 0.95:0.9 1.25:0",
-  jaw: "0:0 0.16:-0.3 0.34:1.1:out 0.95:1.0 1.12:-0.2:in 1.25:0",
-  snout: "0:0 0.2:0 0.36:0.45:out 0.95:0.4 1.1:0",
-  tail: "0:0 0.16:-0.2 0.4:0.55 0.95:0.4 1.25:0",
-  paws: "0:0 0.16:-0.4 0.36:1.2:out 0.95:1.0 1.25:0",
-  fins: "0:0 0.3:0.2 0.42:1.2:out 0.95:1.0 1.25:0",
-};
-const SAG: Moves = {
-  y: "0:-2 0.5:-2.6 1.3:-1.6 2.1:0",
-  neck: "0:-0.3 0.4:-0.5 1.3:-0.4 2.1:0",
-  nod: "0:-0.2 0.4:-0.34 1.3:-0.24 2.1:0",
-  jaw: "0:0.55 0.5:0.62 1.4:0.4 2.1:0",
-  tail: "0:-0.4 0.5:-0.6 1.4:-0.4 2.1:0",
-  paws: "0:-0.6 0.4:-0.8 1.5:-0.5 2.1:0",
-  fins: "0:-1 0.4:-1.3 1.5:-0.9 2.1:0",
-  girth: "0:-0.05 0.8:-0.06 2.1:0",
-};
-const THROAT = [
-  ["head", new Vector3(0.6, -1.2, 0)],
-  ["nape", new Vector3(-0.2, 0, 0)],
-  ["neck", new Vector3(0, 0, 0)],
-  ["torso", new Vector3(4.6, -1.6, 0)],
-] as const;
-const DOWN = {
-  secs: 0.56,
-  run: score("0:0 0.62:1 0.8:2 1:3"),
-  wide: score("0:0 0.14:1:out 0.72:1 1:0.1"),
-} as const;
-const DINES = { least: 0.4, whole: 90, spills: 0.32 } as const;
 
 const POUNCE: Moves = {
   y: "0:0 0.09:-4.8:out 0.18:0.4:in 0.6:0 0.72:-0.4 0.77:-5.6:out 0.88:-3.4",
@@ -304,12 +241,6 @@ const DEEDS = {
   down: scored(FLOORED),
   dead: scored(RUIN),
 };
-const ASIDES = {
-  snap: { moves: scored(SNAP), lasts: 0.42 },
-  swallow: { moves: scored(SWALLOW), lasts: 0.68 },
-  roar: { moves: scored(ROAR), lasts: 1.25 },
-  sag: { moves: scored(SAG), lasts: 2.1 },
-} as const;
 
 const SIDEWAYS: ReadonlySet<string> = new Set([
   "z",
@@ -362,21 +293,6 @@ const STACKS = [
   [-4, 7.5, 6.3],
 ] as const;
 const TAIL_LAG = [0.42, 0.34, 0.3] as const;
-const MAW = { at: new Vector3(4.7, -1.6, 0), wide: 2.3 } as const;
-const HEADLIGHTS = [new Vector3(4.9, 1.9, -3.1), new Vector3(4.3, 1.8, 2.9)] as const;
-const BOB = { wide: 2.15, lamps: [new Vector3(0, 0.4, 0.7), new Vector3(0, 0.4, -0.7)] } as const;
-const SWUNG: {
-  readonly [part in "maw" | "ball"]: Partial<Record<Scene, readonly [number, number]>>;
-} = {
-  maw: {
-    attack0: [0.1, 0.24],
-    attack1: [0.1, 0.36],
-    a: [0.37, 0.8],
-    b: [0.46, 1.75],
-    eat: [0.15, 0.3],
-  },
-  ball: { attack2: [0.27, 0.63], b: [0.46, 1.75] },
-};
 const RAMS = [
   ["quadR", "quadRodR"],
   ["quadL", "quadRodL"],
@@ -390,67 +306,14 @@ const RAMS = [
   ["throat", "throatRod"],
   ["hoist", "hoistRod"],
 ] as const;
-const ULT = {
-  opens: 0.16,
-  shuts: 0.98,
-  spits: 0.99,
-  fires: 1.16,
-  strikes: 1.26,
-  dies: 1.6,
-} as const;
-const DRAWN = 38;
-const { wide: WIDE } = kitOf("kaitai").ult.area!;
-const FURNACE = {
-  mouth: score("0:0 0.2:0 0.4:0.35 0.96:1 1.01:0.8:in 1.14:0.9 1.2:1.5:out 1.56:1.25 1.78:0"),
-  full: score("0:1 1.16:1 1.23:0:in"),
-  shudder: score("0:0 0.2:0 0.97:1 1.02:0.3 1.14:1 1.2:0.6 1.6:0"),
-  belly: score("0:0 0.14:0 0.3:0.4 0.95:1 1.2:1.15 1.5:0.8 1.95:0"),
-  throat: new Vector3(4.6, -1.3, 0),
-  doors: [
-    ["grateR", new Vector3(3.25, -1.7, 5.1)],
-    ["grateL", new Vector3(3.25, -1.7, -5.1)],
-  ],
-} as const;
-const PILLAR = Array.from({ length: 7 }, (_, i) => {
-  const share = (i + 0.6) / 7;
-  return { share, at: mix(ULT.fires, ULT.strikes, share) };
-});
-const TORRENT = {
-  every: 520,
-  speed: 165,
-  sparks: 2,
-  hot: 9,
-  stones: 0.14,
-  wide: [1.2, 6.5],
-} as const;
-const FRAME = 1 / 60;
-const GLARE = [4, 13] as const;
-const PLUMES = [0.06, 0.34, 0.7] as const;
-const CHARGES = [
-  [0.36, -0.62],
-  [0.4, 0.58],
-  [0.62, -0.74],
-  [0.66, 0.7],
-  [0.9, -0.86],
-  [0.94, -0.42],
-  [0.93, 0.46],
-  [0.88, 0.88],
-].map(([far = 0, turn = 0]) => ({ far, turn, at: ULT.strikes + far * 0.03 }));
-const VENTS = [
-  ["neck", new Vector3(1.4, 1.6, 1.4)],
-  ["neck", new Vector3(1.4, 1.6, -1.4)],
-  ["torso", new Vector3(1.1, 7.6, 3.6)],
-  ["torso", new Vector3(-2.7, 8.7, -5.7)],
-  ["torso", new Vector3(4.6, 0.4, 5)],
-  ["torso", new Vector3(4.6, 0.4, -5)],
-  ["thighR", new Vector3(0, 0, 2.4)],
-  ["thighL", new Vector3(0, 0, -2.4)],
-  ["shinR", new Vector3(0, 0, 1.6)],
-  ["shinL", new Vector3(0, 0, -1.6)],
-  ["tail1", new Vector3(-2, 2, 0)],
-  ["upper", new Vector3(4.7, -1.6, 0)],
-] as const;
-const COOLS = 1.7;
+const FUSED = 1.3;
+const FUSES = [-0.46, -0.23, 0, 0.23, 0.46] as const;
+const CHARGES = [24, 48, 72, 95].flatMap((far, row) =>
+  Array.from({ length: row + 1 }, (_, i) => {
+    const across = (i + 0.5) / (row + 1) - 0.5;
+    return { far, turn: across * 0.98, at: FUSED + row * 0.055 + Math.abs(across) * 0.05 };
+  }),
+);
 const WHIMS = [
   [0, 0, 0],
   [0.7, 0.5, -0.5],
@@ -458,12 +321,6 @@ const WHIMS = [
   [0.35, -0.7, 0.3],
   [0.1, 0.6, -0.8],
 ] as const;
-
-interface Aside {
-  moves: ReadonlyMap<keyof Posture, readonly Key[]>;
-  at: number;
-  lasts: number;
-}
 
 interface Paw {
   bones: readonly [string, string, string];
@@ -473,7 +330,6 @@ interface Paw {
   wait: number;
 }
 
-const spotOf = ({ x, y, z }: Vector3) => ({ x, y, z });
 const bent = new Euler();
 const spun = new Quaternion();
 
@@ -520,18 +376,10 @@ class Kaitai implements Motion {
   readonly #sight = new Vector3();
   readonly #near = new Vector3();
   readonly #bite = new Vector3();
+  readonly #pits = [new Vector3(), new Vector3()] as const;
   readonly #blow = { ahead: 0, aside: 0, force: 0, twist: 1, age: 9 };
-  readonly #gullet = { at: 1, wide: 1 };
-  #asides: Aside[] = [];
-  #free = 1;
-  #stoked = 0;
-  #hot = 0;
-  #jet = 0;
-  #spill = 0;
   #rocked = 0;
   #view = 1;
-  #long = 0;
-  #whole = 1;
   #scene: Scene = "calm";
   #secs = 0;
   #size = 1;
@@ -588,25 +436,6 @@ class Kaitai implements Motion {
     if (force > 1.1) this.#staggers(face, aside);
   }
 
-  gulp(mass: number): void {
-    if (this.#head.scene === "eat") return;
-    if (this.#asides.every(({ at }) => at > 0.2)) this.#adds("snap");
-    this.#spill = DINES.spills;
-    this.#swallows(DINES.least + (1 - DINES.least) * clamp(mass / DINES.whole, 0, 1), -0.18);
-  }
-
-  swell(): void {
-    this.#adds("roar");
-  }
-
-  #adds(name: keyof typeof ASIDES): void {
-    this.#asides.push({ ...ASIDES[name], at: 0 });
-  }
-
-  #swallows(wide: number, at: number): void {
-    Object.assign(this.#gullet, { wide, at });
-  }
-
   #staggers(face: number, aside: number): void {
     const step = this.#stride.steps[aside > 0.4 || (aside > -0.4 && this.#blow.twist > 0) ? 0 : 1]!;
     if (step.swing > 0) return;
@@ -630,26 +459,17 @@ class Kaitai implements Motion {
     this.#hands(posture, secs);
     this.#legs(stance, posture, steps, secs);
     for (const ram of this.#rams) ram.aim();
-    this.#furnace(stance);
-    this.#mouthful(posture);
-    this.#swallowed(secs);
+    this.#stakes(stance);
     this.#hang(stance, secs);
     this.#cloth(speed);
     this.#breathes(stance, speed, secs);
-    this.#cools(stance, secs);
-    this.#streaks(stance);
-    this.#spills(stance, secs);
-    this.#deeds(stance, secs);
+    this.#deeds(stance);
     this.#lamps(stance);
   }
 
   #faces(stance: Stance): void {
     const { scene } = this.#head;
-    if (scene !== this.#scene) {
-      this.#view = inward(stance, stance.eye, this.#near).z < 0 ? -1 : 1;
-      this.#long = actionOf("kaitai", "ult", 0, stance.size).reach;
-      this.#whole = stance.size;
-    }
+    if (scene !== this.#scene) this.#view = inward(stance, stance.eye, this.#near).z < 0 ? -1 : 1;
     this.#scene = scene;
   }
 
@@ -762,35 +582,15 @@ class Kaitai implements Motion {
     if (scene === "stun") this.#dazed(pose);
     else if (scene === "held") this.#struggles(pose);
     else if (scene === "eat") this.#devours(stance, pose);
-    else if (scene === "ult") this.#inhales(stance, pose);
     else if (scene !== "calm") this.#acts(pose, DEEDS[scene]);
-    this.#lends(pose, scene, secs);
     pose.look += pose.show * this.#shows(inward(stance, stance.eye, this.#near));
     return this.#reels(this.#ease.into(pose, scene, secs), stance, secs);
-  }
-
-  #lends(pose: Posture, scene: Scene, secs: number): void {
-    this.#free = chase(this.#free, scene === "calm" ? 1 : 0, 16, secs);
-    this.#asides = this.#asides.filter((aside) => (aside.at += secs) < aside.lasts);
-    for (const { moves, at } of this.#asides)
-      for (const [key, keys] of moves) pose[key] += track(at, keys) * this.#free;
   }
 
   #devours(stance: Stance, pose: Posture): void {
     pose.jaw *= 1 - ease(this.#head.at * 9);
     this.#acts(pose, DEEDS.eat);
     pose.x += clamp(this.#bites(stance).x - BITTEN.from, -4, 4) * track(this.#head.at, BRACED);
-  }
-
-  #inhales({ size }: Stance, pose: Posture): void {
-    const { at } = this.#head;
-    this.#acts(pose, DEEDS.ult);
-    pose.girth += Math.max(0, this.#whole / size - 1) * track(at, FURNACE.full);
-    const shudder = track(at, FURNACE.shudder);
-    pose.roll += shudder * 0.035 * Math.sin(this.#secs * 67);
-    pose.pitch += shudder * 0.02 * Math.sin(this.#secs * 79);
-    pose.cock += shudder * 0.16 * Math.sin(this.#secs * 61);
-    pose.jaw += shudder * 0.09 * Math.sin(this.#secs * 73);
   }
 
   #bites(stance: Stance): Vector3 {
@@ -939,7 +739,6 @@ class Kaitai implements Motion {
       pose.roll + rock.z + Math.sin(flip * 0.8) * 0.5,
     );
     bones.torso!.position.y += pose.jack + shiver;
-    bones.torso!.scale.setScalar(1 + pose.girth);
     this.#bend(
       "torso",
       pose.bow + rock.x * 0.4,
@@ -972,21 +771,12 @@ class Kaitai implements Motion {
     );
     bones.upper!.rotation.z = pose.snout;
     bones.jaw!.rotation.z = -clamp(pose.jaw + Math.abs(snap.x) * 0.02, 0, 1.25);
-    this.#stretches(pose.stretch + (pose.aim > 0 ? this.#extends(stance, pose) : 0));
+    if (pose.aim > 0) this.#extends(stance, pose);
   }
 
-  #stretches(far: number): void {
-    const { bones } = this.#rig;
-    const each = far / 4;
-    const long = Math.max(1, (each + 0.6) / 3.0);
-    bones.reach1!.position.x += each;
-    bones.reach1!.scale.x = long;
-    for (const name of ["reach2", "reach3", "reach4"]) bones[name]!.position.x += each / long;
-    bones.head!.scale.x = 1 / long;
-  }
-
-  #extends(stance: Stance, pose: Posture): number {
+  #extends(stance: Stance, pose: Posture): void {
     const rig = this.#rig;
+    const { bones } = rig;
     const from = rig.place("nape").at;
     const eats = this.#head.scene === "eat";
     const goal = new Vector3(78 / stance.size, 14, 0);
@@ -994,13 +784,18 @@ class Kaitai implements Motion {
     else if (stance.prey) inward(stance, stance.prey, goal);
     const way = goal.sub(from);
     const need = Math.max(0, way.length() - MOUTH + (eats ? 2 : -4));
-    const live = this.#head.at > 0.5 && stance.prey ? 1 : pose.far;
+    const live = this.#head.at > 0.32 && stance.prey ? 1 : pose.far;
     const far = Math.min(need * live, eats ? BITTEN.most : 70);
     const turn = new Quaternion().setFromUnitVectors(AHEAD, way.normalize());
     const { turn: held } = rig.place("nape");
     level(rig, "nape", held.slerp(turn, pose.aim));
+    const each = (far * pose.aim) / 4;
+    const long = Math.max(1, (each + 0.6) / 3.0);
+    bones.reach1!.position.x += each;
+    bones.reach1!.scale.x = long;
+    for (const name of ["reach2", "reach3", "reach4"]) bones[name]!.position.x += each / long;
+    bones.head!.scale.x = 1 / long;
     this.#bend("head", pose.nod * (1 - pose.aim), 0, pose.cock);
-    return far * pose.aim;
   }
 
   #tail(_: Stance, pose: Posture, secs: number): void {
@@ -1081,10 +876,10 @@ class Kaitai implements Motion {
         fold = mix(fold, air.fold, loose);
       } else if (scene === "attack2" && i === kicking) {
         const up = track(this.#head.at, [
-          [0.12, 0],
-          [0.27, 3.4],
-          [0.5, 3.0],
-          [0.62, 0, "in"],
+          [0, 0],
+          [0.1, 3.4],
+          [0.34, 3.0],
+          [0.46, 0, "in"],
         ]);
         at.y = Math.max(at.y, up);
         heel = up * 0.12;
@@ -1093,7 +888,7 @@ class Kaitai implements Motion {
       this.#leg(limb, i, at, yaw, heel, fold, pose);
       this.#belt(limb.side, step, stance, secs);
     });
-    if (scene === "attack2" && this.#head.hits(0.62))
+    if (scene === "attack2" && this.#head.hits(0.46))
       this.#stamps(stance, steps[kicking]!.at, 8 * size);
   }
 
@@ -1206,207 +1001,68 @@ class Kaitai implements Motion {
     this.#sink.kick(-14);
   }
 
-  #furnace({ parts }: Stance): void {
-    const { bones } = this.#rig;
-    const { scene, at } = this.#head;
-    const live = scene === "ult";
-    const flicker = 1 + 0.07 * Math.sin(this.#secs * 47) + 0.05 * Math.sin(this.#secs * 83);
-    const hot = live ? track(at, FURNACE.mouth) * flicker : 0;
-    bones.ember!.scale.setScalar(Math.max(0.0001, hot));
-    if (hot > 0) {
-      bones.ember!.position.copy(this.#within("head", FURNACE.throat));
-      bones.ember!.quaternion.copy(this.#rig.place("head").turn);
-    }
-    const open = live ? track(at, FURNACE.belly) : 0;
-    FURNACE.doors.forEach(([name, spot], i) => {
-      const bone = bones[name]!;
-      const held = parts > (i ? 1 : 3) ? open : 0;
-      bone.scale.setScalar(held > 0 ? 1 : 0.0001);
-      if (held === 0) return;
-      const out = this.#near.copy(spot);
-      out.z *= 0.86 + 0.14 * Math.min(1, held * 2.5);
-      bone.position.copy(this.#within("torso", out));
-      bone.quaternion.copy(this.#rig.place("torso").turn);
+  #stakes(stance: Stance): void {
+    const { scene, at: since } = this.#head;
+    const live = scene === "ult" && this.#head.within(0.05, FUSED);
+    this.#pits.forEach((pit, i) => {
+      const bone = this.#rig.bones[i ? "stakeL" : "stakeR"]!;
+      bone.scale.setScalar(live ? clamp((since - 0.05) * 14, 0.0001, 1) : 0.0001);
+      if (!live) return;
+      if (since < 0.3) {
+        const { at } = this.#rig.place(i ? "bucketL" : "bucketR");
+        pit.set(at.x + 0.2, Math.max(0, at.y - 2.6), at.z);
+      } else pit.y = 0;
+      bone.position.copy(pit);
+      bone.rotation.set(i ? -0.08 : 0.06, 0, -0.1);
     });
+    if (scene === "ult") this.#blasts(stance);
   }
 
-  #blasts(stance: Stance, secs: number): void {
-    const { x, z, face, size } = stance;
-    const { at } = this.#head;
-    const effects = this.#effects;
-    const [c, s] = [Math.cos(face), Math.sin(face)];
-    const long = this.#long;
-    const root = Math.sqrt(size);
-    const mouth = this.#rig.bones.upper!.localToWorld(MAW.at.clone());
-    if (this.#head.within(ULT.opens, ULT.shuts)) {
-      const power = ease((at - ULT.opens) / 0.7);
-      effects.gather(this.#rig, { to: mouth, reach: DRAWN * size, power: 0.12 + 0.88 * power });
-      if (this.#head.every(0.05))
-        effects.flash(mouth.x, mouth.y, mouth.z, mix(...GLARE, power) * size * ease(power * 3));
-    }
-    STACKS.toReversed().forEach((spot, i) => {
-      if (!this.#head.hits(ULT.spits + i * 0.024)) return;
-      const top = this.#rig.bones.torso!.localToWorld(new Vector3(...spot));
-      effects.fire({ x: top.x, y: top.y + size, z: top.z, size: 5 * size, secs: 0.6 });
+  #blasts({ x, z, face, size }: Stance): void {
+    const spot = (far: number, turn: number) =>
+      [x + Math.cos(face + turn) * far, z + Math.sin(face + turn) * far] as const;
+    const run = (this.#head.at - 0.8) / (FUSED - 0.85);
+    if (run > 0 && run < 1 && this.#head.every(0.03))
+      for (const turn of FUSES) {
+        const [sx, sz] = spot(mix(11 * size, 100, run), turn);
+        this.#effects.sparks({
+          x: sx,
+          y: 0.8,
+          z: sz,
+          dirY: 1,
+          spread: 0.7,
+          speed: 17,
+          count: 5,
+          size: 1.5,
+        });
+      }
+    CHARGES.forEach(({ far, turn, at }, i) => {
+      if (!this.#head.hits(at)) return;
+      const [cx, cz] = spot(far, turn);
+      this.#effects.fire({ x: cx, y: 3, z: cz, size: 9 + (i % 3) * 1.5, secs: 1 });
+      this.#effects.rubble({
+        x: cx,
+        y: 1,
+        z: cz,
+        dirY: 1.2,
+        spread: 0.7,
+        speed: 38,
+        count: 12,
+        size: 1.4,
+      });
+      if (i % 2 === 0) this.#effects.puff({ x: cx, y: 4, z: cz, size: 16, driftY: 12, secs: 2.6 });
+      this.#effects.scar({ x: cx, z: cz, size: 12, kind: "scorch" });
+      this.#effects.thud(cx, cz, 1.6);
     });
-    if (this.#head.hits(ULT.fires)) {
-      effects.flash(mouth.x, mouth.y, mouth.z, 30 * size);
-      effects.thud(x, z, 6);
-      this.#peels(stance, 0, 10 * size, 14 * root);
-      for (const step of this.#stride.steps) this.#stamps(stance, step.at, 9 * size);
-    }
-    for (const { share, at: when } of PILLAR)
-      if (this.#head.hits(when)) this.#flames(stance, mouth, share, mix(10, 22, share) * root);
-    if (this.#head.within(ULT.fires, ULT.dies)) this.#torrent(stance, mouth, secs || FRAME);
-    if (this.#head.within(ULT.strikes, ULT.dies) && this.#head.every(0.07))
-      this.#flames(stance, mouth, 0.05 + 0.25 * this.#dice(), 8 * root);
-    if (this.#head.hits(ULT.strikes)) {
-      effects.thud(x + c * long * 0.5, z + s * long * 0.5, 5);
-      for (const side of [-1, 1]) this.#peels(stance, side * WIDE * 0.6, 16 * size, 9 * root);
-    }
-    for (const { far, turn, at: when } of CHARGES) {
-      if (!this.#head.hits(when)) continue;
-      const way = face + turn * WIDE;
-      this.#explodes(x + Math.cos(way) * far * long, z + Math.sin(way) * far * long, root);
-    }
-    if (this.#head.hits(1.55)) this.#hot = COOLS;
-    if (this.#head.hits(1.93)) this.#adds("sag");
-  }
-
-  #peels({ x, z, face }: Stance, turn: number, from: number, wide: number): void {
-    const way = face + turn;
-    const [c, s] = [Math.cos(way), Math.sin(way)];
-    const long = this.#long * (turn ? 0.9 : 1) - from;
-    this.#effects.peel({ x: x + c * from, z: z + s * from, face: way, long, wide, secs: 0.42 });
-  }
-
-  #along({ x, z, face, size }: Stance, mouth: Vector3, share: number): Vector3 {
-    return new Vector3(
-      mix(mouth.x, x + Math.cos(face) * this.#long, share),
-      mix(mouth.y, 7 * Math.sqrt(size), ease(share * 1.7)),
-      mix(mouth.z, z + Math.sin(face) * this.#long, share),
-    );
-  }
-
-  #flames(stance: Stance, mouth: Vector3, share: number, size: number): void {
-    const { x, y, z } = this.#along(stance, mouth, share);
-    this.#effects.fire({ x, y, z, size, secs: 1.1 + 0.5 * share });
-  }
-
-  #torrent(stance: Stance, mouth: Vector3, secs: number): void {
-    const { face, size } = stance;
-    const root = Math.sqrt(size);
-    const reached = clamp((this.#head.at - ULT.fires) / (ULT.strikes - ULT.fires), 0.1, 1);
-    const way = { dirX: Math.cos(face), dirY: -0.05, dirZ: Math.sin(face) };
-    this.#jet += secs * TORRENT.every;
-    for (; this.#jet > 1; this.#jet--) {
-      const share = reached * this.#dice();
-      const round = mix(...TORRENT.wide, share) * root;
-      const at = this.#along(stance, mouth, share);
-      const turn = this.#dice() * TAU;
-      const out = Math.sqrt(this.#dice()) * round;
-      const flung = {
-        ...way,
-        x: at.x - Math.sin(face) * Math.cos(turn) * out,
-        y: Math.max(1, at.y + Math.sin(turn) * out),
-        z: at.z + Math.cos(face) * Math.cos(turn) * out,
-      };
-      const { speed, sparks, hot, stones } = TORRENT;
-      this.#effects.sparks({ ...flung, spread: 0.1, speed, count: sparks, size: hot * root });
-      if (this.#dice() < stones)
-        this.#effects.rubble({ ...flung, spread: 0.16, speed: 100, count: 5, size: 1.9 * root });
-    }
-  }
-
-  #explodes(x: number, z: number, root: number): void {
-    const effects = this.#effects;
-    effects.rubble({ x, y: 1, z, dirY: 1.2, spread: 0.7, speed: 38, count: 14, size: 1.5 });
-    effects.puff({ x, y: 4, z, size: 15 * root, driftY: 12, secs: 2.2 });
-    effects.scar({ x, z, size: 12 * root, kind: "scorch" });
-    effects.thud(x, z, 1.4);
-  }
-
-  #cools({ x, z, size }: Stance, secs: number): void {
-    const was = this.#hot;
-    this.#hot = Math.max(0, was - secs);
-    if (PLUMES.some((at) => was > COOLS - at && this.#hot <= COOLS - at)) {
-      const back = this.#rig.bones.torso!.localToWorld(new Vector3(-1.5, 9, 0));
-      const wide = Math.max(18, 17 * size);
-      this.#effects.puff({ ...spotOf(back), size: wide, driftY: 17, secs: 1.9, tone: "steam" });
-    }
-    if (was === 0 || Math.floor(was / 0.045) === Math.floor(this.#hot / 0.045)) return;
-    const [name, spot] = VENTS[Math.floor(this.#dice() * VENTS.length)]!;
-    const at = this.#rig.bones[name]!.localToWorld(spot.clone());
-    const fresh = was / COOLS;
-    this.#effects.puff({
-      x: at.x,
-      y: at.y,
-      z: at.z,
-      size: (3.4 + 3 * fresh) * size,
-      driftX: (at.x - x) * 1.6,
-      driftY: 9 + 14 * fresh,
-      driftZ: (at.z - z) * 1.6,
-      secs: 1.1,
-      tone: "steam",
-    });
-  }
-
-  #within(name: string, spot: Vector3): Vector3 {
-    const bone = this.#rig.bones[name]!;
-    bone.updateWorldMatrix(true, false);
-    return this.#rig.object.worldToLocal(bone.localToWorld(spot.clone()));
-  }
-
-  #mouthful({ jaw, snout }: Posture): void {
-    const rig = this.#rig;
-    const bone = rig.bones.morsel!;
-    const { scene, at } = this.#head;
-    const big = scene === "eat" ? track(at, HELD_BIG) : 0;
-    bone.scale.setScalar(Math.max(0.0001, big));
-    if (big === 0) return;
-    const [above, below] = GRIPS.map(([name, spot]) => this.#within(name, spot)) as [
-      Vector3,
-      Vector3,
-    ];
-    bone.position.lerpVectors(above, below, 0.5);
-    bone.scale.y = clamp((jaw + snout) / GAPED, 0.3, 1) * big;
-    bone.quaternion.copy(rig.place("upper").turn).slerp(rig.place("jaw").turn, 0.5);
-    bone.quaternion.multiply(CARVED);
-  }
-
-  #swallowed(secs: number): void {
-    const gullet = this.#gullet;
-    const was = gullet.at;
-    gullet.at = Math.min(1, was + secs / DOWN.secs);
-    const { at, wide } = gullet;
-    const bone = this.#rig.bones.bulge!;
-    bone.scale.setScalar(0.0001);
-    if (was < 1 && at >= 1) this.#digests(wide);
-    if (at <= 0 || at >= 1) return;
-    const path = THROAT.map(([name, spot]) => this.#within(name, spot));
-    const run = track(at, DOWN.run);
-    const nth = Math.min(path.length - 2, Math.floor(run));
-    const [from, to] = [path[nth]!, path[nth + 1]!];
-    bone.position.lerpVectors(from, to, run - nth);
-    bone.quaternion.setFromUnitVectors(AHEAD, to.clone().sub(from).normalize());
-    bone.scale.setScalar(Math.max(0.0001, track(at, DOWN.wide) * (0.7 + 0.3 * wide)));
-  }
-
-  #digests(wide: number): void {
-    this.#sink.kick(-9 * wide);
-    this.#rock.kick(0.5 * wide, 0, 0.25 * wide * this.#view);
-    this.#stoked = Math.max(this.#stoked, 0.25 + 0.3 * wide);
-    this.#smoke = 0;
   }
 
   #hang(stance: Stance, secs: number): void {
     const { bones, object } = this.#rig;
     const { size } = stance;
     const hook = bones.chain!.getWorldPosition(new Vector3());
-    const full = size * bones.torso!.scale.x;
-    const long = 4.95 * full;
+    const long = 4.95 * size;
     const heft = this.#head.scene === "calm" ? { pull: 430, drag: 3.6 } : { pull: 240, drag: 2.7 };
-    const at = this.#ball.step(hook, { long, round: 2.1 * full, ...heft }, secs);
+    const at = this.#ball.step(hook, { long, round: 2.1 * size, ...heft }, secs);
     const way = new Vector3().subVectors(at, hook);
     const far = Math.max(way.length(), 0.5);
     way.applyQuaternion(object.quaternion.clone().invert()).normalize();
@@ -1415,29 +1071,11 @@ class Kaitai implements Motion {
     bones.chain!.scale.y = clamp(far / long, 0.4, 1.05);
     bones.ball!.scale.y = 1 / bones.chain!.scale.y;
     this.#pounds(stance, at, secs);
-    if (this.#swings("ball"))
-      this.#effects.sweep(this.#ball, {
-        at,
-        wide: BOB.wide * size,
-        team: this.#rig.team,
-        lamps: BOB.lamps.map((spot) => bones.ball!.localToWorld(spot.clone())),
-      });
-  }
-
-  #swings(part: keyof typeof SWUNG): boolean {
-    const span = SWUNG[part][this.#head.scene];
-    return span !== undefined && this.#head.within(...span);
-  }
-
-  #streaks({ size }: Stance): void {
-    if (!this.#swings("maw")) return;
-    const { bones, team } = this.#rig;
-    this.#effects.sweep(this.#head, {
-      at: bones.upper!.localToWorld(MAW.at.clone()),
-      wide: MAW.wide * size,
-      team,
-      lamps: HEADLIGHTS.map((spot) => bones.head!.localToWorld(spot.clone())),
-    });
+    const { scene } = this.#head;
+    const swung =
+      (scene === "attack2" && this.#head.within(0.12, 0.46)) ||
+      (scene === "b" && this.#head.within(0.3, 1.5));
+    if (swung) this.#effects.trail(this.#ball, at, 3.1 * size, "dust");
   }
 
   #pounds(stance: Stance, at: Vector3, secs: number): void {
@@ -1461,9 +1099,10 @@ class Kaitai implements Motion {
 
   #breathes(stance: Stance, speed: number, secs: number): void {
     const { scene, at: since } = this.#head;
-    this.#stoked = Math.max(0, this.#stoked - secs);
-    const roars = this.#stoked > 0 || (scene === "b" && this.#head.within(0.3, 0.7));
-    if ((scene === "dead" && since > 1) || this.#hot > 0) return;
+    const roars =
+      (scene === "ult" && this.#head.within(0.5, 0.8)) ||
+      (scene === "b" && this.#head.within(0.2, 0.5));
+    if (scene === "dead" && since > 1) return;
     const every = roars ? 0.035 : speed > 20 ? 0.08 : this.#proud.value > 0.5 ? 0.13 : 0.24;
     this.#smoke -= secs;
     if (this.#smoke > 0) return;
@@ -1484,7 +1123,7 @@ class Kaitai implements Motion {
     });
   }
 
-  #deeds(stance: Stance, secs: number): void {
+  #deeds(stance: Stance): void {
     const { size } = stance;
     const { scene } = this.#head;
     const spot = (name: string) => this.#rig.spot(name, new Vector3());
@@ -1492,25 +1131,20 @@ class Kaitai implements Motion {
       if (this.#head.hits(0.2)) this.#clanks(spot("jaw"), 9);
     } else if (scene === "eat") this.#crumbles(stance);
     else if (scene === "a") {
-      if (this.#head.hits(0.5)) this.#clanks(spot("jaw"), 22);
+      if (this.#head.hits(0.32)) this.#clanks(spot("jaw"), 22);
     } else if (scene === "b") {
-      if (this.#head.within(0.5, 1.72) && this.#head.every(0.05)) this.#grinds(size);
-    } else if (scene === "ult") this.#blasts(stance, secs);
-    else if (scene === "down") {
+      if (this.#head.within(0.34, 1.5) && this.#head.every(0.05)) this.#grinds(size);
+    } else if (scene === "ult") {
+      if (this.#head.hits(0.3))
+        for (const name of ["fistR", "fistL"]) this.#stamps(stance, spot(name), 7 * size);
+      if (this.#head.hits(1.32))
+        for (const { at } of this.#stride.steps) this.#stamps(stance, at, 9 * size);
+    } else if (scene === "down") {
       if (this.#head.hits(0.07)) this.#stamps(stance, spot("chest"), 13 * size);
     } else if (scene === "dead") {
       if (this.#head.hits(0.92)) this.#stamps(stance, spot("chest"), 18 * size);
       if (this.#head.hits(1.16)) this.#stamps(stance, spot("jaw"), 11 * size);
     }
-  }
-
-  #spills({ size }: Stance, secs: number): void {
-    this.#spill = Math.max(0, this.#spill - secs);
-    const chews = this.#head.scene === "eat" && this.#head.within(0.29, 0.9);
-    if (!chews && this.#spill === 0) return;
-    const { x, y, z } = this.#rig.bones.upper!.localToWorld(MAW.at.clone());
-    const crunched = CRUNCHES.some((at) => this.#head.within(at, at + 0.06));
-    this.#effects.crumbs({ x, y, z, power: size * (chews ? (crunched ? 2.6 : 1.3) : 0.7) });
   }
 
   #crumbles({ face, size }: Stance): void {
@@ -1523,11 +1157,7 @@ class Kaitai implements Motion {
       this.#effects.glass({ ...torn, speed: 14, count: 16, size: 0.9 });
       this.#effects.puff({ x, y: y - 2 * size, z, size: 6 * size, driftY: -5, secs: 1.4 });
     }
-    if (this.#head.hits(CRUNCHES[1])) {
-      this.#swallows(1, 0);
-      this.#adds("swallow");
-    }
-    if (CRUNCHES.some((at) => this.#head.hits(at))) {
+    if (this.#head.hits(0.695) || this.#head.hits(0.79)) {
       this.#effects.rubble({ x, y, z, dirY: 0.2, speed: 8, count: 7, size: 0.8 * size });
       this.#effects.puff({ x, y: y - size, z, size: 2.6 * size, driftY: -9, secs: 0.8 });
     }
