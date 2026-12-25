@@ -1,142 +1,161 @@
 import { kitOf } from "#/heroes/index.ts";
-import { make } from "#/hud/index.ts";
-import type { Ask, RoomCard } from "#/net/index.ts";
-import { AKA, HEROES, TEMPERS } from "#/rules/index.ts";
-import type { HeroId, Move, Side, TemperId } from "#/rules/index.ts";
-import "./menus.css";
-
-const HEAT: Record<TemperId, string> = { easy: "甘口", plain: "中辛", keen: "激辛" };
-
-function skill(key: string, move: Move): HTMLElement {
-  return make(
-    "li",
-    "skill",
-    make("b", "skill-glyph", move.glyph),
-    make("span", "skill-text", make("b", "", move.name), make("span", "", move.note)),
-    make("kbd", "skill-key", key),
-  );
-}
+import type { Ask, RoomCard, SeatCard } from "#/net/index.ts";
+import { button, label, make, mark, sign, tanzaku, write } from "#/paper/index.ts";
+import type { Faces } from "#/paper/index.ts";
+import { AKA, HEROES, priceOf, SIDES, TEMPERS } from "#/rules/index.ts";
+import type { HeroId, Slot, TemperId } from "#/rules/index.ts";
+import { HEAT } from "./heat.ts";
+import { first, vend } from "./sheet.ts";
+import { Skills } from "./skills.ts";
 
 interface Clerk {
-  ask(ask: Ask): void;
-  leave(): void;
-  invite: (() => Promise<string>) | undefined;
-  show(hero: HeroId): void;
-  portrait(hero: HeroId, side: Side): Promise<string>;
+  ask: (ask: Ask) => void;
+  ready: () => void;
+  leave: () => void;
+  invite: (() => void) | undefined;
+  show: (hero: HeroId, slot?: Slot) => void;
+}
+
+class Seat {
+  readonly root = make("div", "seat");
+  readonly #face = make("img", "photo");
+  readonly #name = make("span", "seat-name");
+
+  constructor() {
+    this.#face.alt = "";
+    this.root.append(this.#face, this.#name);
+  }
+
+  draw(seat: SeatCard, you: boolean, faces: Faces): void {
+    faces.show(this.#face, seat.hero, seat.side);
+    write(this.#name, you ? "あなた" : seat.human ? seat.name || "友だち" : "CPU");
+    mark(this.root, "seat-you", you);
+    mark(this.root, "seat-ready", seat.ready);
+  }
 }
 
 export class Gather {
-  readonly root = make("div", "gather");
+  readonly root = make("div", "room gather");
+  readonly machine = make("div", "machine");
   readonly #clerk: Clerk;
-  readonly #seats = make("div", "seats");
-  readonly #heat = make("div", "heat");
-  readonly #menu = make("div", "dishes");
-  readonly #card = make("div", "price-card");
-  readonly #go = make("button", "go", "この具で行く");
-  readonly #cross = make("button", "back", "色を替える");
-  readonly #invite = make("button", "back", "友だちを呼ぶ");
-  readonly #cards = new Map<HeroId, HTMLElement>();
+  readonly #faces: Faces;
+  readonly #strip = make("div", "gather-strip");
+  readonly #skills: Skills;
+  readonly #dishes = new Map<HeroId, HTMLButtonElement>();
   readonly #heats = new Map<TemperId, HTMLButtonElement>();
+  readonly #seats = [0, 1, 2, 3, 4, 5].map(() => new Seat());
+  readonly #swap: HTMLButtonElement;
+  readonly #go: HTMLButtonElement;
   #hero: HeroId | undefined;
 
-  constructor(clerk: Clerk) {
+  constructor(clerk: Clerk, faces: Faces) {
     this.#clerk = clerk;
-    for (const hero of HEROES) this.#menu.append(this.#dish(hero));
-    for (const temper of TEMPERS) {
-      const button = make("button", "heat-pick", HEAT[temper]);
-      button.addEventListener("click", () => {
-        clerk.ask({ kind: "temper", temper });
-      });
-      this.#heats.set(temper, button);
-      this.#heat.append(button);
-    }
-    this.#go.addEventListener("click", () => {
-      clerk.ask({ kind: "ready" });
+    this.#faces = faces;
+    this.#skills = new Skills((slot) => {
+      clerk.show(this.#hero!, slot);
     });
-    this.#cross.addEventListener("click", () => {
-      clerk.ask({ kind: "side" });
+    for (const hero of HEROES) this.#dishes.set(hero, this.#dish(hero));
+    TEMPERS.forEach((temper, at) => {
+      const peppers = Array.from({ length: at + 1 }, () => sign("chili"));
+      this.#heats.set(
+        temper,
+        vend(
+          "vend-heat",
+          HEAT[temper],
+          () => {
+            clerk.ask({ kind: "temper", temper });
+          },
+          "pick",
+          make("span", "peppers", ...peppers),
+        ),
+      );
     });
-    this.#invite.hidden = !clerk.invite;
-    this.#invite.addEventListener("click", () => {
-      void this.#call();
-    });
-    const back = make("button", "back", "戻る");
-    back.addEventListener("click", () => {
-      clerk.leave();
-    });
-    this.root.append(
-      make("div", "gather-head", back, make("h2", "", "具をえらぶ"), this.#heat),
-      this.#menu,
-      this.#card,
-      make("div", "gather-foot", this.#seats, this.#cross, this.#invite, this.#go),
+    this.#swap = button(
+      "swap",
+      () => {
+        clerk.ask({ kind: "side" });
+      },
+      sign("swap"),
     );
-  }
-
-  #dish(hero: HeroId): HTMLElement {
-    const kit = kitOf(hero);
-    const photo = make("img", "dish-photo");
-    photo.alt = "";
-    void this.#clerk.portrait(hero, AKA).then((src) => {
-      photo.src = src;
-    });
-    const card = make("button", "dish-card", photo, make("b", "dish-name", kit.name));
-    card.addEventListener("click", () => {
-      this.#clerk.ask({ kind: "hero", hero });
-    });
-    this.#cards.set(hero, card);
-    return card;
-  }
-
-  async #call(): Promise<void> {
-    this.#invite.disabled = true;
-    const code = await this.#clerk.invite!();
-    const url = location.origin + location.pathname + "#" + code;
-    this.#invite.disabled = false;
-    this.#invite.textContent = "合言葉 " + code;
-    if (navigator.maxTouchPoints > 0 && "share" in navigator)
-      await navigator.share({ title: "DOMBALDA", url }).catch(() => {});
-    else await navigator.clipboard.writeText(url).catch(() => {});
-  }
-
-  #pick(hero: HeroId): void {
-    if (hero === this.#hero) return;
-    this.#hero = hero;
-    for (const [id, card] of this.#cards) card.classList.toggle("chosen", id === hero);
-    const kit = kitOf(hero);
-    this.#card.replaceChildren(
-      make("h3", "", kit.name, make("span", "dish-trait", kit.trait)),
-      make("p", "kit-line", kit.line),
+    this.#swap.setAttribute("aria-label", "紅白を替える");
+    this.#swap.dataset["tap"] = "pick";
+    this.#go = vend("vend-go", "この具で行く", clerk.ready, "ready");
+    first(this.#go);
+    const back = vend("vend-back", "戻る", clerk.leave, "back");
+    const [aka, shiro] = [this.#seats.slice(0, 3), this.#seats.slice(3)];
+    this.machine.append(
+      this.#skills.root,
+      make("div", "rack dishes", ...this.#dishes.values()),
       make(
-        "ul",
-        "skills",
-        skill("左クリック", kit.attack[0]!),
-        skill("Q", kit.a),
-        skill("E", kit.b),
-        skill("R", kit.ult),
+        "div",
+        "crews",
+        make("div", "crew-row crew-aka", ...aka.map((seat) => seat.root)),
+        this.#swap,
+        make("div", "crew-row crew-shiro", ...shiro.map((seat) => seat.root)),
+      ),
+      make("div", "rack heats", ...this.#heats.values()),
+      make(
+        "div",
+        "rack foot",
+        ...(clerk.invite ? [vend("", "友だちを呼ぶ", clerk.invite)] : []),
+        this.#go,
       ),
     );
-    this.#clerk.show(hero);
+    this.root.append(back, this.#strip, this.machine);
+  }
+
+  #dish(hero: HeroId): HTMLButtonElement {
+    const photo = make("img", "photo");
+    photo.alt = "";
+    this.#faces.show(photo, hero, AKA);
+    const dish = vend(
+      "vend-dish",
+      kitOf(hero).name,
+      () => {
+        this.#clerk.ask({ kind: "hero", hero });
+      },
+      "pick",
+      photo,
+    );
+    return dish;
+  }
+
+  light(slot: Slot): void {
+    this.#skills.light(slot);
   }
 
   draw(card: RoomCard): void {
     const you = card.seats[card.you]!;
     const host = card.host === card.you;
-    this.#pick(you.hero);
-    this.#go.disabled = you.ready;
-    this.#cross.hidden = !host;
-    for (const [temper, button] of this.#heats) {
-      button.classList.toggle("chosen", temper === card.temper);
-      button.disabled = !host;
+    const alone = card.seats.filter((seat) => seat.human).length === 1;
+    if (you.hero !== this.#hero) {
+      this.#hero = you.hero;
+      const kit = kitOf(you.hero);
+      this.#strip.replaceChildren(tanzaku(kit.name, kit.trait, priceOf(kit)));
+      this.#skills.serve(you.hero);
+      this.#clerk.show(you.hero);
     }
-    this.#seats.replaceChildren(
-      ...card.seats.map((seat) =>
-        make(
-          "span",
-          "seat seat-" + (seat.side === 0 ? "aka" : "shiro") + (seat.ready ? " seat-ready" : ""),
-          seat.id === card.you ? "あなた" : seat.human ? seat.name || "友だち" : "CPU",
-          make("b", "", kitOf(seat.hero).name),
-        ),
-      ),
+    for (const [hero, dish] of this.#dishes) {
+      const taken = card.seats.some(
+        (seat) => seat.human && seat.hero === hero && seat.side === you.side && seat !== you,
+      );
+      mark(dish, "lit", hero === you.hero);
+      dish.disabled = taken;
+    }
+    for (const [temper, heat] of this.#heats) {
+      mark(heat, "lit", temper === card.temper);
+      heat.disabled = !host;
+    }
+    this.#swap.disabled = !host;
+    const seated = SIDES.flatMap((side) => card.seats.filter((seat) => seat.side === side));
+    this.#seats.forEach((seat, at) => {
+      seat.draw(seated[at]!, seated[at] === you, this.#faces);
+    });
+    this.#go.disabled = you.ready;
+    write(
+      this.#go.querySelector(".vend-name")!,
+      you.ready && !alone ? "友だちを待つ" : "この具で行く",
     );
+    label(this.root, "side", you.side === AKA ? "aka" : "shiro");
   }
 }
