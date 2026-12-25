@@ -1,0 +1,376 @@
+{
+  "discs": {
+    "beats": {
+      "secs": 66.85,
+      "seal": "6d9b14269d"
+    },
+    "brawl0": {
+      "secs": 26.17,
+      "seal": "9307c7c7f9"
+    },
+    "brawl1": {
+      "secs": 26.17,
+      "seal": "8491f963f2"
+    },
+    "calls": {
+      "secs": 16.33,
+      "seal": "3a7458343f"
+    },
+    "ends": {
+      "secs": 24.508,
+      "seal": "a46fd4d112"
+    },
+    "even0": {
+      "secs": 26.17,
+      "seal": "b0a698f8f9"
+    },
+    "even1": {
+      "secs": 26.17,
+      "seal": "56433e131c"
+    },
+    "even2": {
+      "secs": 26.17,
+      "seal": "fb70c0dc33"
+    },
+    "front": {
+      "secs": 33.71,
+      "seal": "b3aa471a44"
+    },
+    "lurk0": {
+      "secs": 26.17,
+      "seal": "7f2c95200b"
+    },
+    "ours": {
+      "secs": 14.17,
+      "seal": "05e1cef282"
+    },
+    "pressed0": {
+      "secs": 26.17,
+      "seal": "7e633c5ee6"
+    },
+    "pressed1": {
+      "secs": 26.17,
+      "seal": "6f13b68df4"
+    },
+    "pressed2": {
+      "secs": 26.17,
+      "seal": "8cd96406e4"
+    },
+    "push0": {
+      "secs": 26.17,
+      "seal": "1d1a7cce3e"
+    },
+    "push1": {
+      "secs": 26.17,
+      "seal": "4b8af7b35c"
+    },
+    "push2": {
+      "secs": 26.17,
+      "seal": "7bdeae4acd"
+    },
+    "push3": {
+      "secs": 26.17,
+      "seal": "64c8823b57"
+    },
+    "theirs": {
+      "secs": 14.17,
+      "seal": "734b5267e0"
+    }
+  },
+  "grooves": {
+    "bell": {
+      "disc": "calls",
+      "bars": 2,
+      "bpm": 160,
+      "tail": 1.6,
+      "lanes": {
+        "all": 11.73
+      }
+    },
+    "brawl0": {
+      "disc": "brawl0",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "brawl1": {
+      "disc": "brawl1",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "camp": {
+      "disc": "beats",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.6,
+      "lanes": {
+        "all": 26.95
+      }
+    },
+    "campFull": {
+      "disc": "beats",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.6,
+      "lanes": {
+        "all": 33.61
+      }
+    },
+    "even0": {
+      "disc": "even0",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "even1": {
+      "disc": "even1",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "even2": {
+      "disc": "even2",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "festival": {
+      "disc": "beats",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.6,
+      "lanes": {
+        "all": 40.27
+      }
+    },
+    "front": {
+      "disc": "front",
+      "bars": 16,
+      "bpm": 120,
+      "tail": 1.4,
+      "lanes": {
+        "all": 0.31
+      }
+    },
+    "galop": {
+      "disc": "beats",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.6,
+      "lanes": {
+        "all": 13.63
+      }
+    },
+    "galopFull": {
+      "disc": "beats",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.6,
+      "lanes": {
+        "all": 20.29
+      }
+    },
+    "kitchen": {
+      "disc": "beats",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.6,
+      "lanes": {
+        "all": 0.31
+      }
+    },
+    "kitchenFull": {
+      "disc": "beats",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.6,
+      "lanes": {
+        "all": 6.97
+      }
+    },
+    "kizami": {
+      "disc": "calls",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 1.4,
+      "lanes": {
+        "all": 4.27
+      }
+    },
+    "lose": {
+      "disc": "ends",
+      "bars": 5,
+      "bpm": 104,
+      "tail": 1.6,
+      "lanes": {
+        "all": 11.37
+      }
+    },
+    "lurk0": {
+      "disc": "lurk0",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "ours": {
+      "disc": "ours",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 7.27
+      }
+    },
+    "over": {
+      "disc": "beats",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.6,
+      "lanes": {
+        "all": 60.25
+      }
+    },
+    "pressed0": {
+      "disc": "pressed0",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "pressed1": {
+      "disc": "pressed1",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "pressed2": {
+      "disc": "pressed2",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "prime": {
+      "disc": "beats",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.6,
+      "lanes": {
+        "all": 53.59
+      }
+    },
+    "push0": {
+      "disc": "push0",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "push1": {
+      "disc": "push1",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "push2": {
+      "disc": "push2",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "push3": {
+      "disc": "push3",
+      "bars": 8,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 13.27
+      }
+    },
+    "ready": {
+      "disc": "calls",
+      "bars": 2,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "all": 0.31
+      }
+    },
+    "theirs": {
+      "disc": "theirs",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.9,
+      "lanes": {
+        "low": 0.31,
+        "top": 7.27
+      }
+    },
+    "warm": {
+      "disc": "beats",
+      "bars": 4,
+      "bpm": 160,
+      "tail": 0.6,
+      "lanes": {
+        "all": 46.93
+      }
+    },
+    "win": {
+      "disc": "ends",
+      "bars": 6,
+      "bpm": 160,
+      "tail": 2,
+      "lanes": {
+        "all": 0.31
+      }
+    }
+  }
+}
