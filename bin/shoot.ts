@@ -1,12 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import type { BrowserType } from "playwright-core";
+import { launch, serve } from "#/darkroom/index.ts";
 
 const { values } = parseArgs({
   options: {
-    url: { type: "string", default: "http://localhost:5230/dombalda/film.html" },
     out: { type: "string", default: "out" },
     seed: { type: "string", default: "1" },
     heroes: { type: "string", default: "ebi,tofu,negi/gyu,kani,shiitake" },
@@ -16,8 +15,20 @@ const { values } = parseArgs({
     ratio: { type: "string", default: "1" },
     still: { type: "string" },
     bare: { type: "boolean", default: false },
+    sheet: { type: "string" },
   },
 });
+
+function ticksOf(text: string): number[] {
+  return text.split(",").flatMap((part) => {
+    const [span = "", step = "1"] = part.split(":");
+    const [from = 0, to = from] = span.split("-").map(Number);
+    return Array.from(
+      { length: Math.floor((to - from) / Number(step)) + 1 },
+      (_, at) => from + at * Number(step),
+    );
+  });
+}
 
 interface Page {
   openFilm(cut: unknown): Promise<void>;
@@ -25,18 +36,7 @@ interface Page {
   film: { seek(tick: number): void };
 }
 
-const { chromium } = createRequire("/")("playwright") as Record<string, BrowserType>;
-const browser = await chromium!.launch({
-  args: [
-    "--enable-unsafe-webgpu",
-    "--use-webgpu-adapter=swiftshader",
-    "--use-angle=swiftshader",
-    "--enable-features=Vulkan",
-    "--use-vulkan=swiftshader",
-    "--disable-vulkan-surface",
-    "--ignore-gpu-blocklist",
-  ],
-});
+const [browser, served] = await Promise.all([launch(), serve()]);
 const [width = 1280, height = 720] = values.size.split("x").map(Number);
 const ratio = Number(values.ratio);
 const page = await browser.newPage({ viewport: { width, height } });
@@ -46,7 +46,7 @@ page.on("console", (message) => {
 page.on("pageerror", (error) => {
   console.log(error.stack ?? error.message);
 });
-await page.goto(values.url);
+await page.goto(served.url + "film.html");
 await page.waitForFunction(() => "openFilm" in window);
 mkdirSync(values.out, { recursive: true });
 if (values.still) {
@@ -70,7 +70,7 @@ if (values.still) {
     height,
     ratio,
   });
-  for (const tick of values.ticks.split(",").map(Number)) {
+  for (const tick of ticksOf(values.ticks)) {
     await page.evaluate((at) => {
       (window as unknown as Page).film.seek(at);
     }, tick);
@@ -79,3 +79,9 @@ if (values.still) {
   }
 }
 await browser.close();
+await served.close();
+if (values.sheet) {
+  const shots = ["-pattern_type", "glob", "-i", join(values.out, "[0-9]*.png")];
+  const tile = ["-vf", "scale=iw/2:-1,tile=" + values.sheet, "-frames:v", "1"];
+  execFileSync("ffmpeg", ["-v", "error", "-y", ...shots, ...tile, join(values.out, "sheet.png")]);
+}
