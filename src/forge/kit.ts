@@ -13,6 +13,7 @@ export interface Paint {
   rough?: number;
   metal?: number;
   glow?: number;
+  beam?: number;
   team?: Team;
 }
 

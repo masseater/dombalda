@@ -45,9 +45,11 @@ function shapeOf({ tints }: Head, bulk: Bulk): BufferGeometry {
     look[i * 4 + 2] = uv[i * 2]!;
     look[i * 4 + 3] = uv[i * 2 + 1]!;
   }
+  const facing = new BufferAttribute(bulk.normal, 4, true);
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(bulk.position, 3));
-  g.setAttribute("normal", new BufferAttribute(bulk.normal, 4, true));
+  g.setAttribute("normal", facing);
+  g.setAttribute("aShine", facing);
   g.setAttribute("aColor", new BufferAttribute(color, 4, true));
   g.setAttribute("aSurf", new BufferAttribute(surf, 4, true));
   g.setAttribute("aLook", new BufferAttribute(look, 4, true));

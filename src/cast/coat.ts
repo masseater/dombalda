@@ -6,6 +6,7 @@ import {
   dFdy,
   dot,
   float,
+  floor,
   length,
   max,
   mix,
@@ -35,6 +36,7 @@ export interface Dyes {
   damage?: F1;
   shift?: F2;
   backlit?: boolean;
+  lit?: boolean;
 }
 
 export interface Livery {
@@ -56,6 +58,21 @@ export interface Coat {
 }
 
 const near = (at: number, wide = 0.12) => [at - wide, at + wide] as const;
+
+const WORKLIGHT = vec3(1, 0.83, 0.58);
+const POOL = 4.5;
+
+function spilled(lamp: F3, bright: F1): F3 {
+  const held = floor(
+    f4(attribute("aShine", "vec4"))
+      .w.mul(32767 / 128)
+      .add(0.5),
+  );
+  const levels = vec2(floor(held.div(16)), held.mod(16)).div(15);
+  const shine = f2(levels.toVarying());
+  const [plain, own] = [shine.x.mul(shine.x), shine.y.mul(shine.y)];
+  return f3(WORKLIGHT.mul(plain).add(lamp.mul(own).mul(bright)).mul(lamps).mul(POOL));
+}
 
 export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes = {}): Coat {
   const m = new MeshStandardNodeMaterial();
@@ -174,7 +191,8 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
     .mul(smoothstep(0.1, 0.9, facing))
     .mul(smoothstep(13, 2, length(positionWorld.sub(wound))));
   const shone = dyes.backlit ? mix(base, stuck.xyz, stuck.w.mul(labelled)) : base;
-  m.emissiveNode = shone.mul(lit).mul(glow).mul(2.4).add(struck);
+  const glowing = f3(shone.mul(lit).mul(glow).mul(2.4).add(struck));
+  m.emissiveNode = dyes.lit ? glowing.add(c.mul(spilled(f3(lamp), bright))) : glowing;
   return {
     material: m,
     first,

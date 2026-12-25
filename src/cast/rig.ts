@@ -29,7 +29,7 @@ export class Rig {
   constructor(model: Model, livery: Livery) {
     const { head, levels, decals, wide } = model;
     this.#model = model;
-    this.coat = coat(decals, head.wear, livery, { backlit: true });
+    this.coat = coat(decals, head.wear, livery, { backlit: true, lit: head.lit ?? false });
     this.#home = head.joints.map(({ at, parent }) => {
       const from = parent < 0 ? [0, 0, 0] : head.joints[parent]!.at;
       return new Vector3(at[0] - from[0]!, at[1] - from[1]!, at[2] - from[2]!);

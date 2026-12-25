@@ -25,6 +25,7 @@ export class Blueprint {
   wear = 0.5;
   shading: Partial<Shading> = {};
   hollow = false;
+  lit = false;
 
   constructor(id: string, kit: Kit) {
     this.id = id;

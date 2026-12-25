@@ -28,6 +28,7 @@ export interface Head {
   tints: Tint[];
   sheet: Sheet;
   wear: number;
+  lit?: boolean;
   lo: V3;
   step: V3;
   levels: Lump[];
@@ -88,7 +89,7 @@ function bulkOf({ lo, step }: Head, body: Uint8Array, lump: Lump): Bulk {
     if (z < 0)
       [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)];
     const long = 32767 / Math.sqrt(x * x + y * y + z * z);
-    bulk.normal.set([x * long, y * long, z * long], i * 4);
+    bulk.normal.set([x * long, y * long, z * long, rows[byte + 15]! * 128], i * 4);
     bulk.ao[i] = rows[byte + 12]!;
     bulk.ridge[i] = rows[byte + 13]!;
     bulk.tone[i] = rows[byte + 14]!;

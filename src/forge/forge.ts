@@ -1,5 +1,6 @@
 import type { Head } from "#/parcel/index.ts";
 import type { Draft } from "./blueprint.ts";
+import { gleam } from "./gleam.ts";
 import { hollow } from "./hollow.ts";
 import { Kit } from "./kit.ts";
 import { pack } from "./pack.ts";
@@ -21,7 +22,8 @@ export async function forge(draft: Draft): Promise<Forged> {
     const plan = draft(each);
     if (plan.hollow) hollow(plan.body);
     const ao = shade(plan.body, { ...(each.fine ? FINE : COARSE), ...plan.shading });
-    return { plan, shaded: { piece: plan.body, ao } };
+    const shine = plan.lit ? gleam(plan.body, kit.paints) : [];
+    return { plan, shaded: { piece: plan.body, ao, shine } };
   });
   return { ...(await pack(levels)), secs: (performance.now() - from) / 1000 };
 }

@@ -10,6 +10,7 @@ import type { Piece } from "./piece.ts";
 export interface Shaded {
   piece: Piece;
   ao: readonly number[];
+  shine: readonly number[];
 }
 
 const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
@@ -22,7 +23,7 @@ function folded(x: number, y: number, z: number): [number, number] {
 }
 
 function rowsOf(
-  { piece, ao }: Shaded,
+  { piece, ao, shine }: Shaded,
   { spots, size }: Sheet,
   lo: readonly number[],
   step: readonly number[],
@@ -41,6 +42,7 @@ function rowsOf(
     rows[at + 12] = byte(ao[i]!) & 0xfc;
     rows[at + 13] = byte(piece.ridge[i]!) & 0xf0;
     rows[at + 14] = byte(piece.tone[i]!) & 0xf0;
+    rows[at + 15] = shine[i] ?? 0;
     const label = piece.label[i]!;
     if (!label) continue;
     const { x, y, w, h } = spots[label - 1]!;
@@ -110,6 +112,7 @@ export async function pack(levels: readonly { plan: Blueprint; shaded: Shaded }[
     })),
     sheet,
     wear: plan.wear,
+    lit: plan.lit,
     lo: lo as unknown as Head["lo"],
     step: step as unknown as Head["step"],
     levels: lumps,
