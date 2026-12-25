@@ -66,7 +66,7 @@
 
 - `vp run verify` は型、書式、使われないコード、部品の向き。`vp run ci` は試験。PR を開く前に 1 回ずつ通す。
 - `vp dev` で動かし、http://localhost:5173/dombalda/ を開く。
-- `node bin/shoot.ts --ticks 420,1500 --out out` は、同じ種の試合の静止画を撮る。`--ticks 900-960:6 --sheet 5x3` で、動きを一覧の 1 枚にする。
+- `node bin/shoot.ts --ticks 420,1500 --out out` は、同じ種の試合の静止画を撮る。`--ticks 900-960:6 --sheet 5x3` で、動きを一覧の 1 枚にする。`--trial ebi:ult` は、その具の技 1 つを本物の計算で動かして撮る。`all` なら全員、技を書かなければ全部の技。
 - `node bin/visit.ts --size 390x844 --touch --do "wait:4000,text:なべ合戦,wait:3000,shot:gather"` は、書いた順に画面を操作して静止画を撮る。
 - `node bin/bout.ts --count 200` は AI 同士の試合を回し、勝率と時間と逆転を数える。
 - `node bin/guests.ts --lag 80 --loss 3` は画面なしの客 3 人で、遅延と取りこぼしのある回線の試合を早回しし、予測のずれと切断からの復帰を測る。
