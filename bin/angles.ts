@@ -5,7 +5,7 @@ import { kitOf } from "#/heroes/index.ts";
 import { POT, TICKS } from "#/rules/index.ts";
 import type { HeroId } from "#/rules/index.ts";
 import type { Scene } from "#/play/index.ts";
-import { Broadcast } from "../src/reel/broadcast.ts";
+import { Broadcast } from "#/reel/index.ts";
 
 interface Plan {
   name: string;
