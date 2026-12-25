@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
+import { Spring } from "#/cast/index.ts";
 import type { Shot } from "#/fixtures/index.ts";
 import { clamp, wrapTurn } from "#/math.ts";
 
@@ -69,6 +70,7 @@ const LOWEST = 0.22;
 const PLAIN = 27;
 const GROWS = 0.55;
 const FLIGHT = { eye: 0.3, aim: 0.8, back: 0.55 } as const;
+const ZOOM = { stiff: 130, damp: 0.62, drawn: 0.8, most: 1.9 } as const;
 
 const blend = (a: Framing, b: Framing, share: number): Framing => ({
   back: a.back + (b.back - a.back) * share,
@@ -95,6 +97,8 @@ export class Chase {
   #own = 0;
   #waited = 0;
   #over = 0;
+  #drawn = false;
+  readonly #zoom = new Spring(ZOOM.stiff, ZOOM.damp, 1);
   readonly #prey = new Vector3();
   readonly #at = new Vector3();
   readonly #to = new Vector3();
@@ -115,6 +119,16 @@ export class Chase {
 
   cut(): void {
     this.#ready = false;
+    this.#zoom.value = 1;
+    this.#zoom.speed = 0;
+  }
+
+  draw(on: boolean): void {
+    this.#drawn = on;
+  }
+
+  punch(by: number): void {
+    this.#zoom.kick(clamp(by, -ZOOM.most, ZOOM.most));
   }
 
   swing(turn: number, tilt: number, hold: number): void {
@@ -175,7 +189,7 @@ export class Chase {
     this.#at.lerp(eye, ease(9));
     this.#to.lerp(aim, ease(11));
     this.#ready = true;
-    this.camera.fov = look.wide;
+    this.camera.fov = look.wide * this.#zoom.to(this.#drawn ? ZOOM.drawn : 1, secs);
     this.camera.position.copy(this.#at);
     this.camera.lookAt(this.#to);
     this.camera.updateProjectionMatrix();

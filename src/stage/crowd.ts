@@ -169,7 +169,7 @@ export class Crowd {
     if (!held || held.left <= 0) return [secs, secs];
     const { snap } = held;
     held.snap = 0;
-    return [snap, 0];
+    return [snap, secs];
   }
 
   #posed(hero: Seen, all: readonly Seen[], beat: number, eye: Vector3): void {

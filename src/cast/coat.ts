@@ -67,7 +67,7 @@ const near = (at: number, wide = 0.12) => [at - wide, at + wide] as const;
 
 const WORKLIGHT = vec3(1, 0.83, 0.58);
 const POOL = 4.5;
-const ALL_OVER = 0.34;
+const ALL_OVER = 0.22;
 
 function spilled(lamp: F3, bright: F1): F3 {
   const held = floor(

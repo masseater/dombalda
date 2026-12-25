@@ -4,6 +4,7 @@ import { loadBeasts, loadProps } from "#/beasts/index.ts";
 import { City } from "#/city/index.ts";
 import { Effects } from "#/effects/index.ts";
 import { Fixtures } from "#/fixtures/index.ts";
+import { actionOf } from "#/heroes/index.ts";
 import { createPipeline, finishDraws, rendererOn } from "#/render/index.ts";
 import type { Quality, ViewPipeline } from "#/render/index.ts";
 import { sizeOf } from "#/rules/index.ts";
@@ -32,6 +33,7 @@ export interface Shown {
 const REACH = 230;
 const FOOT = 9;
 const STING = { per: 170, fades: 3.2 } as const;
+const PUNCH = { hit: -1.5, full: 200, ult: 1.9 } as const;
 
 export class Stage {
   readonly renderer: WebGPURenderer;
@@ -115,9 +117,15 @@ export class Stage {
   play(cues: readonly Cue[], now: Snapshot): void {
     this.#reacts.play(cues, now);
     const { hurt } = this.#view;
-    for (const cue of cues)
-      if (cue.kind === "hit" && cue.to === this.#subject)
+    const own = this.#subject;
+    for (const cue of cues) {
+      if (cue.kind === "hit" && cue.to === own)
         hurt.value = Math.min(1, hurt.value + cue.harm / STING.per);
+      if (cue.kind === "hit" && cue.heavy && (cue.to === own || cue.by === own))
+        this.chase.punch(PUNCH.hit * Math.min(1, cue.harm / PUNCH.full));
+      if (cue.kind === "release" && cue.act === "ult" && cue.by === own)
+        this.chase.punch(PUNCH.ult);
+    }
   }
 
   show({ was, now, share, me }: Shown, secs: number, subject: number, prey: number | null): void {
@@ -175,6 +183,7 @@ export class Stage {
     const { x, z, lift, face } = own;
     const at = { x, y: lift, z, face, high: tallOf(own) };
     const target = foe?.out === 0 ? { x: foe.x, z: foe.z, high: tallOf(foe) } : null;
+    this.chase.draw(own.act === "ult" && own.since < actionOf(own.hero, "ult", 0).windup);
     const others = all
       .filter((each) => each !== own && each.out === 0)
       .map((each) => ({ x: each.x, z: each.z, high: tallOf(each), wide: wideOf(each) }));
