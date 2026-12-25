@@ -25,12 +25,17 @@ import {
 import type { Node } from "three/webgpu";
 import { veiled } from "#/cast/index.ts";
 import { f1, f3, f4 } from "#/render/index.ts";
+import type { V3 } from "#/vec.ts";
+import { faded } from "./sight.ts";
+import type { Sight } from "./sight.ts";
 import { HEAVY, SEA } from "./truss.ts";
 
 const BITS = 14;
 const FINE = 0.00062;
 const LASTS = 7;
 const RECOIL = 26;
+const PIECES = [0, 5, 9, BITS] as const;
+const HALO = { here: 0.6, gone: 2.2 } as const;
 
 export type End = "a" | "b";
 
@@ -49,6 +54,8 @@ interface Wire extends Span {
   bit: number;
   loose: { a: boolean; b: boolean } | null;
   left: number;
+  veil: number;
+  gone: number;
 }
 
 function drawn(most: number) {
@@ -81,7 +88,7 @@ function drawn(most: number) {
     return spot.add(across.mul(side).mul(wide));
   })() as unknown as Node<"vec3">;
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
-  veiled(material);
+  veiled(material, f1(tail!.w.toVarying()));
   const mesh = new Mesh(shape, material);
   mesh.frustumCulled = false;
   return { mesh, shape, from, to };
@@ -117,6 +124,8 @@ export class Wires {
       bit: 0,
       loose: null,
       left: 0,
+      veil: 0,
+      gone: 0,
     };
     this.#wires.push(wire);
     this.#shape.instanceCount = this.#wires.length * BITS;
@@ -135,6 +144,28 @@ export class Wires {
     if (wire[end].distanceToSquared(to) < 1e-6) return;
     wire[end].copy(to);
     if (!wire.loose) this.#slack(wire);
+  }
+
+  #covers({ a, b, at, veil }: Wire, sight: Sight): boolean {
+    const half = Math.hypot(b.x - a.x, b.z - a.z) / 2;
+    if (!sight.passes((a.x + b.x) / 2, (a.z + b.z) / 2, half)) return false;
+    const [p0, p1, p2, p3] = PIECES.map((n): V3 => [at[n * 3]!, at[n * 3 + 1]!, at[n * 3 + 2]!]);
+    const slack = veil > 0 ? HALO.gone : HALO.here;
+    return (
+      sight.crossed(p0!, p1!, slack) ||
+      sight.crossed(p1!, p2!, slack) ||
+      sight.crossed(p2!, p3!, slack)
+    );
+  }
+
+  fade(row: number, ends: number, sight: Sight, secs: number): void {
+    const wire = this.#wires[row]!;
+    wire.veil = faded(wire.veil, this.#covers(wire, sight), secs);
+    const gone = Math.max(ends, wire.veil);
+    if (wire.gone === gone) return;
+    wire.gone = gone;
+    for (let n = 0; n < BITS; n++) this.#to.array[(row * BITS + n) * 4 + 3] = gone;
+    this.#to.needsUpdate = true;
   }
 
   strain(row: number): number {

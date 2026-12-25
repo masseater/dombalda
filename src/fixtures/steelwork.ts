@@ -14,8 +14,11 @@ import type { Shot } from "./finale.ts";
 import type { Beams } from "./beams.ts";
 import type { Halos } from "./halos.ts";
 import { Lights } from "./lights.ts";
+import { faded } from "./sight.ts";
+import type { Sight } from "./sight.ts";
 import { Surge } from "./surge.ts";
 import { HEAVY, SEA, Truss } from "./truss.ts";
+import type { V3 } from "#/vec.ts";
 import type { Limb } from "./truss.ts";
 
 interface Loose {
@@ -57,6 +60,8 @@ const ASLEEP = 13;
 const CRUSHES = { slack: 2, deck: 9, high: 60 } as const;
 const ASLANT = 0.46;
 const SWERVE = 0.22;
+const [SPREAD, MAST] = [30, 4.4];
+const THICK = { gone: 3.2, here: 1.6 } as const;
 const BILLOWS = [
   { up: 13, on: 0, size: 42, rise: 3 },
   { up: 24, on: 14, size: 40, rise: 7 },
@@ -102,6 +107,8 @@ export class Steelwork {
   #clock = 0;
   #busy = 0;
   readonly #poses: Matrix4[];
+  readonly #gone: Float32Array;
+  #hidden = false;
   readonly #raw: number[] = Array.from({ length: 16 }, () => 0);
 
   constructor(
@@ -123,6 +130,7 @@ export class Steelwork {
     this.#tips = spot.post === "tower" ? (-this.#out as 1 | -1) : this.#out;
     this.#wounds = this.#frailty.wounds(this.#tips);
     this.#poses = fleet.head.joints.map(() => new Matrix4().makeTranslation(spot.x, 0, spot.z));
+    this.#gone = new Float32Array(fleet.head.joints.length);
     this.#truss = this.#raised();
     this.#high = Math.max(...this.#truss.rest);
     this.#lights = new Lights(fleet, row, spot, foe, dice);
@@ -357,7 +365,44 @@ export class Steelwork {
   }
 
   draw(halos: Halos, beams: Beams, flash: number): void {
-    this.#lights.draw(halos, beams, flash);
+    this.#lights.draw(halos, beams, flash, this.#gone);
+  }
+
+  goneAt(name: string): number {
+    return this.#gone[this.#fleet.head.spots[name]!.bone]!;
+  }
+
+  #covers(sight: Sight): boolean {
+    const { x, z, post } = this.#spot;
+    if (post === "tower") return sight.passes(x, z, SPREAD);
+    return sight.hides({ x, z, wide: MAST, low: 2, high: this.#high }, this.#hidden);
+  }
+
+  veil(sight: Sight, secs: number): void {
+    const { post } = this.#spot;
+    this.#hidden = !this.#fall && this.#covers(sight);
+    for (const limb of this.#truss.limbs) {
+      const was = this.#gone[limb.bone]!;
+      if (!this.#hidden && was === 0) continue;
+      const hidden = this.#hidden && (post === "pylon" || this.#between(limb, sight, was > 0));
+      const gone = faded(was, hidden, secs);
+      this.#gone[limb.bone] = gone;
+      this.#fleet.hide(this.#row, limb.bone, gone);
+    }
+  }
+
+  #between({ a, b, c, lo, hi }: Limb, sight: Sight, hidden: boolean): boolean {
+    const { x, z } = this.#spot;
+    if (c >= 0) {
+      const [u, w] = [x + (lo[0] + hi[0]) / 2, z + (lo[2] + hi[2]) / 2];
+      const wide = Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2;
+      return sight.hides({ x: u, z: w, wide, low: lo[1], high: hi[1] }, hidden);
+    }
+    const [from, to] = [a, b].map((n): V3 => {
+      const [u, y, w] = this.#truss.spot(n);
+      return [x + u, y, z + w];
+    }) as [V3, V3];
+    return sight.crossed(from, to, hidden ? THICK.gone : THICK.here);
   }
 
   #shine(secs: number): void {

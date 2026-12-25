@@ -10,54 +10,37 @@ import type { Foot } from "../convoy.ts";
 import { crumple } from "../crumple.ts";
 import type { Halos } from "../halos.ts";
 import { flung, posed, rolled } from "../rolling.ts";
-import type { Mover, Rolling } from "../rolling.ts";
-import { patrols } from "./curbs.ts";
-import { CAR_KINDS, parkedCars } from "./layout.ts";
-import type { CarKind, Parked } from "./layout.ts";
+import { BODIES, whole } from "./cars.ts";
+import type { Car } from "./cars.ts";
+import { kobans, patrols } from "./curbs.ts";
+import { swayed } from "./driving.ts";
+import { hopped, leapAt, lofted, settled, tossed } from "./hops.ts";
+import { CAR_KINDS, parkedCars, spareCars } from "./layout.ts";
+import type { Parked } from "./layout.ts";
+import { Traffic } from "./traffic.ts";
 
-interface Body {
-  half: number;
-  roof: number;
-  long: number;
-  light: number;
-}
-
-interface Car extends Mover {
-  readonly parked: Parked;
-  readonly fleet: Fleet;
-  readonly row: number;
-  readonly body: Matrix4;
-  readonly nervous: boolean;
-  rolling: Rolling;
-  flat: number;
-  rests: number;
-  kicks: number;
-  alarm: number;
-}
-
-const BODIES: Record<CarKind, Body> = {
-  kei: { half: 0.74, roof: 1.72, long: 3.4, light: 1.2 },
-  sedan: { half: 0.89, roof: 1.42, long: 4.6, light: 1 },
-  taxi: { half: 0.85, roof: 1.75, long: 4.4, light: 1 },
-  van: { half: 0.96, roof: 2.9, long: 4.7, light: 0.85 },
-  bus: { half: 1.25, roof: 3.02, long: 10.4, light: 0.45 },
-  patrol: { half: 0.89, roof: 1.62, long: 4.6, light: 0.95 },
-};
 const [AMBER, BEACON] = [0xff9320, 0xff1408];
 const [ORANGE, WHITE, RED] = [AMBER, 0xffe2b8, BEACON].map(lin) as [V, V, V];
 const BAR = { x: -0.34, y: 1.62, z: 0.38 } as const;
+const GLOBE = { x: -0.05, y: 2.98, z: 2.36 } as const;
+const BEACONS = { patrol: true, koban: true } as const;
 const UNDER = 0.62;
 const EDGE = 1.4;
 const SCARES = 2.2;
 const PRESS = 0.12;
 const SEEN = 300;
 const LOUD = 3;
+const SHOCKS = 5;
+const FEARS = { street: 60, avenue: 135, spread: 1.6 } as const;
 
 export class Parking {
   readonly objects: readonly Object3D[];
   readonly #fleets: readonly Fleet[];
   readonly #cars: readonly Car[];
   readonly #lively = new Set<Car>();
+  readonly #hopping = new Set<Car>();
+  readonly #traffic: Traffic;
+  #feet: Foot[] = [];
   readonly #effects: Effects;
   readonly #halos: Halos;
   readonly #dice: Dice;
@@ -79,15 +62,19 @@ export class Parking {
     this.#cars = fleets.flatMap((fleet, n) =>
       stands[n]!.map((parked, row) => this.#placed(fleet, parked, row)),
     );
+    this.#traffic = new Traffic(this.#cars, effects, dice);
   }
 
   static async open(effects: Effects, halos: Halos, dice: Dice): Promise<Parking> {
-    const plain = { kind: "patrol", color: 0xffffff, blinks: false, lit: true } as const;
-    const all = [...parkedCars(), ...patrols().map((stand) => ({ ...stand, ...plain }))];
+    const looks = { kind: "patrol", color: 0xffffff } as const;
+    const plain = { ...looks, blinks: false, lit: true, manned: false };
+    const police = patrols().map((stand) => ({ ...stand, ...plain }));
+    const boxes = kobans().map((stand) => ({ ...stand, ...plain, kind: "koban" as const }));
+    const all = [...parkedCars(), ...police, ...boxes, ...spareCars()];
     const stands = CAR_KINDS.map((kind) => all.filter((each) => each.kind === kind));
     const models = await Promise.all(CAR_KINDS.map(loadModel));
     const fleets = models.map((model, n) => {
-      const lamp = CAR_KINDS[n] === "patrol" ? BEACON : AMBER;
+      const lamp = CAR_KINDS[n]! in BEACONS ? BEACON : AMBER;
       const livery = { ...LIVERY.friend, lamp };
       return new Fleet(model, {
         most: stands[n]!.length,
@@ -106,6 +93,9 @@ export class Parking {
   #placed(fleet: Fleet, parked: Parked, row: number): Car {
     const { kind, x, z, face, color } = parked;
     const { half, roof } = BODIES[kind];
+    const shown = x !== 0 || z !== 0;
+    const least = FEARS[Math.abs(z) < 16 ? "avenue" : "street"];
+    const fear = this.#dice.between(least, least * FEARS.spread);
     const car: Car = {
       parked,
       fleet,
@@ -115,6 +105,11 @@ export class Parking {
       size: { half, roof },
       body: new Matrix4(),
       nervous: this.#dice.next() < 0.4,
+      fear,
+      hop: settled(),
+      drive: null,
+      waits: this.#dice.between(0, 0.9),
+      shown,
       rolling: flung({ x: 0, y: 0, z: 0 }, 0, 0),
       flat: 0,
       rests: 0,
@@ -123,25 +118,45 @@ export class Parking {
     };
     fleet.tint(row, { color, bright: 0, seed: this.#dice.next() });
     this.#laid(car);
-    fleet.show(row, true);
+    fleet.show(row, shown);
     return car;
   }
 
   #laid(car: Car): void {
-    posed(car.rolling, car, 0, car.body);
+    if (car.drive) swayed(car.drive, car, car.body);
+    else posed(car.rolling, car, 0, car.body);
+    if (this.#hopping.has(car)) lofted(car.hop, car.body);
     car.fleet.lay(car.row, 0, car.body);
+  }
+
+  walked(foot: Foot): void {
+    this.#feet.push(foot);
+    this.tread(foot);
   }
 
   tread({ x, z, radius }: Foot): void {
     let loud = LOUD;
     for (const car of this.#cars) {
-      if (car.flat > 0) continue;
+      if (car.flat > 0 || !car.shown) continue;
       const far = Math.hypot(car.at.x - x, car.at.z - z);
       if (far > radius * SCARES) continue;
       if (far > radius + EDGE) this.#startled(car);
       else if (this.#lively.has(car) && !car.rolling.landed) continue;
-      else if (far < radius * UNDER || car.kicks > 1) this.#pressed(car, loud-- > 0);
+      else if (far < radius * UNDER || car.kicks > 1 || !BODIES[car.parked.kind].light)
+        this.#pressed(car, loud-- > 0);
       else this.#kicked(car, x, z, loud-- > 0);
+    }
+  }
+
+  shaken(x: number, z: number, power: number): void {
+    for (const car of this.#cars) {
+      if (!car.shown || car.flat > 0 || this.#lively.has(car)) continue;
+      const leap = leapAt(power, Math.hypot(car.at.x - x, car.at.z - z));
+      const rise = leap * Math.min(1, BODIES[car.parked.kind].light);
+      if (rise <= 0) continue;
+      tossed(car.hop, rise, this.#dice);
+      this.#hopping.add(car);
+      if (rise > SHOCKS) this.#startled(car);
     }
   }
 
@@ -150,6 +165,7 @@ export class Parking {
   }
 
   #pressed(car: Car, loud: boolean): void {
+    this.#stopped(car);
     car.flat = 0.01;
     car.rests = car.at.y;
     this.#lively.add(car);
@@ -161,14 +177,29 @@ export class Parking {
     this.#effects.rubble({ x, y: 0.6, z, spread: 1, speed: 12, count: 2, size: 0.4 });
   }
 
+  #stopped(car: Car): { x: number; z: number } {
+    const { drive } = car;
+    if (this.#hopping.delete(car)) car.at.y = car.hop.lift;
+    Object.assign(car.hop, settled());
+    car.drive = null;
+    if (!drive) return { x: 0, z: 0 };
+    const { turn, speed } = drive;
+    return { x: Math.cos(turn) * speed, z: Math.sin(turn) * speed };
+  }
+
   #kicked(car: Car, x: number, z: number, loud: boolean): void {
     const dice = this.#dice;
+    const ran = this.#stopped(car);
     const { at, parked } = car;
     const { light } = BODIES[parked.kind];
     const away = Math.atan2(at.z - z, at.x - x) + dice.between(-0.3, 0.3);
     const [dirX, dirZ] = [Math.cos(away), Math.sin(away)];
     const pace = dice.between(8, 15) * light;
-    const go = { x: dirX * pace, y: dice.between(9, 14) * light, z: dirZ * pace };
+    const go = {
+      x: dirX * pace + ran.x * 0.7,
+      y: dice.between(9, 14) * light,
+      z: dirZ * pace + ran.z * 0.7,
+    };
     const way = Math.sin(away - car.face) > 0 ? 1 : -1;
     const rolls = way * dice.between(1.8, 3.6) * light;
     car.rolling = { ...flung(go, rolls, dice.between(-1.6, 1.6)), roll: car.rolling.roll };
@@ -182,10 +213,17 @@ export class Parking {
 
   step(secs: number, eye: Vector3): void {
     this.#clock += secs;
+    for (const car of this.#hopping) {
+      if (!hopped(car.hop, secs)) this.#hopping.delete(car);
+      this.#laid(car);
+    }
     for (const car of this.#lively) this.#moved(car, secs);
+    for (const car of this.#traffic.step(secs, eye, this.#feet, this.#cars)) this.#laid(car);
+    this.#feet = [];
     for (const car of this.#cars) {
       car.alarm -= secs;
-      this.#lit(car, eye);
+      car.fleet.show(car.row, car.shown);
+      if (car.shown) this.#lit(car, eye);
     }
     for (const fleet of this.#fleets) fleet.view(eye);
   }
@@ -232,21 +270,29 @@ export class Parking {
   }
 
   #lit(car: Car, eye: Vector3): void {
-    const { at, fleet, row, parked, flat, kicks } = car;
+    const { at, fleet, row, parked, flat, drive } = car;
     const night = lamps.value;
     const far = Math.hypot(at.x - eye.x, at.z - eye.z);
     if (far > SEEN) return;
-    const whole = flat === 0 && kicks === 0;
-    if (parked.kind === "patrol") {
-      this.#warned(car, night);
-      if (whole && night > 0.1) this.#ends(car, WHITE, RED, 0.8, night * 0.9);
+    const sound = whole(car);
+    if (parked.kind === "koban") {
+      fleet.worn(row, 0, flat ? 0 : 0.4 + night * 0.6);
+      const at = this.#at.set(GLOBE.x, GLOBE.y, GLOBE.z).applyMatrix4(car.body);
+      if (!flat) this.#halos.put(at, 3, RED, 0.2 + night);
       return;
     }
-    const flashing = car.alarm > 0 || (parked.blinks && whole);
+    if (parked.kind === "patrol") {
+      this.#warned(car, night);
+      if (sound && night > 0.1) this.#ends(car, WHITE, RED, 0.8, night * 0.9);
+      return;
+    }
+    const flashing = car.alarm > 0 || (drive && drive.mood !== "calm") || (parked.blinks && sound);
     const on = flat === 0 && flashing && (this.#clock * 1.35 + row * 0.41) % 1 < 0.5;
     fleet.worn(row, 0, on ? 1 : 0);
     if (on) this.#ends(car, ORANGE, ORANGE, 0.55, 0.25 + night * 0.7);
-    else if (parked.lit && whole && night > 0.1) this.#ends(car, WHITE, RED, 0.8, night * 0.9);
+    const bright = drive ? Math.max(0.35, night) : night;
+    if ((parked.lit || drive) && sound && bright > 0.1)
+      this.#ends(car, WHITE, RED, 0.8, bright * 0.9);
   }
 
   #warned({ fleet, row, flat, body, at: { x, z } }: Car, night: number): void {

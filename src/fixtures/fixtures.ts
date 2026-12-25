@@ -1,6 +1,5 @@
 import { Group } from "three/webgpu";
 import type { Object3D, Vector3 } from "three/webgpu";
-import { openView } from "#/cast/index.ts";
 import type { Effects } from "#/effects/index.ts";
 import type { MobState, PostState, Side } from "#/rules/index.ts";
 import { Convoy } from "./convoy.ts";
@@ -8,6 +7,8 @@ import type { Way } from "./collapse.ts";
 import type { Shot } from "./finale.ts";
 import { Grid } from "./grid.ts";
 import { Halos } from "./halos.ts";
+import { Sight } from "./sight.ts";
+import type { Body } from "./sight.ts";
 import type { Raze } from "./steelwork.ts";
 import { Street } from "./street/street.ts";
 
@@ -18,6 +19,7 @@ export class Fixtures {
   readonly #street: Street;
   readonly #halos: Halos;
   readonly #feet: Way[] = [];
+  readonly #sight = new Sight();
   #shot: Shot | null = null;
 
   private constructor(grid: Grid, convoy: Convoy, street: Street, halos: Halos) {
@@ -63,7 +65,7 @@ export class Fixtures {
     this.#grid.tear(x, z, radius, radius * 2.6);
     this.#grid.stir(x, z, radius);
     this.#convoy.tread({ x, z, radius });
-    this.#street.tread({ x, z, radius });
+    this.#street.walked({ x, z, radius });
     this.#feet.push({ x, z });
   }
 
@@ -80,17 +82,17 @@ export class Fixtures {
     return this.#shot;
   }
 
-  clear(eye: Vector3, subject: Vector3, wide: number): void {
-    openView(eye, subject, this.#shot ? 1e-3 : wide);
+  clear(eye: Vector3, bodies: readonly Body[]): void {
+    this.#sight.look(eye, bodies);
   }
 
   step(secs: number, eye: Vector3): void {
     this.#feet.length = 0;
     this.#halos.batch.begin();
-    this.#grid.step(secs, eye);
+    this.#grid.step(secs, eye, this.#sight);
     this.#convoy.step(secs, eye);
     for (const foot of this.#grid.trod()) this.#street.tread(foot);
-    this.#street.step(secs, eye);
+    this.#street.step(secs, eye, this.#sight);
     this.#halos.batch.end();
   }
 }

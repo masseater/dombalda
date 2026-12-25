@@ -22,4 +22,4 @@ export type { Step } from "./stride.ts";
 export { score, scores, track } from "./track.ts";
 export type { Key } from "./track.ts";
 export { Trail } from "./trail.ts";
-export { openView, veiled } from "./veil.ts";
+export { veiled } from "./veil.ts";

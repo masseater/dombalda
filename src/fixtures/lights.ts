@@ -18,6 +18,7 @@ export interface Plight {
 
 interface Lamp {
   name: string;
+  bone: number;
   at: Vector3;
   out: number;
 }
@@ -49,9 +50,9 @@ export class Lights {
     this.#spot = spot;
     this.#dice = dice;
     this.#tint = lin(LIVERY[foe ? "foe" : "friend"].lamp);
-    for (const name of Object.keys(fleet.head.spots)) {
+    for (const [name, { bone }] of Object.entries(fleet.head.spots)) {
       const [kind, own = ""] = name.split(".");
-      const lamp = { name, at: new Vector3() };
+      const lamp = { name, bone, at: new Vector3() };
       if (kind === "flood") this.#floods.push({ ...lamp, out: lampOut(spot.post, own) });
       if (kind === "flash") this.#flashes.push({ ...lamp, out: 2 });
     }
@@ -96,14 +97,16 @@ export class Lights {
     }
   }
 
-  draw(halos: Halos, beams: Beams, flash: number): void {
+  draw(halos: Halos, beams: Beams, flash: number, gone: Float32Array): void {
     const night = lamps.value;
     const { x, z, post } = this.#spot;
-    for (const { at } of this.#flashes)
-      halos.put(at, HALO[post], this.#tint, this.#bright * flash * (0.25 + night * 1.05));
-    for (const { at, out } of this.#floods) {
+    for (const { at, bone } of this.#flashes) {
+      const bright = this.#bright * flash * (0.25 + night * 1.05);
+      halos.put(at, HALO[post], this.#tint, bright * (1 - gone[bone]!));
+    }
+    for (const { at, out, bone } of this.#floods) {
       if (this.#dark >= out) continue;
-      halos.put(at, HALO[post] * 0.8, WARM as unknown as V, night * 0.55);
+      halos.put(at, HALO[post] * 0.8, WARM as unknown as V, night * 0.55 * (1 - gone[bone]!));
       if (at.y > 4) continue;
       const way = this.#way.set(x - at.x, 0, z - at.z).multiplyScalar(0.55);
       way.y = BEAM[post] * 0.78;

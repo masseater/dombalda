@@ -172,8 +172,9 @@ export class Stage {
     else this.#follow(all, subject, prey, secs);
     crowd.veil(all, eye, subject, shot ? null : prey, secs);
     this.chase.jolt(effects.shake, this.#clock);
-    city.clear(eye, shot ? [] : bodiesOf([all[subject], prey === null ? undefined : all[prey]]));
-    fixtures.clear(eye, this.chase.subject, tallOf(all[subject]!) * 0.55);
+    const bodies = shot ? [] : bodiesOf([all[subject], prey === null ? undefined : all[prey]]);
+    city.clear(eye, bodies);
+    fixtures.clear(eye, bodies);
     city.step(secs, this.chase.camera);
     fixtures.step(secs, eye);
     for (const { lot, face } of fixtures.razed())

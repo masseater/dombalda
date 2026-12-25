@@ -98,6 +98,7 @@ export class Fleet {
   readonly most: number;
   readonly #cells: Float32Array;
   readonly #wide: number;
+  readonly #veils: number;
   readonly #sheet: DataTexture;
   readonly #ranks: readonly Rank[];
   readonly #near: number;
@@ -116,7 +117,8 @@ export class Fleet {
     this.#near = near;
     this.#far = far;
     this.#shade = shade;
-    this.#wide = LEAD + head.joints.length * ROWS;
+    this.#veils = LEAD + head.joints.length * ROWS;
+    this.#wide = this.#veils + (shape.veil ? head.joints.length : 0);
     this.#cells = new Float32Array(this.#wide * most * 4);
     this.#sheet = new DataTexture(this.#cells, this.#wide, most, RGBAFormat, FloatType);
     this.#shown = new Uint8Array(most);
@@ -156,7 +158,10 @@ export class Fleet {
     });
     const { material } = coating;
     coating.dust.value = dust;
-    if (veil) veiled(material);
+    if (veil) {
+      const bone = int(attribute("aBone", "uint") as unknown as F1).add(this.#veils);
+      veiled(material, f1(cell(bone as unknown as F1).x.toVarying()));
+    }
     material.positionNode = Fn(() => {
       const at = int(attribute("aBone", "uint") as unknown as F1)
         .mul(ROWS)
@@ -226,6 +231,13 @@ export class Fleet {
     if (this.#cells[at] === damage && this.#cells[at + 1] === bright) return;
     this.#cells[at] = damage;
     this.#cells[at + 1] = bright;
+    this.#stale = true;
+  }
+
+  hide(row: number, bone: number, share: number): void {
+    const at = (row * this.#wide + this.#veils + bone) * 4;
+    if (this.#cells[at] === share) return;
+    this.#cells[at] = share;
     this.#stale = true;
   }
 

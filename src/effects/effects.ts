@@ -49,6 +49,7 @@ const TAPS: Record<Quality, number> = { low: 1, mid: 2, high: 4 };
 export class Effects {
   readonly object: Object3D = new Group();
   shake = 0;
+  readonly thuds: { x: number; z: number; power: number }[] = [];
   readonly #dice = new Dice(20261);
   readonly #lamps: Lamps;
   readonly #clouds: Clouds;
@@ -224,6 +225,7 @@ export class Effects {
   }
 
   thud(x: number, z: number, power: number): void {
+    this.thuds.push({ x, z, power });
     const far = Math.max(0, Math.hypot(x - this.#eye.x, z - this.#eye.z) - FEEL);
     this.shake = Math.min(1, this.shake + (power * 0.1) / (1 + (far / FEEL) ** 2));
   }
@@ -240,6 +242,7 @@ export class Effects {
     foe: Fighter | null = null,
   ): void {
     this.#secs = Math.max(secs, 1 / 240);
+    this.thuds.length = 0;
     this.shake = Math.max(0, this.shake - secs * 1.8);
     this.#stand.see(camera, subject && { at: subject, wide }, foe);
     const eye = this.#eye;

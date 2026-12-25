@@ -8,6 +8,7 @@ import { diceOf } from "#/rules/index.ts";
 import type { Foot } from "../convoy.ts";
 import type { Halos } from "../halos.ts";
 import { Live } from "../live.ts";
+import type { Sight } from "../sight.ts";
 import { Wires } from "../wires.ts";
 import { GLOWS, lensAt } from "./crossings.ts";
 import { curbs, guides } from "./curbs.ts";
@@ -16,6 +17,7 @@ import { avenueLights, poles, signals, streetLights, trees } from "./layout.ts";
 import type { Light, Stand } from "./layout.ts";
 import { Parking } from "./parking.ts";
 import { Uprights } from "./uprights.ts";
+import type { Give } from "./uprights.ts";
 
 interface Lamp {
   spot: string;
@@ -29,7 +31,9 @@ interface Lamp {
 interface Breed {
   stands: readonly Stand[];
   long: number;
+  wide: number;
   flat: number;
+  gives?: Give;
   made: "steel" | "stone" | "leaf";
   far?: number;
   worn?: (row: number) => string;
@@ -74,6 +78,7 @@ const BREEDS = {
   pole: {
     stands: POLES,
     long: 11,
+    wide: 0.5,
     flat: 1.5,
     made: "stone",
     worn: (row) => (row % 3 === 1 ? "drums" : ""),
@@ -82,23 +87,42 @@ const BREEDS = {
   lamp: {
     stands: LAMPS,
     long: 7.6,
+    wide: 0.4,
     flat: 1.42,
+    gives: { by: 0.035, beats: 2.3, drags: 1.5 },
     made: "steel",
     worn: (row) => (LAMPS[row]!.size === 1 ? "flag" : ""),
     lamp: () => BULB,
   },
-  signal: { stands: SIGNALS, long: 7, flat: 1.48, made: "steel" },
-  tree: { stands: trees(), long: 6, flat: 1.24, made: "leaf" },
+  signal: {
+    stands: SIGNALS,
+    long: 7,
+    wide: 0.8,
+    flat: 1.48,
+    gives: { by: 0.05, beats: 1.7, drags: 1.2 },
+    made: "steel",
+  },
+  tree: {
+    stands: trees(),
+    long: 6,
+    wide: 2.2,
+    flat: 1.24,
+    gives: { by: 0.14, beats: 1.05, drags: 1.8 },
+    made: "leaf",
+  },
   guide: {
     stands: GUIDES,
     long: 7.6,
+    wide: 2.4,
     flat: 1.46,
+    gives: { by: 0.04, beats: 1.5, drags: 1.1 },
     made: "steel",
     worn: (row) => GUIDES[row]!.says,
   },
   curb: {
     stands: CURBS,
     long: 1.7,
+    wide: 0.5,
     flat: 1.5,
     made: "steel",
     far: 330,
@@ -185,9 +209,17 @@ export class Street {
     }
   }
 
+  walked(foot: Foot): void {
+    this.#parking.walked(foot);
+    this.#felled(foot);
+  }
+
   tread(foot: Foot): void {
-    const { x, z, radius } = foot;
     this.#parking.tread(foot);
+    this.#felled(foot);
+  }
+
+  #felled({ x, z, radius }: Foot): void {
     this.#live.tear(x, z, radius, radius * TALL);
     let loud = LOUD;
     for (const kin of this.#kins)
@@ -231,20 +263,26 @@ export class Street {
     effects.thud(x, z, 0.5);
   }
 
-  step(secs: number, eye: Vector3): void {
+  step(secs: number, eye: Vector3, sight: Sight): void {
     this.#clock += secs;
+    for (const { x, z, power } of this.#effects.thuds) {
+      this.#parking.shaken(x, z, power);
+      for (const { uprights } of this.#kins) uprights.shaken(x, z, power);
+    }
     this.#parking.step(secs, eye);
-    this.#pulled();
+    this.#pulled(secs, sight);
     this.#live.step(secs);
-    for (const kin of this.#kins) for (const row of kin.uprights.step(secs)) this.#landed(kin, row);
+    for (const kin of this.#kins)
+      for (const row of kin.uprights.step(secs, sight)) this.#landed(kin, row);
     for (const kin of this.#kins) this.#shone(kin, eye);
     this.#crossed(eye);
     for (const { fleet } of this.#kins) fleet.view(eye);
   }
 
-  #pulled(): void {
+  #pulled(secs: number, sight: Sight): void {
     const { wires } = this.#live;
-    for (const { row, spot, poles: ends } of this.#wired)
+    for (const { row, spot, poles: ends } of this.#wired) {
+      wires.fade(row, Math.max(...ends.map((n) => this.#poles.gone(n))), sight, secs);
       ends.forEach((n, k) => {
         if (!this.#poles.falls(n)) return;
         const at = this.#poles.place(n, spot, this.#at);
@@ -252,6 +290,7 @@ export class Street {
         wires.move(row, end, at);
         if (wires.strain(row) > STRAINED) this.#live.cut(row, end, at.clone());
       });
+    }
   }
 
   #shone({ uprights, fleet, lamps }: Kin, eye: Vector3): void {
@@ -264,7 +303,7 @@ export class Street {
       if (lit === 0) return;
       const at = uprights.place(row, lamp.spot, this.#at);
       if (at.distanceToSquared(eye) < SEEN * SEEN)
-        this.#halos.put(at, lamp.size, lamp.glow, lit * lamp.bright);
+        this.#halos.put(at, lamp.size, lamp.glow, lit * lamp.bright * (1 - uprights.gone(row)));
     });
   }
 
@@ -275,7 +314,12 @@ export class Street {
       this.#signals.wear(row, lens);
       const at = this.#signals.place(row, lens, this.#at);
       if (at.distanceToSquared(eye) < SEEN * SEEN)
-        this.#halos.put(at, 0.9, GLOWS[lens], 0.2 + light.value * 0.5);
+        this.#halos.put(
+          at,
+          0.9,
+          GLOWS[lens],
+          (0.2 + light.value * 0.5) * (1 - this.#signals.gone(row)),
+        );
     });
   }
 }

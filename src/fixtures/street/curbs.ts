@@ -1,22 +1,22 @@
 import { diceOf, lotsNear, nearestIn, STREETS } from "#/rules/index.ts";
 import type { Dice } from "#/rules/index.ts";
-import { SIDES, TURN } from "./layout.ts";
+import { CLOSED, SIDES, TURN } from "./layout.ts";
 import type { Stand } from "./layout.ts";
 
-export type CurbKind = "vend" | "letter" | "bus" | "gate" | "cone" | "halt" | "menu";
+export type CurbKind = "shelter" | "vend" | "letter" | "bus" | "gate" | "cone" | "halt" | "menu";
 
 export interface Curb extends Stand {
   kind: CurbKind;
 }
 
 export interface Guide extends Stand {
-  says: "tower" | "port" | "bypass";
+  says: "tower" | "port" | "bypass" | "alert";
 }
 
 type Put = (kind: CurbKind, x: number, z: number, face?: number) => Curb;
 
 const COLUMNS = STREETS.x.flatMap((x) => SIDES.map((half) => half * x));
-const SAYS = ["tower", "port", "bypass"] as const;
+const SAYS = ["port", "tower", "bypass"] as const;
 
 export const guides = (): Guide[] =>
   [99, 165, 231].flatMap((x, n) =>
@@ -25,19 +25,10 @@ export const guides = (): Guide[] =>
         x: half * x,
         z: side * 16.2,
         face: -side * TURN,
-        says: SAYS[(n + (half > 0 ? 1 : 0) + (side > 0 ? 2 : 0)) % 3]!,
+        says: n === 0 ? "alert" : SAYS[(n + (half > 0 ? 1 : 0) + (side > 0 ? 2 : 0)) % 3]!,
       })),
     ),
   );
-
-const CLOSED = [
-  [66, 1],
-  [66, -1],
-  [-66, 1],
-  [-66, -1],
-  [198, -1],
-  [-198, 1],
-] as const;
 
 export const patrols = (): Stand[] =>
   CLOSED.flatMap(([x, side], n) =>
@@ -47,6 +38,19 @@ export const patrols = (): Stand[] =>
       face: (half > 0 ? 0 : Math.PI) + half * side * (0.34 + (n % 3) * 0.1),
     })),
   );
+
+const GUARDED = [
+  [80.5, 1],
+  [-80.5, -1],
+  [184, 1],
+  [-184, -1],
+] as const;
+
+export const kobans = (): Stand[] =>
+  GUARDED.map(([x, side]) => ({ x, z: side * 23.3, face: side > 0 ? Math.PI : 0 }));
+
+const guarded = (x: number, side: number): boolean =>
+  GUARDED.some(([at, on]) => on === side && Math.abs(at - x) < 5);
 
 function closing(put: Put, dice: Dice): Curb[] {
   return CLOSED.flatMap(([x, side]) => [
@@ -107,7 +111,7 @@ function selling(put: Put, dice: Dice): Curb[] {
   const out: Curb[] = [];
   for (const side of SIDES)
     for (let x = -330; x < 330; x += dice.between(6, 17)) {
-      if (nearColumn(x) < 9) continue;
+      if (nearColumn(x) < 9 || guarded(x, side)) continue;
       const wall = wallFrom(x, side * 22, [0, side], 8);
       if (wall === null) continue;
       const z = side * (22 + wall);
@@ -140,6 +144,7 @@ const standing = (put: Put): Curb[] => [
     const side = n % 2 ? 1 : -1;
     return [
       put("letter", x + 13.1, side * 17.9, side > 0 ? 0 : Math.PI),
+      put("shelter", x - 9.6, -side * 16.3, side > 0 ? 0 : Math.PI),
       ...SIDES.flatMap((cross) =>
         SIDES.map((heading) =>
           put(

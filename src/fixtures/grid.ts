@@ -10,6 +10,7 @@ import type { Foot } from "./convoy.ts";
 import type { Shot } from "./finale.ts";
 import { Night } from "./floods.ts";
 import type { Halos } from "./halos.ts";
+import type { Sight } from "./sight.ts";
 import { Steelwork } from "./steelwork.ts";
 import type { Raze } from "./steelwork.ts";
 import { Live } from "./live.ts";
@@ -167,15 +168,20 @@ export class Grid {
     return this.#works.map((work) => work.shot(feet)).find((shot) => shot !== null) ?? null;
   }
 
-  step(secs: number, eye: Vector3): void {
+  step(secs: number, eye: Vector3, sight: Sight): void {
     this.#night.step(secs);
     this.#beams.batch.begin();
     for (const work of this.#works) {
       work.step(secs);
+      work.veil(sight, secs);
       work.draw(this.#halos, this.#beams, this.#night.flash);
     }
     this.#beams.batch.end();
-    for (const { row, a, b } of this.#links)
+    for (const { row, a, b } of this.#links) {
+      const ends = [a, b].map(({ post, spot }) =>
+        typeof spot === "string" ? this.#works[post]!.goneAt(spot) : 0,
+      );
+      this.#live.wires.fade(row, Math.max(...ends), sight, secs);
       for (const [end, { post, spot }] of [["a", a] as const, ["b", b] as const]) {
         const work = this.#works[post]!;
         if (!work.moving) continue;
@@ -184,6 +190,7 @@ export class Grid {
         const taut = this.#live.wires.strain(row) > SNAPS.least + (row % 5) * SNAPS.each;
         if (work.fallen && (taut || work.torn(row))) this.#live.cut(row, end, at.clone());
       }
+    }
     this.#live.step(secs);
     for (const fleet of this.#fleets) fleet.view(eye);
   }

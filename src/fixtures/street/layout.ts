@@ -1,4 +1,4 @@
-import { diceOf, STREETS } from "#/rules/index.ts";
+import { diceOf, POST_BODY, POSTS_AT, STREETS } from "#/rules/index.ts";
 import type { Dice } from "#/rules/index.ts";
 
 export interface Stand {
@@ -7,7 +7,7 @@ export interface Stand {
   face: number;
 }
 
-export const CAR_KINDS = ["kei", "sedan", "taxi", "van", "bus", "patrol"] as const;
+export const CAR_KINDS = ["kei", "sedan", "taxi", "van", "bus", "patrol", "koban"] as const;
 export type CarKind = (typeof CAR_KINDS)[number];
 
 export interface Parked extends Stand {
@@ -15,6 +15,7 @@ export interface Parked extends Stand {
   color: number;
   blinks: boolean;
   lit: boolean;
+  manned: boolean;
 }
 
 const LONG: Record<CarKind, number> = {
@@ -24,6 +25,7 @@ const LONG: Record<CarKind, number> = {
   van: 4.8,
   bus: 10.6,
   patrol: 4.5,
+  koban: 5.8,
 };
 const COLORS: Record<CarKind, readonly number[]> = {
   kei: [0xe9e8e2, 0xcfd2cf, 0xd6c69a, 0x9fb8a6, 0xe9e8e2, 0x6b6e6d, 0xc9b49a, 0x5b4636],
@@ -32,14 +34,22 @@ const COLORS: Record<CarKind, readonly number[]> = {
   van: [0xebe9e1, 0xebe9e1, 0xd8d5c9, 0xb9bcb8],
   bus: [0xe8e1cc, 0xe8e1cc, 0xdfe2d8],
   patrol: [0xffffff],
+  koban: [0xffffff],
 };
 export const SIDES = [1, -1] as const;
 export const TURN = Math.PI / 2;
+export const CLOSED = [
+  [66, 1],
+  [-66, -1],
+  [198, -1],
+  [-198, 1],
+] as const;
 
 interface Lane {
   from: number;
   to: number;
   busy: number;
+  manned: number;
   kinds: readonly CarKind[];
   put: (along: number) => Stand;
 }
@@ -47,7 +57,7 @@ interface Lane {
 const mixed: readonly CarKind[] = ["kei", "sedan", "kei", "van", "sedan", "kei", "taxi", "van"];
 const main: readonly CarKind[] = ["sedan", "taxi", "sedan", "van", "kei", "taxi"];
 
-function filled({ from, to, busy, kinds, put }: Lane, dice: Dice): Parked[] {
+function filled({ from, to, busy, manned, kinds, put }: Lane, dice: Dice): Parked[] {
   const out: Parked[] = [];
   let along = from + dice.between(0, 4);
   let open = dice.next() > busy;
@@ -69,6 +79,7 @@ function filled({ from, to, busy, kinds, put }: Lane, dice: Dice): Parked[] {
       color: dice.pick(COLORS[kind]),
       blinks: dice.next() < 0.16,
       lit: false,
+      manned: dice.next() < manned,
     });
     along += long + dice.between(0.7, 2.2);
     open = dice.next() > 0.45 + busy * 0.5;
@@ -97,6 +108,7 @@ export function parkedCars(): Parked[] {
               from,
               to: from + (from < 50 ? 13 : 34),
               busy: 0.5,
+              manned: 0.62,
               kinds: main,
               put: (along) => ({
                 x: half * along,
@@ -119,7 +131,7 @@ export function parkedCars(): Parked[] {
               z: side * along,
               face: edge * TURN,
             });
-            const row = filled({ from, to, busy: 0.34, kinds: mixed, put }, dice);
+            const row = filled({ from, to, busy: 0.34, manned: 0.4, kinds: mixed, put }, dice);
             out.push(...row.filter((one) => !beside(one)));
           }
         out.push(...waiting);
@@ -136,6 +148,7 @@ export function parkedCars(): Parked[] {
               from,
               to,
               busy: 0.3,
+              manned: 0.4,
               kinds: mixed,
               put: (along) => ({
                 x: half * along,
@@ -147,7 +160,57 @@ export function parkedCars(): Parked[] {
           ),
         );
     }
-  return [...out, ...rank(dice)];
+  return [...out, ...rank(dice), ...jammed()];
+}
+
+const SPARE = 40;
+
+export function spareCars(): Parked[] {
+  const dice = diceOf(1291);
+  return Array.from({ length: SPARE }, () => {
+    const kind = dice.pick(mixed);
+    const color = dice.pick(COLORS[kind]);
+    return { kind, color, x: 0, z: 0, face: 0, blinks: false, lit: true, manned: true };
+  });
+}
+
+const JAMS = { line: 15, lanes: [9.8, 6.35], busy: 0.72, clear: 2.6 } as const;
+
+function jammed(): Parked[] {
+  const dice = diceOf(4409);
+  return STREETS.x.flatMap((column) =>
+    SIDES.flatMap((half) =>
+      SIDES.flatMap((way) =>
+        JAMS.lanes.flatMap((lane) => {
+          if (dice.next() > JAMS.busy) return [];
+          const x = half * column;
+          let along = JAMS.line + dice.between(0, 0.8);
+          return Array.from({ length: 1 + Math.floor(dice.next() * 4) }, () => {
+            const kind = dice.pick(main);
+            const long = LONG[kind];
+            const spot = { x: x - way * (along + long / 2), z: -way * lane };
+            along += long + dice.between(1.1, 3.4);
+            return {
+              ...spot,
+              kind,
+              face: (way > 0 ? 0 : Math.PI) + dice.between(-0.03, 0.03),
+              color: dice.pick(COLORS[kind]),
+              blinks: dice.next() < 0.12,
+              lit: true,
+              manned: true,
+            };
+          }).filter(
+            (one) =>
+              Math.abs(one.x) < STREETS.x.at(-1)! &&
+              POSTS_AT.every(
+                ({ x, z, post }) =>
+                  Math.hypot(x - one.x, z - one.z) > POST_BODY[post].radius + JAMS.clear,
+              ),
+          );
+        }),
+      ),
+    ),
+  );
 }
 
 function queue(x: number, side: 1 | -1, dice: Dice): Parked[] {
@@ -165,6 +228,7 @@ function queue(x: number, side: 1 | -1, dice: Dice): Parked[] {
       color: dice.pick(COLORS[kind]),
       blinks: dice.next() < 0.18,
       lit: true,
+      manned: true,
     };
     along += LONG[kind] / 2 + dice.between(1, 2.4);
     return own;
@@ -179,6 +243,7 @@ function rank(dice: Dice): Parked[] {
       color: dice.pick(COLORS[kind]),
       blinks: n === 0,
       lit: dice.next() < 0.7,
+      manned: false,
     }));
   return [
     ...row("taxi", 7, (n) => ({ x: 22 - n * 6.1, z: 23 + dice.between(-0.2, 0.2), face: 0 })),
