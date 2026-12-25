@@ -53,6 +53,7 @@ const FAR = Float32Array.from({ length: 512 }, (_, at) => {
 const WHOLE: Patch = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
 const BANDS = 8;
 const MARGIN = 6;
+const HUSH = 0.4;
 const RIM = 4;
 
 export class Waves {
@@ -72,6 +73,7 @@ export class Waves {
   readonly #flow = new Float32Array(N * N);
   readonly #shade = new Float32Array(N * N);
   #view = WHOLE;
+  #frame = { left: 1, right: N - 2, top: 1, bottom: N - 2 };
   #band = 0;
   #pours: Pour[] = [];
   #tide: Tide | undefined;
@@ -160,6 +162,7 @@ export class Waves {
     const right = Math.ceil(cell(view.right));
     const top = Math.floor(cell(view.top));
     const bottom = Math.ceil(cell(view.bottom));
+    this.#frame = { left, right, top, bottom };
     this.#band = (this.#band + 1) % BANDS;
     for (let j = 0; j < N; j++) {
       const low = Math.max(1, this.#lows[j]!);
@@ -238,17 +241,36 @@ export class Waves {
     for (let j = 1; j < N - 1; j++) each(j * N + this.#from[j]!, j * N + this.#to[j]!);
   }
 
+  #framed(each: (from: number, to: number) => void): void {
+    const { left, right, top, bottom } = this.#frame;
+    for (let j = top; j <= bottom; j++)
+      each(j * N + Math.max(left, this.#lows[j]!), j * N + Math.min(right, this.#highs[j]!));
+  }
+
   #ripple(): void {
     const high = this.#high;
     const pace = this.#pace;
-    this.#rows((from, to) => {
+    this.#framed((from, to) => {
       for (let at = from; at <= to; at++) {
         const pull = high[at - 1]! + high[at + 1]! + high[at - N]! + high[at + N]! - 4 * high[at]!;
         pace[at] = (pace[at]! + pull * SPRING) * CALM;
       }
     });
-    this.#rows((from, to) => {
+    this.#framed((from, to) => {
       for (let at = from; at <= to; at++) high[at] = (high[at]! + pace[at]!) * 0.995;
+    });
+  }
+
+  #hush(): void {
+    const { left, right, top, bottom } = this.#frame;
+    this.#rows((from, to) => {
+      const j = Math.floor(from / N);
+      const [low, end] = j < top || j > bottom ? [to + 1, to] : [j * N + left, j * N + right];
+      for (let at = from; at <= to; at++) {
+        if (at >= low && at <= end) continue;
+        this.#high[at]! *= HUSH;
+        this.#pace[at] = 0;
+      }
     });
   }
 
@@ -307,7 +329,8 @@ export class Waves {
       for (let at = 0; at < 2 * power; at++) {
         const turn = this.#dice.next() * Math.PI * 2;
         const out = Math.sqrt(this.#dice.next()) * r;
-        this.splash(x + Math.cos(turn) * out, z + Math.sin(turn) * out, 1.9, 0.05 * power);
+        const push = (at % 2 === 0 ? 0.05 : -0.05) * power;
+        this.splash(x + Math.cos(turn) * out, z + Math.sin(turn) * out, 1.9, push);
       }
   }
 
@@ -334,6 +357,7 @@ export class Waves {
       this.#ripple();
       this.#soak();
     }
+    this.#hush();
     this.#shade.set(this.#still);
     for (const each of near)
       this.#around(each.x, each.z + 0.35, each.size * 1.9, (at, close) => {
