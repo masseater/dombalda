@@ -38,6 +38,7 @@ interface Plan {
   back: Skin;
   roof?: Skin;
   room: "office" | "home";
+  setback?: { floors: number; deep: number } | null;
 }
 
 interface Raised {
@@ -45,32 +46,53 @@ interface Raised {
   story: number;
   ground: number;
   deck: number;
+  low: number;
+  all: number;
+  top: Volume;
 }
+
+function clad(site: Site, volume: Volume, [from, to]: Range, plan: Plan, story: number): void {
+  for (const face of [0, 1, 2, 3] as const) {
+    const flank = site.flank(volume, face);
+    if (openFace(site, face)) {
+      const base = face === 0 ? plan.base : { ...plan.base, ...(face === 2 ? plan.back : {}) };
+      if (from === 0) site.wall(flank, [0, plan.ground], { ...base, story: plan.ground });
+      const skin = face === 0 ? plan.front : plan.open;
+      site.wall(flank, [Math.max(from, plan.ground), to], { ...skin, story });
+      continue;
+    }
+    const hidden = Math.ceil((Math.min(to, flank.over) - plan.ground) / story);
+    const split = Math.min(to, Math.max(from, plan.ground + Math.max(0, hidden) * story));
+    site.wall(flank, [from, split], { ...(face === 2 ? plan.back : plan.blind), story });
+    site.wall(flank, [split, to], {
+      ...(face === 0 ? plan.front : face === 2 ? plan.back : plan.open),
+      story,
+    });
+  }
+}
+
+const RAIL = 1.05;
 
 function raise(site: Site, volume: Volume, plan: Plan): Raised {
   const deck = volume.y[1] - plan.parapet;
   const floors = Math.max(1, Math.round((deck - plan.ground) / plan.story));
   const story = (deck - plan.ground) / floors;
-  for (const face of [0, 1, 2, 3] as const) {
-    const flank = site.flank(volume, face);
-    if (openFace(site, face)) {
-      const base = face === 0 ? plan.base : { ...plan.base, ...(face === 2 ? plan.back : {}) };
-      site.wall(flank, [0, plan.ground], { ...base, story: plan.ground });
-      site.wall(flank, [plan.ground, deck], { ...(face === 0 ? plan.front : plan.open), story });
-      continue;
-    }
-    const hidden = Math.ceil((Math.min(deck, flank.over) - plan.ground) / story);
-    const split = plan.ground + Math.min(floors, Math.max(0, hidden)) * story;
-    site.wall(flank, [0, split], { ...(face === 2 ? plan.back : plan.blind), story });
-    site.wall(flank, [split, deck], {
-      ...(face === 0 ? plan.front : face === 2 ? plan.back : plan.open),
-      story,
-    });
+  const { setback, ground, parapet, front, roof = ROOF } = plan;
+  const step = setback && floors >= setback.floors + 2 ? setback : { floors: 0, deep: 0 };
+  const low = deck - step.floors * story;
+  const top: Volume = { ...volume, o: [volume.o[0], volume.o[1] - step.deep] };
+  const office = plan.room === "office";
+  const levels = Array.from({ length: floors }, (_, n) => ground + n * story);
+  clad(site, volume, [0, low], plan, story);
+  innards(site, volume, [...levels.slice(0, floors - step.floors), low - 0.05], office);
+  if (step.floors) {
+    clad(site, top, [low, deck], plan, story);
+    innards(site, top, [...levels.slice(floors - step.floors), deck - 0.05], office);
+    const terrace: Volume = { ...volume, y: [0, low + RAIL] };
+    crown(site, terrace, { parapet: RAIL, wall: front.wall, roof });
   }
-  crown(site, volume, { parapet: plan.parapet, wall: plan.front.wall, roof: plan.roof ?? ROOF });
-  const levels = Array.from({ length: floors }, (_, n) => plan.ground + n * story);
-  innards(site, volume, [...levels, deck - 0.05], plan.room === "office");
-  return { floors, story, ground: plan.ground, deck };
+  crown(site, top, { parapet, wall: front.wall, roof });
+  return { floors: floors - step.floors, all: floors, story, ground, deck, low, top };
 }
 
 const streetFaces = (site: Site): Face[] =>
@@ -108,8 +130,9 @@ export function shop(site: Site): void {
     blind,
     back: { ...blind, style: "few", bay: 3.2 },
     room: site.chance(0.5) ? "office" : "home",
+    setback: site.chance(0.3) ? { floors: 1, deep: dice.between(1.7, 2.7) } : null,
   });
-  const { ground, story, floors, deck } = raised;
+  const { ground, story, floors, all, deck, low, top } = raised;
   for (const face of streetFaces(site)) {
     const flank = site.flank(whole, face);
     if (face === 0 || site.chance(0.6)) {
@@ -118,8 +141,8 @@ export function shop(site: Site): void {
     }
     if (face === 0) {
       const right = site.chance(0.5);
-      if (site.chance(0.85)) sleeves(site, flank, ground + 0.1, deck + 0.4, right);
-      if (site.chance(0.3)) sleeves(site, flank, ground + 0.1, deck - 0.2, !right);
+      if (site.chance(0.85)) sleeves(site, flank, ground + 0.1, low + 0.4, right);
+      if (site.chance(0.3)) sleeves(site, flank, ground + 0.1, low - 0.2, !right);
       if (site.chance(0.34))
         vendors(site, flank, right ? 0.4 : flank.wide - 2.6, 1 + Math.floor(dice.next() * 2));
       if (site.chance(0.4)) hungUnits(site, flank, ground, story, floors, 0.8);
@@ -133,12 +156,12 @@ export function shop(site: Site): void {
     } else hungUnits(site, flank, ground, story, floors, 0.7);
   }
   const back = site.flank(whole, 2);
-  hungUnits(site, back, 0, story, floors + 1, 0.8);
+  hungUnits(site, back, 0, story, all + 1, 0.8);
   if (site.chance(0.5)) duct(site, back, deck);
   for (const face of [1, 2, 3] as const) pipes(site, site.flank(whole, face), deck, 2, wall);
-  if (site.chance(0.55) && site.deep > 8) penthouse(site, whole, deck, wall);
-  rooftop(site, { ...whole, o: [whole.o[0] + 1, whole.o[1]] }, deck, 1);
-  if (site.chance(0.24) && site.wide > 8.5) billboard(site, whole, deck);
+  if (site.chance(0.55) && site.deep > 8) penthouse(site, top, deck, wall);
+  rooftop(site, { ...top, o: [top.o[0] + 1, top.o[1]] }, deck, 1);
+  if (site.chance(0.24) && site.wide > 8.5) billboard(site, top, deck);
 }
 
 export function pencil(site: Site): void {
@@ -156,7 +179,7 @@ export function pencil(site: Site): void {
     finish: dice.pick(["spray", "board", "concrete"] as const),
     wall: dice.pick(PALE),
   };
-  const { ground, story, floors, deck } = raise(site, whole, {
+  const { ground, story, floors, all, deck, low, top } = raise(site, whole, {
     ground: dice.between(3.8, 4.4),
     story: 3.3,
     parapet: dice.between(0.9, 1.5),
@@ -172,20 +195,23 @@ export function pencil(site: Site): void {
     blind,
     back: { ...blind, style: "few", bay: 2.8 },
     room: "office",
+    setback: site.chance(0.34)
+      ? { floors: dice.pick([1, 2, 3]), deep: dice.between(1.6, 2.5) }
+      : null,
   });
   const flank = site.flank(whole, 0);
   const right = site.chance(0.5);
-  sleeves(site, flank, ground + 0.4, ground + Math.min(14, (deck - ground) * 0.7), right);
-  if (site.chance(0.4)) sleeves(site, flank, deck - 7, deck, !right);
+  sleeves(site, flank, ground + 0.4, ground + Math.min(14, (low - ground) * 0.7), right);
+  if (site.chance(0.4)) sleeves(site, flank, low - 7, low, !right);
   if (site.chance(0.7)) fascia(site, flank, ground - 0.9, 0.85);
   if (site.chance(0.4)) vendors(site, flank, right ? 0.3 : flank.wide - 1.4, 1);
   const back = site.flank(whole, 2);
-  for (let n = 1; n <= floors; n++)
+  for (let n = 1; n <= all; n++)
     site.prop("stairs", site.from(back, back.wide - 1.9, ground + (n - 1) * story, 0.02), {
       turn: Math.PI,
       size: story / 3,
     });
-  hungUnits(site, back, 0, story, floors + 1, 0.75);
+  hungUnits(site, back, 0, story, all + 1, 0.75);
   duct(site, back, deck);
   for (const face of [1, 3] as const) {
     const side = site.flank(whole, face);
@@ -205,9 +231,9 @@ export function pencil(site: Site): void {
       );
     }
   }
-  penthouse(site, whole, deck, blind.wall);
-  rooftop(site, { ...whole, o: [whole.o[0] + 3.4, whole.o[1]] }, deck, 1);
-  if (site.chance(0.4)) billboard(site, whole, deck);
+  penthouse(site, top, deck, blind.wall);
+  rooftop(site, { ...top, o: [top.o[0] + 3.4, top.o[1]] }, deck, 1);
+  if (site.chance(0.4)) billboard(site, top, deck);
 }
 
 export function office(site: Site): void {
@@ -227,7 +253,7 @@ export function office(site: Site): void {
   };
   const side: Skin =
     glassy && site.chance(0.5) ? front : { ...front, style: "punch", finish: "tile", bay: 3.2 };
-  const { ground, story, floors, deck } = raise(site, volume, {
+  const { ground, story, floors, deck, low, top } = raise(site, volume, {
     ground: dice.between(4.6, 5.4),
     story: 3.85,
     parapet: 1.2,
@@ -243,6 +269,9 @@ export function office(site: Site): void {
     back: { ...side, style: "punch", finish: "tile" },
     roof: { style: "flat", finish: "slabs", wall: 0x9a978f },
     room: "office",
+    setback: site.chance(0.36)
+      ? { floors: dice.pick([1, 2, 2]), deep: dice.between(2.6, 4) }
+      : null,
   });
   const flank = site.flank(volume, 0);
   if (kind === "fins" || (kind === "curtain" && site.chance(0.5))) {
@@ -251,7 +280,7 @@ export function office(site: Site): void {
       const x = (flank.wide * n) / count;
       site.box(
         flank,
-        { x: [x - 0.06, x + 0.06], y: [ground, deck + 0.6], out: [0, 0.42] },
+        { x: [x - 0.06, x + 0.06], y: [ground, low + 0.6], out: [0, 0.42] },
         { look: "metal", color: 0xbfc3c3 },
       );
     }
@@ -276,20 +305,20 @@ export function office(site: Site): void {
     const wide = Math.min(8, flank.wide * 0.42);
     const x = site.chance(0.5) ? 0.8 : flank.wide - wide - 0.8;
     site.sign(
-      flank,
+      site.flank(top, 0),
       { x: [x, x + wide], y: [deck - wide / 2.8 - 0.4, deck - 0.4], out: [0.05, 0.3] },
       art(site, "top"),
       1.4,
     );
   }
-  const roof = shrunk({ ...volume, y: [deck, deck + 3.6] }, 3.2);
+  const roof = shrunk({ ...top, y: [deck, deck + 3.6] }, 3.2);
   const screen: Skin = { style: "screen", finish: "plate", wall: 0xa7aaa8, story: 3.6, bay: 1.2 };
   site.walls(roof, roof.y, [screen, screen, screen, screen]);
   site.lid(roof, deck + 1.4, ROOF);
   for (let n = 0; n < 3; n++)
     site.prop("cooler", site.spot(roof.u[0] + 2.2 + n * 3.4, deck + 1.5, roof.o[1] - 2.4));
-  rooftop(site, { ...volume, o: [volume.o[1] - 3, volume.o[1]] }, deck, 0.8);
-  penthouse(site, volume, deck, wall);
+  rooftop(site, { ...top, o: [top.o[1] - 3, top.o[1]] }, deck, 0.8);
+  penthouse(site, top, deck, wall);
 }
 
 export function high(site: Site): void {
