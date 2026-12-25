@@ -106,8 +106,8 @@ const QUAD = {
   index: [0, 1, 2, 0, 2, 3],
 } as const;
 
-export function billboard(limit: number, order: number) {
-  const batch = new Batch(limit, 4, QUAD.position, QUAD.index, order);
+export function billboard(limit: number, order: number, width = 4) {
+  const batch = new Batch(limit, width, QUAD.position, QUAD.index, order);
   const rows = [batch.row(0), batch.row(1), batch.row(2), batch.row(3)] as const;
   const world = cameraWorldMatrix as unknown as { element(i: number): F4 };
   const axes: [F3, F3, F3] = [

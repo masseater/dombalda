@@ -84,7 +84,7 @@ export class Stage {
     await renderer.init();
     const scene = new Scene();
     const daylight = new Daylight(renderer, scene, hour, REACH);
-    const effects = await Effects.open(renderer, daylight.look);
+    const effects = await Effects.open(renderer, daylight.look, quality);
     const [city, fixtures] = await Promise.all([
       City.open(renderer, daylight.look, effects),
       Fixtures.open(effects, daylight.look, side),
@@ -130,7 +130,7 @@ export class Stage {
     city.clear(eye, this.chase.subject, tallOf(all[subject]!) * 0.55);
     city.step(secs, eye);
     fixtures.step(secs, eye);
-    effects.step(secs, this.chase.camera);
+    effects.step(secs, this.chase.camera, this.chase.subject);
     this.#daylight.follow(this.chase.subject);
   }
 
