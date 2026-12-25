@@ -9,6 +9,12 @@ export function make<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+export function drawing(name: string, drawn: string): HTMLElement {
+  const element = make("i", name);
+  element.innerHTML = drawn;
+  return element;
+}
+
 export function write(element: Element, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }

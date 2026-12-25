@@ -61,16 +61,24 @@ export class Crowd {
   }
 
   cast(roles: readonly Role[]): void {
-    for (const { id, hero, side } of roles) {
-      const played = this.#roles.get(id);
-      if (played?.hero === hero && played.side === side) continue;
-      const left = this.#beasts.get(id);
-      left?.object.removeFromParent();
-      left?.dispose();
-      const beast = new Beast(hero, side !== this.#own, this.#effects);
+    const spare: { role: Role; beast: Beast }[] = [];
+    const wanting = roles.filter(({ id, hero, side }) => {
+      const role = this.#roles.get(id);
+      if (role?.hero === hero && role.side === side) return false;
+      if (role) spare.push({ role, beast: this.#beasts.get(id)! });
+      return true;
+    });
+    for (const { id, hero, side } of wanting) {
+      const at = spare.findIndex(({ role }) => role.hero === hero && role.side === side);
+      const beast =
+        at < 0 ? new Beast(hero, side !== this.#own, this.#effects) : spare.splice(at, 1)[0]!.beast;
       this.#beasts.set(id, beast);
       this.#roles.set(id, { id, hero, side });
       this.object.add(beast.object);
+    }
+    for (const { beast } of spare) {
+      beast.object.removeFromParent();
+      beast.dispose();
     }
   }
 

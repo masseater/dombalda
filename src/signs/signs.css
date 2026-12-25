@@ -1,0 +1,60 @@
+:root {
+  --u: min(100vw / 1280, 100vh / 720);
+  --white: #f8f9f7;
+  --ink: #17191b;
+  --steel: #8d9396;
+  --lamp: #ff9f1f;
+  --sign-red: #c4161c;
+  --sign-blue: #0b4ea2;
+  --sign-yellow: #ffc800;
+  --gothic: "M PLUS 1p", sans-serif;
+  --figures: "Overpass", "M PLUS 1p", sans-serif;
+  --dots: "DotGothic16", monospace;
+  --top: env(safe-area-inset-top, 0px);
+  --right: env(safe-area-inset-right, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --left: env(safe-area-inset-left, 0px);
+}
+
+@media (max-aspect-ratio: 9/10) {
+  :root {
+    --u: 100vw / 390;
+  }
+}
+
+.picto {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.press {
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  touch-action: manipulation;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[data-line="futo"] {
+  --line: #e85f0c;
+  --on-line: #fff;
+}
+
+[data-line="kanjo"] {
+  --line: #11894a;
+  --on-line: #fff;
+}
+
+[data-line="kaitai"] {
+  --line: #f7b500;
+  --on-line: #17191b;
+}

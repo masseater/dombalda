@@ -202,12 +202,40 @@
           "module/rules",
           "module/net",
           "module/play",
-          "module/render",
           "module/signs",
           "module/controls",
           "module/hud",
+          "module/stage"
+        ]
+      },
+      {
+        "from": "module/kept",
+        "allow": []
+      },
+      {
+        "from": "module/title",
+        "allow": [
+          "module/rules",
+          "module/heroes",
+          "module/net",
+          "module/sim",
+          "module/signs",
+          "module/stage"
+        ]
+      },
+      {
+        "from": "module/station",
+        "allow": [
+          "module/rules",
+          "module/net",
+          "module/party",
+          "module/render",
+          "module/signs",
           "module/stage",
-          "module/frames"
+          "module/frames",
+          "module/kept",
+          "module/match",
+          "module/title"
         ]
       },
       {

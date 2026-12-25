@@ -37,6 +37,7 @@ export interface Orbit {
   far: number;
   aim: number;
   wide: number;
+  side?: number;
 }
 
 interface Lens {
@@ -259,7 +260,7 @@ export class Chase {
     if (!held) this.#turn = wrapTurn(this.#turn + this.#spin * secs);
   }
 
-  #around({ x, y, z, high }: Subject, { turn, tilt, far, aim, wide }: Orbit): void {
+  #around({ x, y, z, high }: Subject, { turn, tilt, far, aim, wide, side = 0 }: Orbit): void {
     const [a, e] = [(turn * Math.PI) / 180, (tilt * Math.PI) / 180];
     const heart = new Vector3(x, y + aim * high, z);
     this.camera.fov = wide;
@@ -268,6 +269,7 @@ export class Chase {
       .multiplyScalar(far * high)
       .add(heart);
     this.camera.lookAt(heart);
+    this.camera.translateX(side * high);
     this.camera.updateProjectionMatrix();
     this.subject.set(x, y + high * 0.5, z);
   }

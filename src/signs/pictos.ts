@@ -59,8 +59,10 @@ const DEEDS: Record<HeroId, Record<Deed, string>> = {
 const FIST = `<path d="M22 34h12v-8h13v-4h13v4h13v6h8v30L70 74H34L22 62Z"/>
   <path d="M34 34v16M47 28v20M60 28v20M73 32v16" ${HOLES}/><path d="M38 78h28v14H38Z"/>`;
 
-const drawn = (inside: string): string =>
+export const drawn = (inside: string): string =>
   `<svg class="picto" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">${inside}</svg>`;
+
+export const bodyIn = (hero: HeroId): string => BODIES[hero];
 
 export function deedOf(hero: HeroId, slot: Slot): string {
   if (slot === "attack") return drawn(FIST);
