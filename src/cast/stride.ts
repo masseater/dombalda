@@ -23,6 +23,7 @@ export interface StrideShape {
   tuck: number;
   trail: number;
   leash: number;
+  pivot: number;
 }
 
 export interface Step {
@@ -43,6 +44,7 @@ interface Foot extends Step {
 
 const LANDS = 0.22;
 const ROLL = 7;
+const TWIST = 0.75;
 
 export class Stride {
   readonly steps: readonly Step[];
@@ -145,6 +147,10 @@ export class Stride {
     const share = 1 - Math.exp(-ROLL * secs);
     for (const foot of this.#feet) {
       const goal = this.home(body, foot, size);
+      if (this.#strays(foot, goal, body.face, size)) {
+        this.#leave(foot);
+        foot.swing = 1e-4;
+      }
       if (foot.swing > 0) {
         foot.swing = Math.min(1, foot.swing + secs / LANDS);
         this.#fly(foot, goal, body.face, this.#shape.lift * size * 0.6);
@@ -158,6 +164,12 @@ export class Stride {
       foot.face = mixTurn(foot.face, body.face, share);
       foot.stay += (0.4 - foot.stay) * share;
     }
+  }
+
+  #strays(foot: Foot, home: Vector3, face: number, size: number): boolean {
+    if (this.#feet.some(({ swing }) => swing > 0)) return false;
+    const far = Math.hypot(home.x - foot.at.x, home.z - foot.at.z) / size;
+    return far > this.#shape.pivot || Math.abs(wrapTurn(face - foot.face)) > TWIST;
   }
 
   #drag(foot: Foot, home: Vector3, size: number): void {
