@@ -7,8 +7,9 @@ const call = promisify(execFile);
 const DRIVER = "http://127.0.0.1:4723/";
 const HANDLE = "element-6066-11e4-a52e-4f735466cecf";
 const TOOLBAR = 90;
-const WARM_UP = 20_000;
-const PATIENCE = 5;
+const WARM_UP = 45_000;
+const BREATH = 20_000;
+const PATIENCE = 8;
 const KEYS: Record<string, string> = {
   Enter: "\uE007",
   Escape: "\uE00C",
@@ -73,6 +74,7 @@ async function admitted(phone: Phone | undefined): Promise<string> {
       console.log("Safari につなぎ直す", tries);
     });
     if (session) return session.sessionId;
+    await rest(BREATH);
   }
 }
 
