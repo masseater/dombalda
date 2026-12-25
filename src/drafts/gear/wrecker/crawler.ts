@@ -2,7 +2,7 @@ import { CatmullRomCurve3, Vector3 } from "three";
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
 import type { Paints } from "./paints.ts";
-import { between, boss, drum, SIDES, striped } from "./parts.ts";
+import { between, drum, SIDES, striped } from "./parts.ts";
 
 const RUN = 8;
 const BEND = 5;
@@ -66,15 +66,15 @@ export function tornBelt(k: Kit, p: Paints, through: readonly V3[]): Piece {
 
 function belts(k: Kit, p: Paints): Omit<Crawler, "frame"> {
   const twin = (piece: Piece) => joined(...SIDES.map((s) => piece.copy().at(0, 0, s * BELT)));
-  const shoe = shoeOf(k, p).at(0, ROUND, 0);
+  const pad = k.prism(SHOE, WIDE, p.tread, { bevel: 0, wear: 0 }).at(0, ROUND, 0);
   const row = (flip: number) => (_: unknown, i: number) =>
-    shoe
+    pad
       .copy()
       .turn(0, 0, flip)
       .at(REAR + (i + 0.5) * PITCH, LOW, 0);
   const run = (flip: number) => twin(joined(...Array.from({ length: RUN }, row(flip))));
   const fan = (from: number) => (_: unknown, i: number) =>
-    shoe.copy().turn(0, 0, from - ((i + 0.5) * 180) / BEND);
+    pad.copy().turn(0, 0, from - ((i + 0.5) * 180) / BEND);
   const bend = (from: number, wheel: Piece) =>
     twin(joined(wheel, ...Array.from({ length: BEND }, fan(from))));
   const teeth = Array.from({ length: BEND * 4 }, (_, i): P2 => {
@@ -84,12 +84,12 @@ function belts(k: Kit, p: Paints): Omit<Crawler, "frame"> {
   });
   const sprocket = joined(
     k.prism(teeth, 0.24, p.cast, { bevel: 0, wear: 0 }),
-    drum(k, 0.5, 0.86, p.frame, 14),
+    drum(k, 0.5, 0.86, p.frame, 10),
     drum(k, 0.28, 1.0, p.cast, 8),
   );
   const idler = joined(
-    drum(k, 0.78, 0.34, p.cast, 18),
-    drum(k, 0.52, 0.62, p.frame, 14),
+    drum(k, 0.78, 0.34, p.cast, 16),
+    drum(k, 0.52, 0.62, p.frame, 10),
     drum(k, 0.24, 0.94, p.cast, 8),
   );
   return { over: run(0), under: run(180), fore: bend(0, idler), hind: bend(180, sprocket) };
@@ -136,7 +136,7 @@ function claw(k: Kit, p: Paints, grow: number): Piece {
 function rollers(k: Kit, p: Paints): Piece {
   const span = FRONT - REAR;
   const at = (share: number, y: number, r: number, wide: number) =>
-    drum(k, r, wide, p.cast, 9).at(REAR + span * share, LOW + y, 0);
+    drum(k, r, wide, p.cast, 7).at(REAR + span * share, LOW + y, 0);
   return joined(
     k.block(span - 1.2, 0.56, 0.7, p.frame, 0.06).at((FRONT + REAR) / 2, LOW + 0.05, 0),
     ...[0.12, 0.31, 0.5, 0.69, 0.88].map((share) => at(share, -0.56, 0.24, 0.8)),
@@ -203,7 +203,7 @@ export function crawler(k: Kit, p: Paints): Crawler {
     toe,
     fender,
     fender.copy().flip("z"),
-    ...SIDES.map((s) => k.fine && boss(k, p, 0.62, 0.34, p.deep).at(0, 0, s * 0.42)),
+    ...SIDES.map((s) => k.fine && drum(k, 0.62, 0.34, p.deep, 10).at(0, 0, s * 0.42)),
     ...[-0.7, 1.7].map((x) => k.fine && drum(k, 0.2, 2.5, p.frame, 9).at(x, LOW + 0.1, 0)),
     claw(k, p, 1.12).at(4.6, -0.42, 0),
     ...SIDES.map((s) =>

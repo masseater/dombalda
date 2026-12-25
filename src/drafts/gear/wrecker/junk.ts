@@ -1,9 +1,10 @@
-import { joined } from "#/forge/index.ts";
-import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
+import { joined, Piece } from "#/forge/index.ts";
+import type { Kit, P2, V3 } from "#/forge/index.ts";
 import type { Label } from "#/label/index.ts";
+import { skinned } from "./livery.ts";
 import type { Paints } from "./paints.ts";
 import { drum, hbeam, SIDES, striped } from "./parts.ts";
-import { CLOSED, GUIDE, SAFETY, SHEET, SORRY, WRECKING } from "./signs.ts";
+import { CLOSED, GUIDE, KEEP_OUT, SAFETY, SORRY, WRECKING } from "./signs.ts";
 
 const shard = (k: Kit, line: readonly P2[], paint: number, thick = 0.12): Piece =>
   k.prism(line, thick, paint, { bevel: 0.035, wear: 0 });
@@ -29,10 +30,6 @@ const upright = (k: Kit, long: number, size: number, paint: number): Piece =>
     .turn(0, 0, 90);
 
 export function finC(k: Kit, p: Paints): Piece {
-  const beam = joined(
-    upright(k, 3.5, 0.62, p.rust),
-    upright(k, 2.7, 0.62, p.rust).turn(0, 0, 19).at(0, 3.42, 0),
-  );
   const torn: P2[] = [
     [-2.2, -0.85],
     [1.5, -0.85],
@@ -45,23 +42,27 @@ export function finC(k: Kit, p: Paints): Piece {
   const blade = shard(
     k,
     [
-      [-1.5, -0.3],
-      [1.7, -0.3],
-      [1.5, 1.7],
-      [0.65, 2.3],
-      [0.5, 3.8],
-      [-0.75, 5.7],
-      [-0.8, 4.2],
-      [-1.35, 3.6],
-      [-1.15, 2.1],
+      [-1.6, -0.4],
+      [1.9, -0.4],
+      [1.65, 1.7],
+      [0.75, 2.3],
+      [0.55, 3.9],
+      [-0.75, 5.9],
+      [-0.85, 4.2],
+      [-1.45, 3.6],
+      [-1.2, 2.1],
     ],
     p.body,
+    0.2,
+  );
+  const spine = joined(
+    upright(k, 3.7, 0.62, p.rust),
+    k.fine && upright(k, 2.2, 0.62, p.rust).turn(0, 0, 19).at(0, 3.62, 0),
   );
   return joined(
-    beam.at(0.2, 0, 0),
-    blade.at(0, 0, -0.42),
-    bothSides(k, p, WRECKING, torn).turn(0, 0, -13).at(0.1, 2.75, 0.4),
-    k.rod([1.4, -0.2, 0.1], [0.4, 2.9, 0.1], 0.13, p.pipe, 7),
+    spine.at(0.2, 0, -0.3),
+    blade,
+    bothSides(k, p, WRECKING, torn).turn(0, 0, -13).at(0.1, 2.6, 0.3),
   );
 }
 
@@ -165,19 +166,93 @@ export function scaffold(k: Kit, p: Paints): Piece {
 
 export const FOLD = 1.5;
 
+const GREEN = "#11663b";
+const CLOTH = "#c3cacb";
+const DUST = "rgba(92,78,60,0.4)";
+const TORN = [0.1, 0.5, 0.12, 0.35, 0.95, 0.3, 0.05, 0.42, 0.16, 0.7, 1.15, 0.85, 1.3] as const;
+
+function drape(u: number, v: number): V3 {
+  const loose = 0.35 + v * 0.3;
+  const pleat = Math.sin(u * 21 + v * 0.5) * 0.13 + Math.sin(u * 9.2 + 1 - v * 0.7) * 0.2;
+  const sag = 0.2 * Math.abs(Math.sin(u * Math.PI * 3)) * Math.max(0, 1 - v * 0.8);
+  return [(u - 0.5) * 7.4 * (1 - v * 0.025), -v * FOLD - sag, pleat * loose + v * 0.05];
+}
+
+const bulge = (u: number, v: number): V3 => {
+  const tip = 0.01;
+  const [a, b, c, d] = [drape(u - tip, v), drape(u + tip, v), drape(u, v - tip), drape(u, v + tip)];
+  const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const [vx, vy, vz] = [c[0] - d[0], c[1] - d[1], c[2] - d[2]];
+  const n: V3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+  const long = Math.hypot(...n);
+  return [n[0] / long, n[1] / long, n[2] / long];
+};
+
 export function sheet(k: Kit, p: Paints, row: 0 | 1 | 2): Piece {
-  const [wide, bends] = [7.2, k.fine ? 16 : 5];
-  const wave = (i: number) => Math.sin(i * 1.7 + row * 0.6) * 0.09 + Math.sin(i * 0.63 + 1) * 0.07;
-  const line = Array.from({ length: bends + 1 }, (_, i): P2 => [
-    (i / bends - 0.5) * wide,
-    wave((i * 16) / bends),
+  const bends = k.fine ? 24 : 6;
+  const steps = k.fine ? 2 : 1;
+  const cloth = new Piece();
+  for (const side of SIDES) {
+    const grid = Array.from({ length: steps + 1 }, (_, i) =>
+      Array.from({ length: bends + 1 }, (_each, j): number => {
+        const u = j / bends;
+        const last = row === 2 && i === steps ? TORN[Math.round(u * 12)]! * 0.8 : 0;
+        const v = row + i / steps - last / FOLD;
+        const [x, y, z] = drape(u, v);
+        const [nx, ny, nz] = bulge(u, v);
+        return cloth.point(
+          [x, y + row * FOLD, z + side * 0.02],
+          [nx * side, ny * side, nz * side],
+          p.cloth,
+        );
+      }),
+    );
+    for (let i = 0; i < steps; i++)
+      for (let j = 0; j < bends; j++)
+        cloth.quad(
+          grid[i]![j]!,
+          grid[i]![j + 1]!,
+          grid[i + 1]![j + 1]!,
+          grid[i + 1]![j]!,
+          bulge((j + 0.5) / bends, row + (i + 0.5) / steps).map((n) => n * side) as unknown as V3,
+        );
+  }
+  const up = row * FOLD;
+  return skinned(k, cloth, { fine: 34, frame: [-3.72, -1.8, 3.72, 0.05] }, (c) => [
+    c.fill(
+      [
+        [-4, 2],
+        [4, 2],
+        [4, -4],
+        [-4, -4],
+      ],
+      CLOTH,
+    ),
+    ...[-1.85, 0, 1.85].map((x) =>
+      c.line(
+        [
+          [x, up + 1],
+          [x, up - 6],
+        ],
+        "rgba(60,66,68,0.55)",
+        0.05,
+      ),
+    ),
+    c.text("丸喰解体", [0, up - 1.55], 1.72, { fill: GREEN }),
+    c.text("防塵シート", [-2.1, up - 3.3], 0.6, { fill: GREEN, weight: 800 }),
+    c.fill(
+      [
+        [-4, up - 3.7],
+        [-2, up - 3.3],
+        [0.5, up - 3.8],
+        [2.4, up - 3.1],
+        [4, up - 3.5],
+        [4, up - 6],
+        [-4, up - 6],
+      ],
+      DUST,
+    ),
   ]);
-  const thick = line.toReversed().map(([x, z]): P2 => [x, z - 0.05]);
-  const cloth = k
-    .prism([...line, ...thick], FOLD, p.cloth, { bevel: 0, wear: 0, smooth: 70 })
-    .turn(90, 0, 0);
-  const face = row === 1 ? k.stamp(cloth, SHEET) : cloth;
-  return face.at(0, -FOLD / 2, 0);
 }
 
 function cone(k: Kit, p: Paints): Piece {
@@ -247,36 +322,70 @@ export function beacon(k: Kit, p: Paints): Piece {
 export function deck(k: Kit, p: Paints): Piece {
   const plates = [0, 1].map((i) =>
     k
-      .block(5.4, 0.14, 1.9, p.rust, 0.03, 0)
-      .turn(62 + i * 7, i * 5 - 2, 0)
-      .at(-0.6 - i * 0.9, 15.55 + i * 0.2, -5.0 - i * 0.24),
+      .block(3.6, 0.16, 3.0, p.rust, 0.03, 0)
+      .turn(80 + i * 5, i * 6 - 3, i * 7)
+      .at(-6.3 - i * 0.5, 15.6 + i * 0.35, -6.5 - i * 0.26),
   );
   const fence = joined(
-    ...SIDES.map((s) => k.rod([s * 1.15, 0, 0.35], [s * 1.0, 1.55, 0], 0.07, p.orange, 6)),
-    ...SIDES.map((s) => k.rod([s * 1.15, 0, -0.35], [s * 1.0, 1.55, 0], 0.07, p.orange, 6)),
-    striped(k, 2.7, 0.4, 0.08, p.yellow).at(0, 1.32, 0.06),
-    striped(k, 2.7, 0.3, 0.08, p.yellow).at(0, 0.72, 0.16),
+    ...SIDES.map((s) => k.rod([s * 1.25, 0, 0.35], [s * 1.1, 1.75, 0], 0.08, p.orange, 6)),
+    ...SIDES.map((s) => k.rod([s * 1.25, 0, -0.35], [s * 1.1, 1.75, 0], 0.08, p.orange, 6)),
+    striped(k, 3.0, 0.46, 0.08, p.yellow).at(0, 1.5, 0.06),
+    striped(k, 3.0, 0.36, 0.08, p.yellow).at(0, 0.82, 0.16),
   );
   const cones = (
     [
-      [-7.9, 18.4, 3.0, 3],
-      [-7.2, 18.4, 4.4, -9],
-      [-5.6, 18.4, -4.6, 6],
+      [-7.7, 18.4, 1.2, 3],
+      [-6.2, 18.4, 4.9, -9],
+      [-5.6, 18.4, -1.6, 6],
     ] as const
-  ).map(([x, y, z, lean]) => cone(k, p).turn(lean, 0, 0).at(x, y, z));
-  const banner = board(k, p, SAFETY).turn(5, 180, 0).at(-0.4, 17.35, -4.3);
+  ).map(([x, y, z, lean]) => cone(k, p).grow(1.15).turn(lean, 0, 0).at(x, y, z));
+  const banner = joined(
+    board(k, p, SAFETY).at(0, 0.75, 0),
+    ...(k.fine
+      ? SIDES.map((s) => k.rod([s * 2.5, -0.5, 0.1], [s * 2.5, 1.35, 0.1], 0.06, p.pipe, 5))
+      : []),
+  )
+    .turn(3, 188, 0)
+    .at(-0.9, 18.6, -2.7);
+  const sorry = joined(
+    board(k, p, SORRY).at(0, 1.75, 0),
+    ...(k.fine
+      ? SIDES.map((s) => k.rod([s * 0.9, 0, -0.1], [s * 0.9, 3.4, -0.1], 0.07, p.pipe, 6))
+      : []),
+    k.fine && k.rod([-0.9, 1.6, -0.1], [-0.9, 0, -1.5], 0.06, p.pipe, 5),
+    k.fine && k.rod([0.9, 1.6, -0.1], [0.9, 0, -1.5], 0.06, p.pipe, 5),
+  );
   return joined(
     ...plates,
     banner,
-    fence.turn(0, 74, 0).at(-6.9, 18.4, -2.7),
+    fence.turn(0, -82, 0).at(-7.6, 18.4, 3.3),
     ...cones,
-    board(k, p, SORRY).turn(-9, -96, 0).at(-8.3, 19.95, 1.05),
-    ...(k.fine
-      ? SIDES.map((s) =>
-          k.rod([-8.0, 18.3, 1.05 + s * 0.9], [-8.1, 20.6, 1.05 + s * 0.9], 0.07, p.pipe, 6),
-        )
-      : []),
+    sorry.turn(-7, -84, 0).at(-8.0, 18.4, -3.7),
+    board(k, p, KEEP_OUT).turn(0, -90, 2).at(-9.0, 13.85, 3.35),
   );
+}
+
+export function charge(k: Kit, p: Paints): Piece {
+  const sticks = [0, 1, 2].map((i) => {
+    const a = (i / 3) * Math.PI * 2;
+    const [x, z] = [Math.cos(a) * 0.3, Math.sin(a) * 0.3];
+    return k.rod([x, 1.3, z], [x, 2.9, z], 0.27, p.orange, 8);
+  });
+  return joined(
+    k.turn(
+      [
+        [0, -0.9],
+        [0.2, 0],
+        [0.2, 3.5],
+        [0, 3.5],
+      ],
+      p.worn,
+      { sides: 8 },
+    ),
+    ...(k.fine ? sticks : [k.rod([0, 1.3, 0], [0, 2.9, 0], 0.55, p.orange, 8)]),
+    k.fine && k.rod([0, 1.95, 0], [0, 2.25, 0], 0.6, p.frame, 9),
+    k.rod([0, 3.5, 0], [0, 3.95, 0], 0.3, p.amber, 8),
+  ).grow(1.15);
 }
 
 export function snag(k: Kit, p: Paints): Piece {
@@ -285,7 +394,7 @@ export function snag(k: Kit, p: Paints): Piece {
       k.block(2.4, 1.5, 1.4, p.concrete, 0, 0).turn(20, 30, -12),
       k.rod([1.6, 0.2, 0], [-3.8, 1.6, 0.2], 0.3, p.rust, 4),
     );
-  const bars = Array.from({ length: 9 }, (_, i): Piece => {
+  const bars = Array.from({ length: 7 }, (_, i): Piece => {
     const [a, b, c] = [k.dice() - 0.5, k.dice() - 0.5, k.dice() - 0.5];
     return k.tube(
       [

@@ -10,6 +10,7 @@ export function paintsOf(k: Kit) {
     amber: k.paint({ color: 0xff8f12, rough: 0.25, glow: 0.8 }),
     frame: k.paint({ color: 0x2e3135, rough: 0.55, metal: 0.4 }),
     tread: k.paint({ color: 0x4a4640, rough: 0.5, metal: 0.62 }),
+    fang: k.paint({ color: 0xd9d5c9, rough: 0.34, metal: 0.55 }),
     worn: k.paint({ color: 0x9d978c, rough: 0.36, metal: 0.86 }),
     cast: k.paint({ color: 0x5f5b55, rough: 0.5, metal: 0.66 }),
     chrome: k.paint({ color: 0xe6e9ec, rough: 0.1, metal: 1 }),

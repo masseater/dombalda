@@ -117,12 +117,17 @@ export function bolted(
   return k.bolts(spots, radius, radius * 0.9, paint)?.turn(90, 0, 0) ?? null;
 }
 
+export function studs(k: Kit, spots: readonly P2[], radius: number, paint: number): Piece | null {
+  const flat = spots.map(([x, y]): V3 => [x, 0, -y]);
+  return k.bolts(flat, radius, radius * 0.9, paint)?.turn(90, 0, 0) ?? null;
+}
+
 export function boss(k: Kit, p: Paints, radius: number, wide: number, paint: number): Piece {
   const face = joined(
     disc(k, radius * 0.56, p.cast, 12).at(0, 0, wide / 2 + 0.13),
     bolted(k, radius * 0.78, 6, radius * 0.1, p.cast)?.at(0, 0, wide / 2 - 0.02),
   );
-  return joined(drum(k, radius, wide, paint, 18), k.fine && face, k.fine && face.copy().flip("z"));
+  return joined(drum(k, radius, wide, paint, 14), k.fine && face, k.fine && face.copy().flip("z"));
 }
 
 function disc(k: Kit, radius: number, paint: number, sides: number): Piece {
@@ -173,10 +178,10 @@ function sleeveOf(k: Kit, p: Paints, b: number, end: number, skin: number): Piec
     [0, end],
   ];
   return joined(
-    rolled(k, profile, skin, 16),
-    drum(k, b * 0.95, b * 1.7, p.cast, 14),
-    k.fine && drum(k, b * 0.5, b * 2.1, p.frame, 10),
-    k.fine && k.tube(pipe, b * 0.13, p.pipe, { sides: 6 }),
+    rolled(k, profile, skin, b > 0.4 ? 16 : 12),
+    drum(k, b * 0.95, b * 1.7, p.cast, b > 0.4 ? 14 : 10),
+    k.fine && drum(k, b * 0.5, b * 2.1, p.frame, 8),
+    k.fine && k.tube(pipe, b * 0.13, p.pipe, { sides: 5 }),
     k.fine && joined(clamp(0.28), clamp(0.58)),
   );
 }
@@ -207,10 +212,10 @@ export function ram(
     [-long * 0.42, b * 1.5],
   ];
   const rod = joined(
-    k.rod([-long * 0.9, 0, 0], [-b * 0.5, 0, 0], b * 0.6, p.chrome, 14),
-    rolled(k, eye, p.cast, 12),
-    drum(k, b * 0.9, b * 1.5, p.cast, 14),
-    k.fine && drum(k, b * 0.48, b * 1.95, p.frame, 10),
+    k.rod([-long * 0.9, 0, 0], [-b * 0.5, 0, 0], b * 0.6, p.chrome, 12),
+    rolled(k, eye, p.cast, 10),
+    drum(k, b * 0.9, b * 1.5, p.cast, b > 0.4 ? 14 : 10),
+    k.fine && drum(k, b * 0.48, b * 1.95, p.frame, 8),
     k.fine && guard && k.prism(shield, b * 1.9, paint, { bevel: 0.03, wear: 0 }),
   );
   return { barrel: sleeveOf(k, p, b, sleeve, paint), rod };

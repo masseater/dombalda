@@ -75,10 +75,8 @@ export const CLOSED: Label = print(1.9, 1.9, [
   { path: "M0.4 0.58L0.58 0.4L1.5 1.32L1.32 1.5z", fill: RED },
 ]);
 
-export const SHEET: Label = print(7.2, 1.5, [
-  { rect: [0, 0, 7.2, 1.5], fill: "#c9d0d2" },
-  { disc: [0.95, 0.75, 0.6], fill: GREEN },
-  { disc: [0.95, 0.75, 0.5], fill: "#c9d0d2" },
-  { text: "喰", at: [0.95, 0.76], size: 0.72, fill: GREEN, weight: 900 },
-  { text: "丸喰解体工業", at: [4.25, 0.78], size: 0.86, fill: GREEN, weight: 900, wide: 1.05 },
+export const KEEP_OUT: Label = print(3.0, 0.9, [
+  { rect: [0, 0, 3.0, 0.9], fill: YELLOW },
+  { text: "旋回範囲内", at: [1.5, 0.25], size: 0.3, fill: INK, weight: 900 },
+  { text: "立入禁止", at: [1.5, 0.61], size: 0.42, fill: INK, weight: 900, wide: 1.2 },
 ]);

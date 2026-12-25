@@ -26,6 +26,7 @@ import {
 } from "./gear/wrecker/crusher.ts";
 import {
   beacon,
+  charge,
   deck,
   finA,
   finB,
@@ -169,6 +170,7 @@ const draft: Draft = (k) => {
   lay("tail1", tailOne(k, p));
   lay("tail2", tailTwo(k, p));
   lay("tail3", tailThree(k, p));
+  legRam("wag", "torso", [-7.3, 14.9, 1.6], "tail1", [-11.4, 15.35, 1.22], 0.32);
   const { chain, ball, drop } = wreckingBall(k, p);
   b.joint("ball", "chain", sum(tailAt(3), [0, -drop, 0]));
   b.put("chain", chain).put("ball", ball.at(0, drop, 0));
@@ -186,15 +188,15 @@ const draft: Draft = (k) => {
   b.pair("cover", "thigh", HIP);
   b.put("coverR", thighCover(k, p, 1)).put("coverL", thighCover(k, p, -1).flip("z"));
 
-  b.joint("finA", "neck", [2.3, 19.1, 0.1]).put("finA", finA(k, p).grow(1.2).turn(0, 0, 42));
-  b.joint("finB", "torso", [0.6, 18.0, -0.6]).put("finB", finB(k, p).grow(1.3).turn(0, -8, 27));
-  b.joint("finC", "torso", [-5.4, 18.3, 0.3]).put("finC", finC(k, p).grow(1.3).turn(0, 6, 29));
-  b.joint("finD", "tail1", [-10.6, 17.2, 0]).put("finD", finD(k, p).grow(1.35).turn(0, -5, 34));
+  b.joint("finA", "neck", [2.2, 18.9, 0.5]).put("finA", finA(k, p).grow(1.3).turn(0, 34, 40));
+  b.joint("finB", "torso", [-1.4, 18.0, -1.5]).put("finB", finB(k, p).grow(1.45).turn(0, -36, 25));
+  b.joint("finC", "torso", [-5.2, 18.2, 0.6]).put("finC", finC(k, p).grow(1.32).turn(0, 34, 25));
+  b.joint("finD", "tail1", [-10.4, 17.1, 0]).put("finD", finD(k, p).grow(1.35).turn(0, -14, 34));
   b.joint("sheet", "torso", [0.3, 17.5, 4.8]);
   lay("sheet", scaffold(k, p));
   ["sheet", "sheetA", "sheetB", "sheetC"].reduce((parent, name, nth) => {
     if (nth === 0) return name;
-    b.joint(name, parent, [0.35, 20.5 - (nth - 1) * FOLD, 5.02]);
+    b.joint(name, parent, [0.35, 20.5 - (nth - 1) * FOLD, 5.12]);
     b.put(name, sheet(k, p, (nth - 1) as 0 | 1 | 2));
     return name;
   });
@@ -202,6 +204,8 @@ const draft: Draft = (k) => {
   lay("deck", deck(k, p));
   b.put("beacon", beacon(k, p));
   b.joint("snag", "torso", [-8.2, 14.0, -5.6]).put("snag", snag(k, p).turn(0, -24, 0));
+
+  b.pair("stake", "root", [10, 0, 2.3]).both("stake", charge(k, p));
 
   b.spot("head", "head", [2.6, 2.6, 0]).spot("jaw", "upper", [4.6, -1.8, 0]);
   b.spot("chest", "torso", [7.2, -1.2, 0]).spot("back", "torso", [-1.5, 3.4, 0]);

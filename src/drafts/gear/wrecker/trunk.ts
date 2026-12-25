@@ -1,19 +1,8 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
-import type { Label } from "#/label/index.ts";
+import { INK, RED, skinned } from "./livery.ts";
 import type { Paints } from "./paints.ts";
-import {
-  boss,
-  drum,
-  girder,
-  ladder,
-  louvre,
-  print,
-  rail,
-  rolled,
-  SIDES,
-  striped,
-} from "./parts.ts";
+import { drum, girder, ladder, louvre, rail, rolled, SIDES } from "./parts.ts";
 import type { Station } from "./parts.ts";
 
 export const DATUM: V3 = [-1, 15.8, 0];
@@ -65,7 +54,7 @@ function engine(k: Kit, p: Paints): Piece {
         ],
         0.17,
         p.pipe,
-        { sides: 7 },
+        { sides: 5, caps: false },
       ),
     ),
   );
@@ -91,6 +80,16 @@ function engine(k: Kit, p: Paints): Piece {
     drum(k, 0.42, 0.3, p.cast, 12).turn(0, 90, 0).at(2.95, 14.3, -0.9),
   );
 }
+
+const SLEW: readonly P2[] = [
+  [2.0, 13.6],
+  [2.0, 15.4],
+  [2.55, 15.3],
+  [2.55, 15.9],
+  [2.1, 16.0],
+  [2.1, 16.6],
+  [0, 16.6],
+];
 
 export function pelvis(k: Kit, p: Paints): Piece {
   const body = k.hull(
@@ -122,22 +121,8 @@ export function pelvis(k: Kit, p: Paints): Piece {
     arm,
     arm.copy().flip("z"),
     drum(k, 1.2, 7.3, p.cast, 20).at(-1, 14.6, 0),
-    ...SIDES.map((s) => drum(k, 1.75, 0.5, p.deep, 24).at(-1, 14.6, s * 3.25)),
-    k
-      .turn(
-        [
-          [2.0, 13.6],
-          [2.0, 15.4],
-          [2.55, 15.5],
-          [2.55, 15.9],
-          [2.1, 16.0],
-          [2.1, 16.6],
-          [0, 16.6],
-        ],
-        p.cast,
-        { sides: 30 },
-      )
-      .at(-1, 0, 0),
+    ...SIDES.map((s) => drum(k, 1.75, 0.5, p.deep, 18).at(-1, 14.6, s * 3.25)),
+    k.turn(k.fine ? SLEW : SLEW.slice(2, 4), p.cast, { sides: 26 }).at(-1, 0, 0),
   );
 }
 
@@ -151,7 +136,7 @@ export function backbone(k: Kit, p: Paints): Piece {
       [-0.9, 0.94],
     ] as const
   )
-    .filter((_, i) => k.fine || i % 2 === 0)
+    .filter((_, i) => k.fine || i % 4 === 0)
     .map(([x, grow]) => rib(k, p, grow).at(x, 0, 0));
   const keel = girder(
     k,
@@ -195,12 +180,17 @@ export function backbone(k: Kit, p: Paints): Piece {
       )
       .at(0, 0, s * 1.72),
   );
+  const lamps = SIDES.map((s) => k.block(0.38, 0.3, 0.1, p.lamp, 0, 0).at(s * 1.05, 1.86, 0.16));
   const grille = joined(
-    louvre(k, [2.5, 2.5], 10, p.pale, p.void),
-    ...SIDES.map((s) => k.block(0.24, 2.9, 0.3, p.frame, 0.04, 0).at(s * 1.35, 0, 0)),
-    ...[-1.38, 1.38].map((y) => k.block(2.9, 0.26, 0.3, p.frame, 0.04, 0).at(0, y, 0)),
-    ...SIDES.map((s) => k.block(0.5, 0.42, 0.3, p.void, 0.04, 0).at(s * 1.05, 1.86, 0)),
-    ...SIDES.map((s) => k.block(0.38, 0.3, 0.1, p.lamp, 0, 0).at(s * 1.05, 1.86, 0.16)),
+    louvre(k, [2.5, 2.5], 9, p.cast, p.void),
+    ...lamps,
+    ...(k.fine
+      ? [
+          ...SIDES.map((s) => k.block(0.24, 2.9, 0.3, p.frame, 0.04, 0).at(s * 1.35, 0, 0)),
+          ...[-1.38, 1.38].map((y) => k.block(2.9, 0.26, 0.3, p.frame, 0.04, 0).at(0, y, 0)),
+          ...SIDES.map((s) => k.block(0.5, 0.42, 0.3, p.void, 0.04, 0).at(s * 1.05, 1.86, 0)),
+        ]
+      : []),
   )
     .turn(0, 90, 0)
     .turn(0, 0, 4)
@@ -213,7 +203,7 @@ export function backbone(k: Kit, p: Paints): Piece {
     keel,
     breast,
     ...cheeks,
-    boss(k, p, 1.0, 4.1, p.frame).at(2.6, 17.8, 0),
+    drum(k, 1.0, 4.1, p.frame, 16).at(2.6, 17.8, 0),
   );
 }
 
@@ -271,10 +261,6 @@ const HOOD = [
   [4.8, 18.4, 1.1, 1.9, 17.2, 2.9, 15.9, 3.0],
 ] as const;
 
-const BIG: Label = print(4.6, 1.5, [
-  { text: "丸喰解体", at: [2.3, 0.72], size: 1.12, fill: "#f3f1ea", weight: 900 },
-]);
-
 export function house(k: Kit, p: Paints, side: 1 | -1): Piece {
   const shell = k.hull(
     HOOD.map(([x, top, z0, z1, y1, z2, y2, z3]): V3[] => [
@@ -288,6 +274,20 @@ export function house(k: Kit, p: Paints, side: 1 | -1): Piece {
     p.body,
     { bevel: 0.09, wear: 0.26 },
   );
+  skinned(k, shell, { side, fine: 36, frame: [-4.2, 15.4, 4.8, 19.8] }, (c) => [
+    c.seam([-3.35, 15.5], [-3.1, 18.9]),
+    c.seam([1.35, 15.5], [1.35, 18.35], [1.0, 19.2]),
+    c.seam([-4.1, 18.15], [4.3, 18.15]),
+    c.rivets([-2.9, 18.36], [4.0, 18.36], 15),
+    c.tape([-4.0, 15.5], [4.6, 15.5], 0.3),
+    ...(side > 0
+      ? [c.text("丸喰解体工業", [-1.1, 18.0], 0.44)]
+      : [
+          c.text("丸喰解体", [-1.0, 17.1], 1.34, { wide: 0.86 }),
+          c.text("機械部 78号", [-2.6, 16.1], 0.34),
+          c.hatch([1.6, 15.95], [2.5, 1.95]),
+        ]),
+  ]);
   const vent = (x: number, wide: number, slats: number) =>
     louvre(k, [wide, 1.6], slats, p.frame, p.void).turn(-6, 0, 0).at(x, 16.9, 4.02);
   const walk = k.hull(
@@ -303,12 +303,7 @@ export function house(k: Kit, p: Paints, side: 1 | -1): Piece {
   const posts: V3[] = [-3.4, -1.5, 0.4, 2.3, 4.0].map((x) => [x, 15.5, 4.9]);
   return joined(
     shell,
-    side > 0 ? joined(vent(-2.2, 1.7, 9), vent(-0.2, 1.7, 9)) : vent(2.6, 1.9, 9),
-    side < 0 &&
-      k
-        .stamp(k.block(4.6, 1.5, 0.05, p.body, 0, 0), BIG)
-        .turn(-6, 0, 0)
-        .at(-1.1, 16.95, 4.03),
+    side > 0 ? joined(vent(-2.2, 1.7, 9), vent(-0.2, 1.7, 9)) : vent(2.85, 1.7, 9),
     side > 0 && k.block(1.5, 1.9, 0.08, p.pale, 0.03, 0).turn(-6, 0, 0).at(2.4, 16.85, 3.98),
     walk,
     rail(k, posts, 1.15, p.pale, 0.06),
@@ -331,52 +326,81 @@ export function tank(k: Kit, p: Paints, side: 1 | -1): Piece {
       [x, y2, 1.6],
       [x, y1, 2.0],
     ]),
-    side > 0 ? p.body : p.pale,
+    p.pale,
     { bevel: 0.09, wear: 0.24 },
   );
+  skinned(k, shell, { side, fine: 36, frame: [0.2, 11.3, 5.4, 15.3] }, (c) => [
+    c.seam([1.0, 11.4], [1.0, 15.2]),
+    c.seam([4.3, 11.6], [4.3, 15.2]),
+    c.rivets([1.25, 15.0], [4.05, 15.0], 8),
+    c.tape([1.0, 11.75], [4.4, 11.9], 0.34),
+    side > 0
+      ? c.text("軽油", [2.2, 14.1], 0.86, { fill: RED })
+      : [
+          c.text("火気厳禁", [2.75, 14.2], 0.74, { fill: RED }),
+          c.text("軽油 3,200L", [2.75, 13.45], 0.4, { fill: INK }),
+        ],
+  ]);
   return joined(
     shell,
     side > 0
-      ? ladder(k, 0.7, 3.4, p.pale).turn(5, 0, 0).at(3.9, 12.0, 3.95)
-      : k.fine && drum(k, 0.3, 0.3, p.cast, 12).at(1.6, 14.6, 3.95),
-    k.fine && striped(k, 3.2, 0.3, 0.05, p.yellow).turn(33, 0, 0).at(2.6, 12.1, 3.42),
+      ? ladder(k, 0.7, 3.4, p.frame).turn(5, 0, 0).at(3.9, 12.0, 3.95)
+      : k.fine && drum(k, 0.3, 0.3, p.cast, 12).at(1.4, 14.75, 3.95),
   );
 }
 
 export function ballast(k: Kit, p: Paints): Piece {
-  const lobe = k.hull(
-    (
-      [
-        [2.0, -8.9, -4.6],
-        [4.5, -8.8, -4.4],
-        [5.7, -8.0, -4.4],
-        [6.2, -6.8, -4.6],
-      ] as const
-    ).map(([z, back, front]): V3[] => [
-      [front, 17.3, z],
-      [back + 0.1, 17.3, z],
-      [back, 14.9, z],
-      [back + 1.1, 13.5, z],
-      [front, 13.5, z],
-    ]),
-    p.body,
-    { bevel: 0.14, wear: 0.36, smooth: 40 },
-  );
+  const lobe = (side: 1 | -1) =>
+    skinned(
+      k,
+      k.hull(
+        (
+          [
+            [2.0, -8.9, -4.6],
+            [4.5, -8.8, -4.4],
+            [5.7, -8.0, -4.4],
+            [6.2, -6.8, -4.6],
+          ] as const
+        ).map(([z, back, front]): V3[] => [
+          [front, 17.3, z],
+          [back + 0.1, 17.3, z],
+          [back, 14.9, z],
+          [back + 1.1, 13.5, z],
+          [front, 13.5, z],
+        ]),
+        p.body,
+        { bevel: 0.14, wear: 0.36, smooth: 40 },
+      ),
+      { side, face: "rear", frame: [2, 13.5, 6.2, 17.3] },
+      (c) => [
+        c.seam([4.75, 13.6], [4.75, 17.2]),
+        c.rivets([5.0, 16.9], [5.0, 15.0], 5),
+        c.tape([2.1, 14.98], [6.1, 14.98], 0.42),
+        side > 0
+          ? [c.text("旋回範囲内", [3.35, 15.95], 0.4), c.text("立入禁止", [3.35, 15.6], 0.34)]
+          : [c.text("何でも", [3.35, 15.95], 0.44), c.text("喰います", [3.35, 15.58], 0.4)],
+      ],
+    );
   const lamps = joined(
-    k.block(0.12, 0.42, 1.5, p.void, 0.02, 0).at(-8.86, 16.5, 3.25),
-    ...[2.77, 3.25, 3.73].map((z) => k.block(0.14, 0.3, 0.4, p.lamp, 0.02, 0).at(-8.92, 16.5, z)),
+    k.block(0.12, 0.46, 1.7, p.void, 0.02, 0).at(-8.86, 16.65, 3.25),
+    ...[2.7, 3.25, 3.8].map((z) => k.block(0.14, 0.32, 0.44, p.lamp, 0.02, 0).at(-8.92, 16.65, z)),
   );
-  const hem = striped(k, 2.3, 0.5, 0.05, p.yellow).turn(0, -90, 0).at(-8.95, 15.2, 3.25);
-  const half = joined(lobe, lamps, hem);
-  return joined(half, half.copy().flip("z"));
+  const lug = k.fine
+    ? k.tube(
+        [
+          [-8.3, 17.2, 5.0],
+          [-8.3, 17.62, 5.0],
+          [-7.6, 17.62, 5.0],
+          [-7.6, 17.2, 5.0],
+        ],
+        0.1,
+        p.cast,
+        { sides: 6 },
+      )
+    : null;
+  const own = joined(lamps, lug);
+  return joined(lobe(1), own, lobe(-1).flip("z"), own.copy().flip("z"));
 }
-
-const NAME: Label = print(9.6, 1.5, [
-  { disc: [0.86, 0.75, 0.68], fill: "#f3f1ea" },
-  { disc: [0.86, 0.75, 0.57], fill: "#1c1d20" },
-  { text: "喰", at: [0.86, 0.76], size: 0.82, fill: "#f3f1ea", weight: 900 },
-  { text: "丸喰解体工業", at: [5.45, 0.76], size: 1.24, fill: "#f3f1ea", weight: 900, wide: 1.04 },
-]);
 
 export function crown(k: Kit, p: Paints): Piece {
   const slab = k.hull(
@@ -396,16 +420,26 @@ export function crown(k: Kit, p: Paints): Piece {
       [back, 17.35, z],
       [front, 17.35, z],
     ]),
-    p.body,
+    p.pale,
     { bevel: 0.12, wear: 0.34, smooth: 40 },
   );
-  const board = k
-    .stamp(k.block(7.4, 1.16, 0.04, p.body, 0, 0), NAME)
-    .turn(0, -90, 0)
-    .at(-9.18, 18.2, 0);
+  skinned(k, slab, { face: "rear", fine: 44, frame: [-6, 17.35, 6, 19.4] }, (c) => [
+    c.text("丸喰", [-3.55, 18.22], 1.34, { fill: INK, wide: 1.16 }),
+    c.text("解体", [3.55, 18.22], 1.34, { fill: INK, wide: 1.16 }),
+    c.fill(
+      [
+        [-6, 17.35],
+        [6, 17.35],
+        [6, 17.5],
+        [-6, 17.5],
+      ],
+      RED,
+    ),
+    c.text("工業", [5.62, 17.95], 0.34, { fill: INK }),
+    c.rivets([-5.6, 19.1], [5.6, 19.1], 18),
+  ]);
   return joined(
     slab,
-    board,
     ...SIDES.map(
       (s) =>
         k.fine &&

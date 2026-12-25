@@ -136,8 +136,8 @@ const BLAST: Moves = {
   nod: "0:0 0.3:0.2 0.44:0 0.6:0.85 0.7:0.95 0.84:0 1.28:-0.05 1.36:0.2 1.95:0",
   jaw: "0:0 0.12:0.5 0.3:0.05:in 0.45:0.2 0.58:1.15:out 0.72:1.2 0.84:0.12:in 1.28:0.05 1.36:0.6 1.6:0.1 1.95:0",
   snout: "0:0 0.45:0 0.58:0.4 0.72:0.45 0.84:0 1.95:0",
-  tail: "0:0 0.26:0.3 0.5:0.8 0.57:0.9 0.66:-1.05:in 0.84:-0.62 1.0:-0.6 1.28:-0.4 1.95:0",
-  curl: "0:0 0.5:0.5 0.57:0.6 0.66:-0.3:in 0.9:0 1.95:0",
+  tail: "0:0 0.24:0.3 0.44:0.8 0.52:0.92 0.61:-1.05:in 0.84:-0.62 1.0:-0.6 1.28:-0.4 1.95:0",
+  curl: "0:0 0.44:0.5 0.52:0.6 0.61:-0.3:in 0.9:0 1.95:0",
   paws: "0:0 0.12:1.0:out 0.3:-0.6:in 0.42:-0.6 0.62:0.8 0.84:0.1 1.95:0",
   dig: "0:0 0.12:0.5 0.3:0.9:in 0.42:0.9 0.62:0 1.95:0",
   fins: "0:0 0.45:0 0.6:1.0:out 1.4:0.8 1.95:0",
@@ -165,10 +165,10 @@ const TUMBLE: Moves = {
 };
 
 const FLOORED: Moves = {
-  loose: "0:1 0.34:1 0.5:0 9:0",
+  loose: "0:1 0.16:1 0.34:0 9:0",
   x: "0:0 0.4:0 0.75:0",
-  y: "0:-6.4 0.06:-8.6:in 0.13:-7.6:out 0.2:-8.5:in 0.36:-8.2 0.52:-6.0 0.75:-1.0 0.9:0",
-  roll: "0:0.7 0.08:1.12:in 0.16:1.0 0.34:1.08 0.54:0.4 0.72:-0.08 0.9:0",
+  y: "0:-6.4 0.06:-8.6:in 0.13:-7.6:out 0.2:-8.5:in 0.42:-7.8 0.58:-4.8 0.76:-1.0 0.9:0",
+  roll: "0:0.7 0.08:1.12:in 0.16:1.0 0.26:1.04 0.46:0.36 0.7:-0.08 0.9:0",
   pitch: "0:0.1 0.12:-0.06 0.5:0.12 0.75:-0.08 0.9:0",
   neck: "0:-0.2 0.1:-0.7 0.34:-0.5 0.6:0.3 0.9:0",
   nod: "0:0 0.12:-0.5 0.4:0.2 0.9:0",
@@ -188,7 +188,7 @@ const RUIN: Moves = {
   nod: "0:0 0.14:0.9:out 0.6:0.5 1.12:-0.06:in 2.4:-0.04",
   cock: "0:0 0.5:0.2 1.12:0.1 1.6:0.24 2.4:0.26",
   jaw: "0:0 0.14:1.1:out 0.6:0.8 1.1:0.55 1.17:0.05:in 1.3:0.5:out 1.44:0.04:in 1.54:0.2:out 1.66:0.04:in 3:0.04",
-  tail: "0:0 0.14:0.6:out 0.5:0.4 1.0:-0.5:in 1.1:-0.42 2.4:-0.5",
+  tail: "0:0 0.14:0.6:out 0.5:0.4 1.0:-1.7:in 1.12:-1.4 1.4:-1.8 2.4:-1.9",
   curl: "0:0 0.3:0.3 1.05:-0.2:in 2.4:-0.2",
   paws: "0:0 0.2:1.3 0.9:-0.2 2.4:-0.7",
   fins: "0:0 0.9:-1.2 2.4:-1.6",
@@ -241,9 +241,19 @@ const RAMS = [
   ["hamL", "hamRodL"],
   ["calfR", "calfRodR"],
   ["calfL", "calfRodL"],
+  ["wagR", "wagRodR"],
+  ["wagL", "wagRodL"],
   ["bite", "biteRod"],
   ["throat", "throatRod"],
 ] as const;
+const FUSED = 1.3;
+const FUSES = [-0.46, -0.23, 0, 0.23, 0.46] as const;
+const CHARGES = [24, 48, 72, 95].flatMap((far, row) =>
+  Array.from({ length: row + 1 }, (_, i) => {
+    const across = (i + 0.5) / (row + 1) - 0.5;
+    return { far, turn: across * 0.98, at: FUSED + row * 0.055 + Math.abs(across) * 0.05 };
+  }),
+);
 const WHIMS = [
   [0, 0, 0],
   [0.7, 0.5, -0.5],
@@ -301,6 +311,7 @@ class Kaitai implements Motion {
   readonly #paws: readonly Paw[];
   readonly #look = new Vector3();
   readonly #near = new Vector3();
+  readonly #pits = [new Vector3(), new Vector3()] as const;
   #secs = 0;
   #scene: Scene = "calm";
   #at = 0;
@@ -314,6 +325,7 @@ class Kaitai implements Motion {
   #roll = 11;
   #tumble = 0;
   #aloft = false;
+  #high = 0;
 
   constructor(rig: Rig, effects: Effects) {
     this.#rig = rig;
@@ -365,6 +377,7 @@ class Kaitai implements Motion {
     this.#hands(posture, secs);
     this.#legs(stance, posture, steps, secs);
     for (const ram of this.#rams) ram.aim();
+    this.#stakes(stance);
     this.#hang(stance, secs);
     this.#cloth(speed);
     this.#breathes(stance, speed, secs);
@@ -412,8 +425,9 @@ class Kaitai implements Motion {
 
   #stepped(stance: Stance, secs: number): readonly Step[] {
     const { size, lift } = stance;
-    const flying = lift > 0.5 || this.#scene === "flung" || this.#scene === "down";
-    const yaw = this.#scene === "attack2" ? track(this.#at, DEEDS.attack2.get("yaw")!) : 0;
+    const scene = this.#scene;
+    const flying = lift > 0.5 || scene === "flung" || (scene === "down" && this.#at < 0.16);
+    const yaw = scene === "attack2" ? track(this.#at, DEEDS.attack2.get("yaw")!) : 0;
     const walker = { ...stance, face: stance.face + yaw };
     if (flying) {
       this.#aloft = true;
@@ -422,7 +436,7 @@ class Kaitai implements Motion {
     if (this.#aloft) {
       this.#aloft = false;
       this.#stride.stand(walker, size);
-      this.#sink.kick(-26);
+      if (scene !== "down") this.#sink.kick(-26);
     } else this.#stride.step(walker, size, secs);
     for (const step of this.#stride.steps) if (step.struck) this.#trod(stance, step);
     return this.#stride.steps;
@@ -463,7 +477,7 @@ class Kaitai implements Motion {
     const duty = clamp(0.68 - speed * 0.0076, 0.34, 0.66);
     const once = (phase - duty / 2) * TAU;
     const going = Math.min(1, run * 1.2);
-    pose.y = -0.5 + breath * 0.14 + proud * 0.7 - weak * 1.5;
+    pose.y = -0.5 + breath * 0.14 + proud * 1.0 - weak * 1.7;
     pose.y += going * (-1.0 - 0.8 * Math.cos(once * 2));
     pose.z = going * 0.75 * Math.cos(once);
     pose.pitch = -0.1 * run + going * 0.025 * Math.cos(once * 2 + 0.7);
@@ -471,17 +485,17 @@ class Kaitai implements Motion {
     pose.yaw = going * -0.12 * Math.cos(phase * TAU);
     pose.tilt = going * 0.075 * Math.cos(once);
     pose.waist = going * 0.17 * Math.cos(phase * TAU);
-    pose.bow = proud * 0.1 - weak * 0.08 + breath * 0.01;
-    pose.neck = proud * 0.2 - weak * 0.3 - run * 0.14;
+    pose.bow = proud * 0.13 - weak * 0.08 + breath * 0.01;
+    pose.neck = proud * 0.32 - weak * 0.34 - run * (0.14 + proud * 0.12);
     pose.neck += going * 0.11 * Math.sin(once * 2 + 0.4) + breath * 0.012;
-    pose.nape = -proud * 0.06;
+    pose.nape = -proud * 0.1;
     pose.nod = proud * 0.06 - weak * 0.12;
-    pose.tail = proud * 0.16 - weak * 0.14 + going * 0.06 * Math.cos(once * 2 + 1.6);
-    pose.curl = proud * 0.1 + going * 0.06 * Math.cos(once * 2 + 0.5);
+    pose.tail = proud * 0.3 - weak * 0.22 + going * 0.06 * Math.cos(once * 2 + 1.6);
+    pose.curl = proud * 0.2 + going * 0.06 * Math.cos(once * 2 + 0.5);
     pose.whip =
       going * 0.3 * Math.sin(phase * TAU + 0.5) + (1 - going) * 0.12 * Math.sin(this.#secs * 0.9);
-    pose.jaw = 0.05 + run * 0.14 + proud * (0.1 + 0.05 * breath);
-    pose.snout = proud * 0.05;
+    pose.jaw = 0.05 + run * 0.14 + proud * (0.26 + 0.08 * breath);
+    pose.snout = proud * 0.09;
     pose.paws = run * 0.45 + going * 0.12 * Math.sin(once * 2);
     pose.fins = proud;
     const ahead = (vx * Math.cos(face) + vz * Math.sin(face)) / stance.size;
@@ -525,7 +539,7 @@ class Kaitai implements Motion {
 
   #struggles(pose: Posture): void {
     const at = this.#secs;
-    pose.pitch += 0.25 + 0.1 * Math.sin(at * 17);
+    pose.pitch += 0.16 + 0.1 * Math.sin(at * 17);
     pose.roll += 0.16 * Math.sin(at * 13);
     pose.neck += 0.3 * Math.sin(at * 11);
     pose.look += 0.5 * Math.sin(at * 9);
@@ -533,7 +547,7 @@ class Kaitai implements Motion {
     pose.whip += 0.9 * Math.sin(at * 10);
     pose.tail += 0.4;
     pose.paws += 0.8 * Math.sin(at * 21);
-    pose.y += 1.2;
+    pose.y -= 1.6 + 0.6 * Math.sin(at * 14);
   }
 
   #scans(stance: Stance, pose: Posture, free: number, secs: number): void {
@@ -722,8 +736,8 @@ class Kaitai implements Motion {
       }
       if (lift > 0.5 || scene === "flung" || scene === "down" || pose.loose > 0) {
         const air = this.#aerial(scene, i);
-        const loose = scene === "leap" ? 1 : pose.loose;
-        at.lerp(air.at, scene === "leap" ? 1 : loose);
+        const loose = scene === "leap" || (scene === "held" && lift > 0.5) ? 1 : pose.loose;
+        at.lerp(air.at, loose);
         yaw *= 1 - loose;
         heel = mix(heel, air.heel, loose);
         fold = mix(fold, air.fold, loose);
@@ -852,6 +866,60 @@ class Kaitai implements Motion {
     this.#sink.kick(-14);
   }
 
+  #stakes(stance: Stance): void {
+    const live = this.#scene === "ult" && this.#at > 0.05 && this.#at < FUSED;
+    this.#pits.forEach((pit, i) => {
+      const bone = this.#rig.bones[i ? "stakeL" : "stakeR"]!;
+      bone.scale.setScalar(live ? clamp((this.#at - 0.05) * 14, 0.0001, 1) : 0.0001);
+      if (!live) return;
+      if (this.#at < 0.3) {
+        const { at } = this.#rig.place(i ? "bucketL" : "bucketR");
+        pit.set(at.x + 0.2, Math.max(0, at.y - 2.6), at.z);
+      } else pit.y = 0;
+      bone.position.copy(pit);
+      bone.rotation.set(i ? -0.08 : 0.06, 0, -0.1);
+    });
+    if (this.#scene === "ult") this.#blasts(stance);
+  }
+
+  #blasts({ x, z, face, size }: Stance): void {
+    const spot = (far: number, turn: number) =>
+      [x + Math.cos(face + turn) * far, z + Math.sin(face + turn) * far] as const;
+    const run = (this.#at - 0.8) / (FUSED - 0.85);
+    if (run > 0 && run < 1 && this.#at > this.#was)
+      for (const turn of FUSES) {
+        const [sx, sz] = spot(mix(11 * size, 100, run), turn);
+        this.#effects.sparks({
+          x: sx,
+          y: 0.8,
+          z: sz,
+          dirY: 1,
+          spread: 0.7,
+          speed: 17,
+          count: 3,
+          size: 1.5,
+        });
+      }
+    CHARGES.forEach(({ far, turn, at }, i) => {
+      if (!this.#hits(at)) return;
+      const [cx, cz] = spot(far, turn);
+      this.#effects.fire({ x: cx, y: 3, z: cz, size: 9 + (i % 3) * 1.5, secs: 1 });
+      this.#effects.rubble({
+        x: cx,
+        y: 1,
+        z: cz,
+        dirY: 1.2,
+        spread: 0.7,
+        speed: 38,
+        count: 12,
+        size: 1.4,
+      });
+      if (i % 2 === 0) this.#effects.puff({ x: cx, y: 4, z: cz, size: 16, driftY: 12, secs: 2.6 });
+      this.#effects.scar({ x: cx, z: cz, size: 12, kind: "scorch" });
+      this.#effects.thud(cx, cz, 1.6);
+    });
+  }
+
   #hang(stance: Stance, secs: number): void {
     const { bones, object } = this.#rig;
     const { size } = stance;
@@ -865,10 +933,21 @@ class Kaitai implements Motion {
     level(this.#rig, "chain", turn);
     bones.chain!.scale.y = clamp(far / long, 0.4, 1.05);
     bones.ball!.scale.y = 1 / bones.chain!.scale.y;
+    this.#pounds(stance, at, secs);
     if (this.#scene === "attack2" && this.#at > 0.12 && this.#at < 0.46)
       this.#effects.trail(this.#ball, at, 3.2 * size, "dust");
     if (this.#scene === "b" && this.#at > 0.3 && this.#at < 1.5)
       this.#effects.trail(this.#ball, at, 3 * size, "dust");
+  }
+
+  #pounds(stance: Stance, at: Vector3, secs: number): void {
+    if (secs <= 0) return;
+    const { size } = stance;
+    const floor = 2 * size;
+    const fell = (this.#high - at.y) / secs / size;
+    if (this.#high > floor && at.y <= floor && fell > 24)
+      this.#stamps(stance, at, clamp(fell * 0.09, 5, 11) * size);
+    this.#high = at.y;
   }
 
   #cloth(speed: number): void {
@@ -915,7 +994,6 @@ class Kaitai implements Motion {
     } else if (this.#scene === "ult") {
       if (this.#hits(0.3))
         for (const name of ["fistR", "fistL"]) this.#stamps(stance, spot(name), 7 * size);
-      if (this.#hits(0.77)) this.#stamps(stance, spot("tail"), 11 * size);
       if (this.#hits(1.32))
         for (const { at } of this.#stride.steps) this.#stamps(stance, at, 9 * size);
     } else if (this.#scene === "down") {

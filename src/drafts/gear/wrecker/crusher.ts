@@ -1,14 +1,24 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
 import type { Label } from "#/label/index.ts";
+import { skinned, YELLOW } from "./livery.ts";
 import type { Paints } from "./paints.ts";
-import { bars, bolted, boss, drum, print, rolled, SIDES } from "./parts.ts";
+import { bars, bolted, drum, print, rolled, SIDES, studs } from "./parts.ts";
 
 export const HINGE = { upper: [3.3, 0.1, 0], jaw: [2.6, -2.1, 0] } as const;
 export const BITE = { head: [1.25, 1.35, 0], jaw: [0.95, -3.2, 0] } as const;
 export const BITE_WIDE = 2.05;
 
-function tooth(k: Kit, p: Paints, long: number, thick: number, rake: number): Piece {
+type Quad = readonly [number, number, number, number];
+
+const box = (x: number, [high, low, near, far]: Quad): V3[] => [
+  [x, high, far],
+  [x, high, near],
+  [x, low, near],
+  [x, low, far],
+];
+
+function tooth(k: Kit, p: Paints, long: number, thick: number, rake: number, held = true): Piece {
   const t = thick / 2;
   const ring = (y: number, half: number, deep: number, shift: number): V3[] => [
     [shift + deep, y, half],
@@ -16,27 +26,19 @@ function tooth(k: Kit, p: Paints, long: number, thick: number, rake: number): Pi
     [shift - deep, y, -half],
     [shift - deep, y, half],
   ];
-  const spike = k.hull(
-    [
-      ring(0.05, t * 0.86, t * 1.15, 0),
-      ring(-long * 0.55, t * 0.62, t * 0.82, -rake * 0.35),
-      ring(-long, t * 0.16, t * 0.2, -rake),
-    ],
-    p.worn,
-    { bevel: 0.04, wear: 0, smooth: 20 },
-  );
   if (!k.fine)
-    return k.loft([ring(0.05, t, t * 1.15, 0), ring(-long, t * 0.2, t * 0.2, -rake)], p.worn);
+    return k.loft([ring(0.05, t, t * 1.15, 0), ring(-long, t * 0.2, t * 0.2, -rake)], p.fang);
   return joined(
-    spike,
     k.hull(
-      [ring(0.32, t * 1.15, t * 1.5, 0.03), ring(-long * 0.22, t * 1.05, t * 1.32, 0)],
-      p.cast,
-      {
-        bevel: 0,
-        wear: 0,
-      },
+      [
+        ring(0.05, t * 0.9, t * 1.2, 0),
+        ring(-long * 0.55, t * 0.66, t * 0.86, -rake * 0.3),
+        ring(-long, t * 0.14, t * 0.18, -rake),
+      ],
+      p.fang,
+      { bevel: 0.05, wear: 0, smooth: 20 },
     ),
+    held && k.block(thick * 1.5, 0.46, thick * 1.3, p.cast, 0, 0).at(0.02, 0.16, 0),
   );
 }
 
@@ -51,121 +53,208 @@ interface Rung {
 }
 
 const SNOUT: readonly Rung[] = [
-  { x: 2.3, top: 1.35, roof: 0.85, brow: 0.7, cheek: 1.3, gum: -0.75, lip: 1.25 },
-  { x: 4.3, top: 1.8, roof: 0.9, brow: 1.0, cheek: 1.55, gum: -0.35, lip: 1.5 },
-  { x: 6.3, top: 1.5, roof: 0.78, brow: 0.7, cheek: 1.4, gum: -0.55, lip: 1.4 },
-  { x: 8.1, top: 0.85, roof: 0.62, brow: 0.15, cheek: 1.15, gum: -0.95, lip: 1.15 },
-  { x: 9.3, top: 0.05, roof: 0.5, brow: -0.45, cheek: 0.88, gum: -1.2, lip: 0.88 },
-  { x: 9.75, top: -0.5, roof: 0.36, brow: -0.8, cheek: 0.62, gum: -1.3, lip: 0.62 },
+  { x: 2.4, top: 1.5, roof: 0.85, brow: 0.8, cheek: 1.35, gum: -0.6, lip: 1.3 },
+  { x: 4.2, top: 1.95, roof: 0.95, brow: 1.0, cheek: 1.6, gum: -0.2, lip: 1.55 },
+  { x: 5.8, top: 1.7, roof: 0.86, brow: 0.75, cheek: 1.55, gum: -0.5, lip: 1.52 },
+  { x: 7.4, top: 1.2, roof: 0.74, brow: 0.35, cheek: 1.36, gum: -0.85, lip: 1.34 },
+  { x: 8.8, top: 0.55, roof: 0.6, brow: -0.1, cheek: 1.12, gum: -0.95, lip: 1.1 },
+  { x: 9.7, top: -0.1, roof: 0.48, brow: -0.55, cheek: 0.9, gum: -1.15, lip: 0.88 },
+  { x: 10.15, top: -0.75, roof: 0.34, brow: -0.95, cheek: 0.66, gum: -1.5, lip: 0.64 },
 ];
 
+function rungAt(x: number): Rung {
+  const found = SNOUT.findIndex((each) => each.x >= x);
+  const at = Math.max(1, found < 0 ? SNOUT.length - 1 : found);
+  const [a, b] = [SNOUT[at - 1]!, SNOUT[at]!];
+  const share = (x - a.x) / (b.x - a.x);
+  const mix = (key: keyof Rung) => a[key] + (b[key] - a[key]) * share;
+  return {
+    x,
+    top: mix("top"),
+    roof: mix("roof"),
+    brow: mix("brow"),
+    cheek: mix("cheek"),
+    gum: mix("gum"),
+    lip: mix("lip"),
+  };
+}
+
+function shell(k: Kit, stops: readonly number[], swell: number, paint: number): Piece {
+  return k.hull(
+    stops.map((x): V3[] => {
+      const { top, roof, brow, cheek, gum, lip } = rungAt(x);
+      return [
+        [x, top + swell, roof],
+        [x, top + swell, -roof],
+        [x, brow, -cheek - swell],
+        [x, gum, -lip - swell],
+        [x, gum, lip + swell],
+        [x, brow, cheek + swell],
+      ];
+    }),
+    paint,
+    { bevel: 0.1, wear: 0.2, smooth: 24 },
+  );
+}
+
 const UPPER_TEETH = [
-  [4.75, 0.7, 0.34],
-  [5.6, 1.0, 0.4],
-  [6.5, 1.35, 0.46],
-  [7.45, 1.6, 0.5],
-  [8.35, 1.3, 0.44],
+  [4.5, 0.75, 0.42, 0.25],
+  [5.35, 1.15, 0.5, 0.34],
+  [6.35, 1.6, 0.58, 0.42],
+  [7.4, 1.3, 0.54, 0.4],
+  [8.35, 1.45, 0.5, 0.3],
 ] as const;
 
-const lerpRung = (x: number, key: "gum" | "lip"): number => {
-  const at = Math.max(
-    1,
-    SNOUT.findIndex((each) => each.x >= x),
-  );
-  const [a, b] = [SNOUT[at - 1]!, SNOUT[at]!];
-  return a[key] + ((b[key] - a[key]) * (x - a.x)) / (b.x - a.x);
-};
+const FANGS = [
+  [9.45, -0.66, 1.2, 0.46],
+  [9.95, -0.24, 0.95, 0.4],
+  [9.95, 0.26, 1.35, 0.42],
+  [9.45, 0.66, 0.6, 0.44],
+] as const;
 
-export function snout(k: Kit, p: Paints): Piece {
-  const skin = k.hull(
-    SNOUT.map(({ x, top, roof, brow, cheek, gum, lip }): V3[] => [
-      [x, top, roof],
-      [x, top, -roof],
-      [x, brow, -cheek],
-      [x, gum, -lip],
-      [x, gum, lip],
-      [x, brow, cheek],
-    ]),
+const WINDOW: readonly P2[] = [
+  [3.35, 1.02],
+  [5.75, 0.62],
+  [5.35, 0.1],
+  [4.15, 0.14],
+];
+
+function windows(k: Kit, p: Paints): Piece {
+  const [cx, cy] = [4.65, 0.5];
+  const frame = WINDOW.map(([x, y]): P2 => [cx + (x - cx) * 1.28, cy + (y - cy) * 1.55]);
+  const one = joined(
+    k.prism(WINDOW, 0.05, p.void, { bevel: 0, wear: 0 }),
+    k.prism(frame, 0.12, p.cast, { bevel: 0.03, wear: 0, holes: [WINDOW] }).at(0, 0, 0.04),
+    k.rod([3.7, 0.62, 0.0], [5.4, 0.36, 0.0], 0.13, p.chrome, 8),
+    k.rod([3.5, 0.65, 0.0], [4.6, 0.49, 0.0], 0.2, p.frame, 8),
+  ).at(0, 0, 1.76);
+  return joined(one, one.copy().flip("z"));
+}
+
+function lips(k: Kit, p: Paints): Piece {
+  const rail = k.hull(
+    [3.5, 4.4, 5.8, 7.4, 8.9, 9.6].map((x) => {
+      const { gum, lip } = rungAt(x);
+      return box(x, [gum + 0.34, gum - 0.22, lip - 0.42, lip + 0.2]);
+    }),
     p.worn,
-    { bevel: 0.1, wear: 0.26, smooth: 32 },
+    { bevel: 0.06, wear: 0.1, smooth: 24 },
   );
-  const teeth = UPPER_TEETH.flatMap(([x, long, thick]) =>
-    SIDES.map((s) =>
-      tooth(k, p, long, thick, 0.3).at(
-        x,
-        lerpRung(x, "gum") - 0.02,
-        s * (lerpRung(x, "lip") - 0.2),
-      ),
+  skinned(k, rail, { fine: 36 }, (c) => c.beads([3.6, -0.1], [9.4, -0.9], 17, 0.42));
+  return joined(rail, rail.copy().flip("z"));
+}
+
+const SPIKES = [
+  [4.1, 1.12],
+  [5.35, 0.95],
+  [6.5, 0.85],
+  [7.6, 0.74],
+  [8.6, 0.62],
+  [9.4, 0.5],
+] as const;
+
+function spikes(k: Kit, p: Paints): Piece {
+  return joined(
+    ...SPIKES.map(([x, size]) =>
+      k
+        .prism(
+          [
+            [-0.62, -0.3],
+            [0.62, -0.3],
+            [0.5, 0.04],
+            [-0.5, 0.62],
+            [-0.66, 0.2],
+          ],
+          0.56,
+          p.cast,
+          { bevel: 0.05, wear: 0.08 },
+        )
+        .grow(size)
+        .turn(0, 0, -24)
+        .at(x, rungAt(x).top + 0.16, 0),
     ),
   );
-  const fangs = [
-    [9.35, -0.62, 1.05],
-    [9.72, -0.22, 1.3],
-    [9.72, 0.22, 1.15],
-    [9.35, 0.62, 1.1],
-  ] as const;
-  const cutter = SIDES.map((s) =>
-    joined(
-      k.block(1.5, 0.42, 0.26, p.chrome, 0.03, 0),
-      ...[-0.45, 0, 0.45].map((x) => k.fine && drum(k, 0.09, 0.34, p.frame, 6).at(x, 0, 0)),
-    ).at(3.7, -0.72, s * 0.95),
+}
+
+export function snout(k: Kit, p: Paints): Piece {
+  const pivot = drum(k, 0.78, 3.9, p.cast, 16).at(...HINGE.upper);
+  const teeth = joined(
+    ...UPPER_TEETH.flatMap(([x, long, thick, rake], i) => {
+      const { gum, lip } = rungAt(x);
+      return SIDES.map((s) =>
+        i === 3 && s > 0
+          ? tooth(k, p, 0.5, thick, 0).at(x, gum - 0.16, s * (lip - 0.12))
+          : tooth(k, p, long, thick, rake).at(x, gum - 0.16, s * (lip - 0.12)),
+      );
+    }),
+    ...FANGS.map(([x, z, long, thick]) =>
+      tooth(k, p, long, thick, 0.12, false).at(x, rungAt(x).gum - 0.02, z),
+    ),
   );
-  const ridge = k.hull(
-    [
-      [3.4, 1.72, 0.42],
-      [4.4, 2.05, 0.45],
-      [6.3, 1.72, 0.4],
-      [8.1, 1.05, 0.34],
-      [8.9, 0.5, 0.26],
-    ].map(([x = 0, y = 0, z = 0]): V3[] => [
-      [x, y, z],
-      [x, y, -z],
-      [x, y - 0.5, -z - 0.12],
-      [x, y - 0.5, z + 0.12],
-    ]),
-    p.body,
-    { bevel: 0.06, wear: 0.14 },
-  );
-  const plates = SIDES.map((s) =>
-    k
-      .prism(
-        [
-          [3.2, 0.95],
-          [5.1, 0.85],
-          [7.4, 0.3],
-          [7.1, -0.28],
-          [5.2, 0.0],
-          [3.4, 0.05],
-        ],
-        0.12,
-        p.cast,
-        { bevel: 0.04, wear: 0.1 },
-      )
-      .turn(0, s * 5.5, 0)
-      .at(0, 0, s * 2.0),
-  );
+  if (!k.fine)
+    return joined(
+      shell(k, [2.4, 4.2, 7.3], 0.12, p.body),
+      shell(k, [7.3, 9.4, 10.15], 0.04, p.worn),
+      teeth,
+      pivot,
+    );
+  const rear = skinned(k, shell(k, [2.4, 4.2, 5.15], 0.18, p.body), {}, (c) => [
+    c.rivets([3.0, 0.95], [5.0, 0.9], 6),
+    c.seam([2.5, 0.1], [3.3, 0.02], [3.6, -0.3]),
+  ]);
+  const middle = skinned(k, shell(k, [4.95, 6.1, 7.25], 0.1, p.body), {}, (c) => [
+    c.rivets([6.95, 0.6], [6.95, -0.45], 4),
+    c.seam([5.95, 0.7], [6.35, -0.6]),
+    c.tape([6.4, 0.18], [7.3, -0.1], 0.26),
+  ]);
+  const front = skinned(k, shell(k, [7.05, 8.0, 8.95], 0.03, p.body), {}, (c) => [
+    c.rivets([8.7, 0.02], [8.7, -0.7], 3),
+    c.tape([7.0, 0.05], [8.6, -0.42], 0.26),
+  ]);
+  const nose = skinned(k, shell(k, [8.75, 9.5, 10.15], 0.1, p.worn), {}, (c) => [
+    c.beads([9.0, -0.72], [10.1, -1.1], 6, 0.36),
+    c.rivets([8.95, 0.25], [8.95, -0.7], 4),
+  ]);
+  const slit: P2[] = [
+    [-0.44, -0.1],
+    [0.16, -0.17],
+    [0.42, 0.06],
+    [0.1, 0.16],
+    [-0.36, 0.1],
+  ];
   const nostrils = SIDES.map((s) =>
-    joined(drum(k, 0.2, 0.3, p.frame, 10), k.fine && drum(k, 0.11, 0.36, p.void, 8))
-      .turn(0, 60, 0)
-      .at(9.0, 0.35, s * 0.42),
+    joined(
+      k.prism(slit, 0.3, p.void, { bevel: 0, wear: 0 }),
+      k.prism(
+        slit.map(([x, y]): P2 => [x * 1.35, y * 1.9 + 0.02]),
+        0.2,
+        p.cast,
+        { bevel: 0.03, wear: 0, holes: [slit] },
+      ),
+    )
+      .turn(0, 0, -30)
+      .turn(0, s * 17, 0)
+      .at(9.3, -0.28, s * 1.0),
   );
   return joined(
-    skin,
-    ridge,
-    ...plates,
-    ...teeth,
-    ...fangs.map(([x, z, long]) => tooth(k, p, long, 0.36, 0.16).at(x, -1.22, z)),
-    ...cutter,
+    rear,
+    middle,
+    front,
+    nose,
     ...nostrils,
-    boss(k, p, 0.78, 3.7, p.cast).at(...HINGE.upper),
+    windows(k, p),
+    lips(k, p),
+    spikes(k, p),
+    teeth,
+    pivot,
   );
 }
 
 const LOWER_TEETH = [
-  [5.2, 0.65, 0.32],
-  [6.1, 0.85, 0.36],
-  [7.0, 1.0, 0.4],
-  [7.9, 0.9, 0.38],
+  [5.0, 0.7, 0.42],
+  [5.95, 1.05, 0.48],
+  [6.95, 0.85, 0.44],
+  [7.95, 1.1, 0.44],
 ] as const;
 
 interface Ply {
@@ -177,190 +266,310 @@ interface Ply {
 }
 
 const DENTARY: readonly Ply[] = [
-  { x: 0.7, high: -2.75, low: -3.6, z: 1.3, thick: 0.42 },
-  { x: 1.7, high: -1.75, low: -4.05, z: 1.32, thick: 0.46 },
-  { x: 3.2, high: -1.45, low: -4.35, z: 1.32, thick: 0.52 },
-  { x: 4.6, high: -2.0, low: -4.15, z: 1.28, thick: 0.52 },
-  { x: 6.6, high: -2.3, low: -3.75, z: 1.12, thick: 0.5 },
-  { x: 8.3, high: -2.3, low: -3.35, z: 0.9, thick: 0.46 },
-  { x: 9.0, high: -2.4, low: -3.05, z: 0.72, thick: 0.42 },
+  { x: 0.6, high: -2.7, low: -3.7, z: 1.34, thick: 0.42 },
+  { x: 1.7, high: -1.7, low: -4.2, z: 1.36, thick: 0.46 },
+  { x: 3.3, high: -1.4, low: -4.45, z: 1.36, thick: 0.5 },
+  { x: 4.7, high: -2.05, low: -4.05, z: 1.32, thick: 0.5 },
+  { x: 7.0, high: -2.4, low: -3.75, z: 1.16, thick: 0.48 },
+  { x: 8.6, high: -2.4, low: -3.65, z: 0.94, thick: 0.44 },
+  { x: 9.3, high: -2.45, low: -3.35, z: 0.78, thick: 0.4 },
 ];
 
-export function mandible(k: Kit, p: Paints): Piece {
-  const side = k.hull(
-    DENTARY.map(({ x, high, low, z, thick }): V3[] => [
-      [x, high, z + thick / 2],
-      [x, high, z - thick / 2],
-      [x, low, z - thick / 2 - 0.1],
-      [x, low, z + thick / 2 - 0.1],
-    ]),
-    p.worn,
-    { bevel: 0.09, wear: 0.24, smooth: 32 },
+const plyAt = (x: number): Ply => {
+  const at = Math.max(
+    1,
+    DENTARY.findIndex((each) => each.x >= x),
   );
-  const chin = k.hull(
-    [-0.9, 0.9].map((z): V3[] => [
-      [9.05, -2.35, z],
-      [9.35, -2.7, z],
-      [8.95, -3.2, z],
-      [8.0, -3.45, z],
-      [7.9, -2.6, z],
-    ]),
-    p.worn,
-    { bevel: 0.09, wear: 0.2 },
+  const [a, b] = [DENTARY[at - 1]!, DENTARY[at]!];
+  const mix = (key: keyof Ply) => a[key] + ((b[key] - a[key]) * (x - a.x)) / (b.x - a.x);
+  return { x, high: mix("high"), low: mix("low"), z: mix("z"), thick: mix("thick") };
+};
+
+function dentary(k: Kit, p: Paints, side: 1 | -1): Piece {
+  const flank = k.hull(
+    DENTARY.map(({ x, high, low, z, thick }) =>
+      box(x, [high, low, z - thick / 2, z + thick / 2]).map(([a, y, w]): V3 => [
+        a,
+        y,
+        y === low ? w - 0.14 : w,
+      ]),
+    ),
+    p.body,
+    { bevel: 0.09, wear: 0.22, smooth: 24 },
   );
-  const teeth = LOWER_TEETH.flatMap(([x, long, thick]) =>
-    SIDES.map((s) => {
-      const share = (x - 4.6) / 3.7;
-      return tooth(k, p, long, thick, 0.2)
-        .flip("y")
-        .at(x, -2.05 - share * 0.24, s * (1.27 - share * 0.36));
+  skinned(k, flank, { side, fine: 36, frame: [0.6, -4.45, 9.3, -1.4] }, (c) => [
+    c.tape([3.9, -3.75], [8.9, -3.3], 0.52, 0.72),
+    c.seam([4.35, -2.2], [4.0, -4.3]),
+    c.seam([6.6, -2.7], [6.6, -3.2]),
+    c.text("挟まれ注意", [5.55, -2.86], 0.34, { fill: YELLOW }),
+    c.rivets([4.65, -2.5], [4.5, -3.55], 4),
+    c.rivets([8.75, -2.75], [8.75, -3.25], 2),
+  ]);
+  const rail = k.hull(
+    [4.3, 5.2, 7.0, 8.6, 9.2].map((x) => {
+      const { high, z } = plyAt(x);
+      return box(x, [high + 0.14, high - 0.32, z - 0.34, z + 0.32]);
     }),
+    p.worn,
+    { bevel: 0.05, wear: 0.08, smooth: 24 },
   );
-  const front = [-0.5, 0, 0.5].map((z, i) =>
-    tooth(k, p, [0.95, 1.15, 0.9][i]!, 0.36, 0.05).flip("y").at(9.0, -2.42, z),
+  const teeth = LOWER_TEETH.map(([x, long, thick], i) => {
+    const { high, z } = plyAt(x);
+    const size = i === 1 && side < 0 ? 0.45 : long;
+    return tooth(k, p, size, thick, 0.22)
+      .flip("y")
+      .at(x, high + 0.1, z - 0.02);
+  });
+  return joined(flank, k.fine && rail, ...teeth);
+}
+
+export function mandible(k: Kit, p: Paints): Piece {
+  const chin = k.hull(
+    [-0.98, 0.98].map((z): V3[] => [
+      [9.2, -2.35, z],
+      [9.75, -2.75, z],
+      [9.35, -3.5, z],
+      [8.4, -3.85, z],
+      [8.2, -2.7, z],
+    ]),
+    p.worn,
+    { bevel: 0.1, wear: 0.2 },
   );
-  const ties = [4.2, 5.6, 7.0].map((x, i) =>
-    k.block(0.5, 0.42, 2.3 - i * 0.26, p.cast, 0.05, 0).at(x, -3.5 + i * 0.16, 0),
+  const front = [-0.58, 0, 0.55].map((z, i) =>
+    tooth(k, p, [1.1, 0.7, 1.35][i]!, 0.44, -0.12).flip("y").at(9.3, -2.42, z),
   );
-  const strakes = [-0.45, 0.45].map((z) =>
-    k.block(4.4, 0.2, 0.22, p.cast, 0.03, 0).turn(0, 0, 4).at(5.7, -3.15, z),
+  const floor = k.hull(
+    [box(4.3, [-3.3, -3.8, -1.1, 1.1]), box(8.4, [-3.1, -3.5, -0.75, 0.75])],
+    p.cast,
+    { bevel: 0.05, wear: 0.1 },
   );
-  const cutter = SIDES.map((s) =>
-    k.block(1.4, 0.4, 0.26, p.chrome, 0.03, 0).at(3.9, -1.65, s * 0.98),
+  const hinge = k.hull(
+    [box(0.35, [-3.0, -3.55, -1.5, 1.5]), box(1.9, [-2.6, -3.75, -1.5, 1.5])],
+    p.cast,
   );
   const cheek = SIDES.map((s) =>
     k
       .prism(
         [
-          [1.5, -2.4],
-          [3.4, -2.2],
-          [5.4, -2.75],
-          [5.0, -3.6],
-          [3.2, -3.9],
-          [1.6, -3.55],
+          [0.5, -2.75],
+          [1.7, -1.55],
+          [3.2, -1.3],
+          [4.1, -1.9],
+          [3.9, -3.1],
+          [2.6, -4.0],
+          [1.2, -3.8],
         ],
-        0.14,
+        0.2,
         p.cast,
-        { bevel: 0.04, wear: 0.1 },
+        {
+          bevel: 0.05,
+          wear: 0.1,
+          holes: [
+            [
+              [2.7, -3.0],
+              [3.4, -2.75],
+              [3.3, -3.2],
+              [2.6, -3.55],
+            ],
+          ],
+        },
       )
-      .at(0, 0, s * 1.6),
+      .at(0, 0, s * 1.66),
   );
   return joined(
-    side,
-    side.copy().flip("z"),
+    dentary(k, p, 1),
+    dentary(k, p, -1).flip("z"),
     chin,
-    ...teeth,
     ...front,
-    ...ties,
-    ...strakes,
-    ...cutter,
-    ...cheek,
-    boss(k, p, 0.86, 3.6, p.cast).at(...HINGE.jaw),
+    floor,
+    hinge,
+    ...(k.fine ? cheek : []),
+    k.fine && crumbs(k, p),
+    drum(k, 0.86, 3.75, p.cast, 16).at(...HINGE.jaw),
     drum(k, 0.3, BITE_WIDE * 2 + 0.7, p.frame, 12).at(...BITE.jaw),
-    k.hull(
+  );
+}
+
+function crumbs(k: Kit, p: Paints): Piece {
+  const lump = k.loft(
+    [
       [
-        [0.35, -3.0, -3.55],
-        [1.9, -2.6, -3.75],
-      ].map(([x = 0, high = 0, low = 0]): V3[] => [
-        [x, high, 1.5],
-        [x, high, -1.5],
-        [x, low, -1.5],
-        [x, low, 1.5],
-      ]),
-      p.cast,
+        [-0.5, 0.2, 0.3],
+        [-0.45, 0.3, -0.2],
+        [-0.55, -0.25, -0.3],
+        [-0.4, -0.2, 0.35],
+      ],
+      [
+        [0.1, 0.42, 0.45],
+        [0.05, 0.36, -0.42],
+        [0.12, -0.4, -0.35],
+        [0.0, -0.36, 0.4],
+      ],
+      [
+        [0.55, 0.1, 0.2],
+        [0.6, 0.15, -0.25],
+        [0.5, -0.25, -0.2],
+        [0.52, -0.2, 0.3],
+      ],
+    ],
+    p.concrete,
+    { smooth: 5 },
+  );
+  return joined(
+    lump.turn(20, 35, 10).at(6.4, -2.75, 0.35),
+    k.tube(
+      [
+        [6.2, -2.7, 0.3],
+        [6.5, -2.0, 1.0],
+        [6.5, -1.75, 1.7],
+        [6.3, -2.5, 2.25],
+        [5.9, -3.4, 2.4],
+      ],
+      0.07,
+      p.rust,
+      { sides: 5 },
+    ),
+    k.tube(
+      [
+        [6.6, -2.7, 0.2],
+        [7.2, -2.1, -0.6],
+        [7.5, -1.9, -1.5],
+        [7.9, -2.3, -2.3],
+      ],
+      0.07,
+      p.rust,
+      { sides: 5 },
     ),
   );
 }
 
+const BROW = [
+  [0.2, 5.0, 1.75, 0.75, 2.4],
+  [1.35, 5.15, 1.95, 0.95, 3.0],
+  [2.6, 4.75, 2.45, 0.9, 3.0],
+  [3.75, 3.9, 2.95, 0.6, 2.2],
+] as const;
+
 function brow(k: Kit, p: Paints, side: 1 | -1): Piece {
-  const rows = [
-    [0.45, 5.55, 1.98, 0.62, 1.7],
-    [1.6, 5.4, 2.3, 0.66, 2.3],
-    [2.8, 4.95, 2.78, 0.56, 2.5],
-    [3.85, 4.15, 3.0, 0.4, 2.0],
-  ] as const;
-  return k.hull(
-    rows.map(([z, x, y, high, deep]): V3[] => [
+  const visor = k.hull(
+    BROW.map(([z, x, y, high, deep]): V3[] => [
       [x, y, side * z],
-      [x - deep, y + high * 0.75, side * z],
-      [x - deep, y + high * 0.35, side * z],
-      [x - 0.14, y - high * 0.55, side * z],
+      [x - 0.55, y + high * 0.42, side * z],
+      [x - deep, y + high * 0.5, side * z],
+      [x - deep, y - high * 0.1, side * z],
+      [x - 0.75, y - high * 0.42, side * z],
+      [x - 0.08, y - high * 0.42, side * z],
     ]),
     p.body,
-    { bevel: 0.07, wear: 0.16, smooth: 30 },
+    { bevel: 0.08, wear: 0.2, smooth: 24 },
   );
+  const horn = k
+    .prism(
+      [
+        [0.75, -0.2],
+        [0.55, 0.45],
+        [-0.15, 0.95],
+        [-1.15, 1.35],
+        [-0.55, 0.65],
+        [-0.65, -0.2],
+      ],
+      0.34,
+      p.worn,
+      { bevel: 0.05, wear: 0.1 },
+    )
+    .turn(side * 12, 0, 0)
+    .at(3.3, 2.75, side * 2.3);
+  const bolts = k.bolts(
+    [
+      [4.5, 2.16, side * 0.75],
+      [4.5, 2.42, side * 1.65],
+      [4.06, 2.82, side * 2.8],
+    ],
+    0.11,
+    0.1,
+    p.cast,
+  );
+  return joined(visor, horn, bolts);
 }
 
 export function skull(k: Kit, p: Paints): Piece {
   const cheek: P2[] = [
-    [0.6, 1.5],
-    [1.4, 2.5],
-    [3.3, 2.35],
-    [4.3, 1.1],
-    [4.1, -0.5],
-    [3.6, -1.3],
-    [3.4, -2.7],
-    [2.6, -3.1],
-    [1.8, -2.6],
-    [1.2, -1.1],
-    [0.5, -0.7],
+    [0.5, 1.4],
+    [1.4, 2.4],
+    [3.3, 2.2],
+    [4.2, 1.1],
+    [4.15, -0.35],
+    [3.6, -0.95],
+    [3.55, -2.4],
+    [2.9, -3.05],
+    [2.1, -2.9],
+    [1.55, -2.0],
+    [1.3, -0.9],
+    [0.4, -0.5],
+  ];
+  const gapes: P2[] = [
+    [1.3, 1.15],
+    [2.4, 1.2],
+    [2.2, 0.25],
+    [1.45, 0.1],
   ];
   const plates = SIDES.map((s) =>
-    k.prism(cheek, 0.32, p.body, { bevel: 0.07, wear: 0.18 }).at(0, 0, s * 1.76),
+    k
+      .prism(cheek, 0.36, p.body, { bevel: 0.08, wear: 0.2, holes: k.fine ? [gapes] : [] })
+      .at(0, 0, s * 1.8),
   );
-  const box = k.hull(
-    (
-      [
-        [0.35, 1.1, -1.0, 1.05],
-        [1.2, 2.2, -1.6, 1.6],
-        [2.5, 2.2, -1.7, 1.6],
-      ] as const
-    ).map(([x, high, low, half]): V3[] => [
-      [x, high, half * 0.8],
-      [x, high, -half * 0.8],
-      [x, low, -half],
-      [x, low, half],
-    ]),
+  const case_ = k.hull(
+    [
+      box(0.35, [1.1, -1.0, -0.95, 0.95]),
+      box(1.2, [2.0, -1.6, -1.5, 1.5]),
+      box(2.5, [2.0, -1.7, -1.5, 1.5]),
+    ],
     p.deep,
   );
-  const ring = joined(
-    rolled(
-      k,
-      [
-        [0, -0.25],
-        [1.3, -0.25],
-        [1.3, 0.05],
-        [1.12, 0.1],
-        [1.12, 0.35],
-        [1.36, 0.4],
-        [1.36, 0.66],
-        [0, 0.66],
-      ],
-      p.cast,
-      24,
-    ),
-    bolted(k, 1.22, 14, 0.09, p.frame)?.turn(0, -90, 0).at(-0.26, 0, 0),
+  const flange: P2[] = [
+    [0, -0.25],
+    [1.3, -0.25],
+    [1.3, 0.05],
+    [1.12, 0.1],
+    [1.12, 0.35],
+    [1.36, 0.4],
+    [1.36, 0.66],
+    [0, 0.66],
+  ];
+  const ring = k.fine
+    ? joined(
+        rolled(k, flange, p.cast, 18),
+        bolted(k, 1.22, 10, 0.1, p.frame)?.turn(0, -90, 0).at(-0.26, 0, 0),
+      )
+    : k.rod([-0.25, 0, 0], [0.66, 0, 0], 1.3, p.cast, 16);
+  const throat = joined(
+    k.block(0.1, 1.5, 2.2, p.void, 0, 0).at(2.62, -0.95, 0),
+    ...[-0.62, 0.62].map((z) => k.block(0.16, 0.3, 0.9, p.work, 0, 0).at(2.7, -0.85, z)),
   );
-  const motors = SIDES.map((s) =>
-    rolled(
-      k,
-      [
-        [0, -0.75],
-        [0.26, -0.75],
-        [0.26, 0.1],
-        [0.34, 0.12],
-        [0.34, 0.6],
-        [0, 0.6],
-      ],
-      p.pale,
-      12,
-    ).at(0.3, 1.15, s * 0.85),
+  const straps = SIDES.map((s) =>
+    joined(
+      k.block(0.56, 1.5, 0.14, p.cast, 0.03, 0),
+      studs(
+        k,
+        [
+          [0, 0.52],
+          [0, -0.52],
+        ],
+        0.14,
+        p.frame,
+      )
+        ?.turn(0, s > 0 ? 0 : 180, 0)
+        .at(0, 0, s * 0.07),
+    )
+      .turn(0, 0, 6)
+      .at(2.85, -1.75, s * 2.02),
   );
   return joined(
-    box,
+    case_,
     ...plates,
     ring,
-    ...(k.fine ? motors : []),
+    throat,
+    ...(k.fine ? straps : []),
     drum(k, 0.34, BITE_WIDE * 2 + 0.7, p.frame, 12).at(...BITE.head),
     brow(k, p, 1),
     brow(k, p, -1),
@@ -441,14 +650,10 @@ export function cab(k: Kit, p: Paints): Piece {
     }),
   );
   const roof = joined(
-    k.block(long + 0.1, 0.14, wide + 0.12, p.pale, 0.04, 0).at(0, high + 0.05, 0),
-    bars(k, [long + 0.9, wide], [7, 3], 0.05, p.frame)
+    k.block(long + 0.1, 0.16, wide + 0.12, p.pale, 0.04, 0).at(0, high + 0.05, 0),
+    bars(k, [long - 0.3, wide - 0.3], [5, 3], 0.05, p.frame)
       .turn(-90, 0, 0)
-      .turn(0, 0, -5)
-      .at(0.4, high + 0.36, 0),
-    ...[-z, z].map((side) =>
-      k.block(long + 0.9, 0.14, 0.12, p.frame, 0, 0).at(0.4, high + 0.34, side),
-    ),
+      .at(-0.2, high + 0.2, 0),
   );
   return joined(
     k.block(long, 0.2, wide, p.frame, 0.04, 0).at(0, 0.05, 0),
@@ -470,7 +675,7 @@ export function cab(k: Kit, p: Paints): Piece {
     lit,
     shade,
     k.fine && cage,
-    k.fine ? roof : k.block(long + 0.9, 0.3, wide + 0.12, p.frame, 0, 0).at(0.4, high + 0.2, 0),
+    roof,
     k.fine && k.stamp(k.block(1.5, 0.42, 0.03, p.white, 0, 0), PLATE).at(-0.1, 0.62, z + 0.07),
   );
 }
