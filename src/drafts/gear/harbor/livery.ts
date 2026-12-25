@@ -38,6 +38,7 @@ interface Firm {
   paint: (k: Kit) => number;
   ink: string;
   long(say: Say): readonly Mark[];
+  mid?(say: Say): readonly Mark[];
   short(say: Say): readonly Mark[];
 }
 
@@ -55,6 +56,11 @@ const FIRMS = {
       { text: "埠", at: [1.3, 1.16], size: 1.35, fill: "#23272b", weight: 900 },
       say("埠頭海運", 5.15, 1.16, 1.42, { weight: 900 }),
       say("FUTO LINE", 9.95, 1.42, 0.78, LATIN),
+    ],
+    mid: (say) => [
+      { disc: [1.35, 1.2, 0.98], fill: "#f0ece0" },
+      { text: "埠", at: [1.35, 1.2], size: 1.45, fill: "#23272b", weight: 900 },
+      say("埠頭海運", 5.15, 1.24, 1.32, { weight: 900 }),
     ],
     short: (say) => [
       { disc: [0.95, 1.3, 0.72], fill: "#f0ece0" },
@@ -75,6 +81,48 @@ const FIRMS = {
       say("FUTO", 2.5, 1.3, 1.6, { ...LATIN, wide: 1.1 }),
       { rect: [0, 2.02, 5.7, 0.22], fill: "#1d2226" },
     ],
+  },
+  oki: {
+    owner: "OKNU",
+    paint: (k: Kit) => huesOf(k).kin,
+    ink: "#efece1",
+    long: (say) => [
+      { path: wave(0.4, 1.24, 3, 0.62), line: "#efece1", width: 0.24 },
+      say("沖波ライン", 6.2, 1.2, 1.36, { weight: 900 }),
+    ],
+    mid: (say) => [
+      { path: wave(0.35, 1.2, 2, 0.6), line: "#efece1", width: 0.24 },
+      say("沖波ライン", 5.1, 1.24, 1.08, { weight: 900 }),
+    ],
+    short: (say) => [say("沖波", 1.8, 1.3, 1.36, { weight: 900 })],
+  },
+  mute: {
+    owner: "FTOU",
+    paint: (k: Kit) => huesOf(k).deep,
+    ink: "#c9ccc8",
+    long: (say) => [say("埠頭海運", 2.2, 1.6, 0.62, { weight: 900 })],
+    short: (say) => [say("埠頭海運", 1.5, 1.7, 0.46, { weight: 900 })],
+  },
+  still: {
+    owner: "OKNU",
+    paint: (k: Kit) => huesOf(k).tide,
+    ink: "#c9ccc8",
+    long: (say) => [say("沖波ライン", 2.4, 1.6, 0.6, { weight: 900 })],
+    short: (say) => [say("沖波", 1, 1.7, 0.5, { weight: 900 })],
+  },
+  right: {
+    owner: "FTOU",
+    paint: (k: Kit) => huesOf(k).chalk,
+    ink: "#1d2226",
+    long: () => [],
+    short: (say) => [say("頭", 2.85, 1.2, 2.2, { weight: 900 })],
+  },
+  left: {
+    owner: "FTOU",
+    paint: (k: Kit) => huesOf(k).chalk,
+    ink: "#1d2226",
+    long: () => [],
+    short: (say) => [say("埠", 2.85, 1.2, 2.2, { weight: 900 })],
   },
   kurage: {
     owner: "KRGU",
@@ -184,7 +232,11 @@ export function dressed(
   const kind = long > 8 ? "42G1" : "22G1";
   const wide = long - 0.36;
   const small = { ...LATIN, align: "right" } as const;
-  const face = long >= LONG.forty ? firm.long(say) : firm.short(say);
+  const { mid, short } = {
+    mid: (each: Say) => firm.mid?.(each),
+    short: (each: Say) => firm.short(each),
+  };
+  const face = long >= LONG.forty ? firm.long(say) : (long > 8 && mid(say)) || short(say);
   const roof = long - 0.3;
   const stripe = (x: number): Mark => ({
     path: `M${x} 0h.3l-.5 .5h-.3zM${x + 0.6} 0h.3l-.5 .5h-.3z`,
@@ -194,8 +246,8 @@ export function dressed(
     paint: firm.paint(k),
     roofMarks: [
       say(code, roof / 2, 1.1, roof / 10.5, LATIN),
-      { rect: [0, 0, 1.6, 0.5], fill: "#d79a12" },
-      { rect: [roof - 1.6, 0, 1.6, 0.5], fill: "#d79a12" },
+      { rect: [0, 0, 1.6, 0.5], fill: "#e6e2d6" },
+      { rect: [roof - 1.6, 0, 1.6, 0.5], fill: "#e6e2d6" },
       stripe(0.5),
       stripe(roof - 1.1),
     ],

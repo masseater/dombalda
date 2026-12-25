@@ -63,7 +63,7 @@ function cooler(k: Kit): Piece {
       ]),
     );
   const whole = joined(
-    chiller(k, "fan", 410311, DEEP),
+    chiller(k, "fan", { serial: 410311, deep: DEEP }),
     ragged(k, silver, 8)?.at(DEEP, 0, z),
     ragged(k, silver, -14)?.flip("y").at(DEEP, 0, -z),
     ragged(k, silver, 18)?.turn(-90, 0, 0).at(DEEP, y, 0),

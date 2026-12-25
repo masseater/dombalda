@@ -17,7 +17,7 @@ export const AXLES = [-1.3, 1.25, 3.8] as const;
 export const AXLE_HIGH = -1.7;
 
 export function axle(k: Kit): Piece {
-  const { rubber, gold, ink, steel } = huesOf(k);
+  const { rubber, bare, ink, steel } = huesOf(k);
   if (!k.fine)
     return joined(...[-1, 1].map((s) => disc(k, 1.2, 1.08, rubber, 16).at(0, 0, s * TRACK)));
   const rim: P2[] = [
@@ -28,7 +28,7 @@ export function axle(k: Kit): Piece {
   const wheel = (s: number) =>
     joined(
       k.turn(TYRE, rubber, { sides: 16 }).turn(90, 0, 0),
-      k.turn(rim, gold, { sides: 10 }).turn(s > 0 ? 90 : -90, 0, 0),
+      k.turn(rim, bare, { sides: 10 }).turn(s > 0 ? 90 : -90, 0, 0),
       ...[0, 90].map((a) =>
         stock(k, 0.9, 0.15, 0.1, ink)
           .turn(0, 0, a)
@@ -39,7 +39,7 @@ export function axle(k: Kit): Piece {
 }
 
 export function thigh(k: Kit, long: number): Piece {
-  const { first, deep, ink, steel, gold, rope, ballast } = huesOf(k);
+  const { deep, ink, steel, bare, rope } = huesOf(k);
   const web: P2[] = [
     [-1.7, -1.3],
     [0.2, -2.5],
@@ -51,25 +51,25 @@ export function thigh(k: Kit, long: number): Piece {
     [-1.4, 1.7],
   ];
   return joined(
-    k.prism(web, 2.3, first, { bevel: 0.12, wear: 0.24 }),
+    k.prism(web, 2.3, deep, { bevel: 0.12, wear: 0.24 }),
     ...[-1, 1].map((s) =>
       k
         .prism(
           web.map(([x, y]): P2 => [x * 0.97, y * 1.05]),
           0.16,
-          deep,
+          steel,
           { bevel: 0, wear: 0 },
         )
         .at(0, 0, s * 1.3),
     ),
     disc(k, 1.62, 3.5, steel, 18),
-    disc(k, 0.92, 3.9, gold, 12),
+    disc(k, 0.92, 3.9, bare, 12),
     ...(k.fine ? [0, 1, 2] : []).map((i) =>
-      stock(k, 0.62, 2.7 - i * 0.24, 0.5, ballast, 0.6)
+      stock(k, 0.62, 2.7 - i * 0.24, 0.5, ink, 0.6)
         .turn(0, 0, -6)
         .at(2.45 + i * 0.7, -0.5, 1.62),
     ),
-    !k.fine && stock(k, 2, 2.4, 0.5, ballast).at(3.1, -0.5, 1.6),
+    !k.fine && stock(k, 2, 2.4, 0.5, ink).at(3.1, -0.5, 1.6),
     k.fine && stock(k, 2.2, 0.16, 0.16, ink).turn(0, 0, -6).at(3.15, 0.1, 1.9),
     hoses(
       k,
@@ -86,7 +86,7 @@ export function thigh(k: Kit, long: number): Piece {
       k
         .plate(
           told(1.7, 0.9, [
-            { rect: [0, 0, 1.7, 0.9], fill: "#e3a51c" },
+            { rect: [0, 0, 1.7, 0.9], fill: "#e6e2d6" },
             { text: "はさまれ注意", at: [0.85, 0.3], size: 0.25, fill: "#17181a", weight: 900 },
             { path: "M.85 .44L1.1 .82H.6z", line: "#17181a", width: 0.05 },
           ]),
@@ -97,7 +97,7 @@ export function thigh(k: Kit, long: number): Piece {
 }
 
 export function shin(k: Kit, long: number): Piece {
-  const { first, deep, bone, steel, ink, gold } = huesOf(k);
+  const { deep, steel, ink, bare } = huesOf(k);
   const plate: P2[] = [
     [0.1, 1.2],
     [-0.5, 0.1],
@@ -121,15 +121,15 @@ export function shin(k: Kit, long: number): Piece {
     disc(k, 1.4, 3.2, steel, 18),
     disc(k, 0.8, 3.6, ink, 12),
     ...[-1, 1].map((s) =>
-      k.prism(plate, 0.42, first, { bevel: 0.08, wear: 0.2 }).at(0, 0, s * 1.12),
+      k.prism(plate, 0.42, deep, { bevel: 0.08, wear: 0.2 }).at(0, 0, s * 1.12),
     ),
-    k.block(long - 1.5, 1.9, 1.9, deep, 0.06, 0).at(long / 2 + 0.3, 0.2, 0),
-    k.block(0.7, 3.6, 3, first, 0.08, 0.16).at(long - 0.4, 0.1, 0),
+    k.block(long - 1.5, 1.9, 1.9, ink, 0.06, 0).at(long / 2 + 0.3, 0.2, 0),
+    k.block(0.7, 3.6, 3, deep, 0.08, 0.16).at(long - 0.4, 0.1, 0),
     ...[-0.62, 0.62].map((z) =>
-      k.turn(calf, bone, { sides: 12, smooth: 50 }).turn(0, 0, -90).at(0.75, -1.9, z),
+      k.turn(calf, bare, { sides: 12, smooth: 50 }).turn(0, 0, -90).at(0.75, -1.9, z),
     ),
     ...[1.5, 2.9].map((x) => stock(k, 0.26, 0.7, 2.7, ink).at(x, -1.9, 0)),
-    barrel(k, 2.9, 0.4, gold).at(0.3, 0.15, 1.62),
+    barrel(k, 2.9, 0.4, steel).at(0.3, 0.15, 1.62),
     piston(k, 2.6, 0.24)
       .turn(0, 0, 180)
       .at(long - 0.5, 0.2, 1.62),
@@ -137,7 +137,7 @@ export function shin(k: Kit, long: number): Piece {
 }
 
 export function foot(k: Kit): Piece {
-  const { first, deep, steel, ink, gold, bare } = huesOf(k);
+  const { first, deep, steel, ink, chalk, bare } = huesOf(k);
   const beam: P2[] = [
     [-2.6, -1.1],
     [5.1, -1.1],
@@ -164,14 +164,14 @@ export function foot(k: Kit): Piece {
   ];
   const guard = (x: number) =>
     joined(
-      stock(k, 0.16, 0.74, 3.9, gold).at(x, -1.75, 0),
+      stock(k, 0.16, 0.74, 3.9, chalk).at(x, -1.75, 0),
       k.fine &&
         k
           .plate(hazard(3.8, 0.64))
           .turn(0, x > 0 ? 90 : -90, 0)
           .at(x + Math.sign(x) * 0.09, -1.75, 0),
       ...[-0.8, 0.8].map((z) =>
-        strut(k, [x, -1.6, z], [x - Math.sign(x) * 0.7, -0.9, z], 0.24, 0.24, gold),
+        strut(k, [x, -1.6, z], [x - Math.sign(x) * 0.7, -0.9, z], 0.24, 0.24, steel),
       ),
     );
   return joined(

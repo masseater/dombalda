@@ -1,6 +1,7 @@
 import { Bone, Quaternion, Vector3 } from "three/webgpu";
 import { bool, uniform } from "three/tsl";
 import { f1, marked, thinned } from "#/render/index.ts";
+import type { Team } from "#/render/index.ts";
 import { coat } from "./coat.ts";
 import type { Coat, TeamLivery } from "./coat.ts";
 import { joint, Jointed, Joints } from "./joint.ts";
@@ -21,6 +22,7 @@ export interface Mark {
 export class Rig {
   readonly object: Jointed;
   readonly coat: Coat;
+  readonly team: Team;
   readonly veil: { value: number };
   readonly bones: Record<string, Bone> = {};
   readonly #home: Vector3[];
@@ -32,6 +34,7 @@ export class Rig {
   constructor(model: Model, livery: TeamLivery) {
     const { head, levels, decals, wide } = model;
     this.#model = model;
+    this.team = livery.team;
     this.coat = coat(decals, head.wear, livery, { backlit: true, lit: head.lit ?? false });
     const veil = uniform(0);
     this.veil = veil as unknown as { value: number };

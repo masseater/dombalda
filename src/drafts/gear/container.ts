@@ -5,7 +5,7 @@ import { huesOf, stock } from "./harbor/steel.ts";
 
 export const HIGH = 2.59;
 export const WIDE = 2.44;
-export const LONG = { twenty: 6.06, forty: 12.19 } as const;
+export const LONG = { ten: 2.99, twenty: 6.06, stout: 8.53, forty: 12.19 } as const;
 
 export type Face = "right" | "left" | "roof" | "floor" | "front" | "door";
 

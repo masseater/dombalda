@@ -37,7 +37,7 @@ const PLAIN: readonly P2[] = [
 ];
 
 function hook(k: Kit, wide: number): Piece {
-  const { gold, ink, bare } = huesOf(k);
+  const { chalk, ink, bare } = huesOf(k);
   const low =
     k.fine &&
     k
@@ -45,7 +45,7 @@ function hook(k: Kit, wide: number): Piece {
       .turn(0, 90, 0)
       .at(2.44, -2.95, 0);
   return joined(
-    k.prism(k.fine ? HOOK : PLAIN, wide, gold, { bevel: 0.1, wear: 0.16 }),
+    k.prism(k.fine ? HOOK : PLAIN, wide, chalk, { bevel: 0.1, wear: 0.16 }),
     low,
     disc(k, 0.4, wide + 0.2, ink, 10).at(1.42, -1.5, 0),
     k.fine &&
@@ -77,8 +77,8 @@ export function thumb(k: Kit): Piece {
   return hook(k, 1.4).turn(0, 90, 0).at(0.1, 0, -1.82);
 }
 
-export function spreader(k: Kit, serial: number): Piece {
-  const { gold, ink, steel, bare, rope } = huesOf(k);
+export function spreader(k: Kit, firm: "right" | "left", serial: number): Piece {
+  const { chalk, ink, steel, bare, rope } = huesOf(k);
   const notice = told(3, 0.62, [
     { text: "吊具 20-40 ft", at: [0.98, 0.32], size: 0.32, fill: "#17181a", weight: 900 },
     {
@@ -90,8 +90,8 @@ export function spreader(k: Kit, serial: number): Piece {
       weight: 900,
     },
   ]);
-  const front = k.block(1.9, 0.76, 3.2, gold, 0.08, 0.14).at(0, -0.94, 0);
-  const box = { long: LONG.twenty, ...dressed(k, "own", LONG.twenty, serial) };
+  const front = k.block(1.9, 0.76, 3.2, chalk, 0.08, 0.14).at(0, -0.94, 0);
+  const box = { long: LONG.twenty, ...dressed(k, firm, LONG.twenty, serial) };
   return joined(
     k.turn(
       [
@@ -108,10 +108,10 @@ export function spreader(k: Kit, serial: number): Piece {
     front,
     k.fine && k.plate(notice).turn(0, 90, 0).at(0.97, -0.94, 0),
     k.fine && k.plate(notice).turn(0, -90, 0).at(-0.97, -0.94, 0),
-    k.block(1.35, 0.8, 4.8, gold, 0.08, 0.14).at(0, -1.68, 0),
+    k.block(1.35, 0.8, 4.8, steel, 0.08, 0.14).at(0, -1.68, 0),
     ...[-1, 1].flatMap((s) => [
       stock(k, 0.4, 0.44, 6, bare).at(s * 0.4, -1.72, 0),
-      k.block(2.62, 0.52, 0.5, gold, 0.06, 0).at(0, -1.86, s * 2.86),
+      k.block(2.62, 0.52, 0.5, steel, 0.06, 0).at(0, -1.86, s * 2.86),
       ...[-1, 1].map((e) => stock(k, 0.36, 0.46, 0.4, ink).at(e * 1.1, -2.02, s * 2.86)),
       sheaves(k, 1, 0.62, 0.3, steel).at(-0.35, -0.42, s * 1.32),
     ]),

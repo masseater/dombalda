@@ -1,64 +1,45 @@
 import { joined } from "#/forge/index.ts";
-import type { Kit, P2, Piece } from "#/forge/index.ts";
-import { container, HIGH, LONG, WIDE } from "../container.ts";
+import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
+import { container, HIGH, WIDE } from "../container.ts";
 import { dressed } from "./livery.ts";
 import type { FirmName } from "./livery.ts";
 import { disc, hoses, huesOf, sheaves, stock, strut, worklight } from "./steel.ts";
 
-const round = (x: number, y: number, rx: number, ry: number, sides: number): P2[] =>
-  Array.from({ length: sides }, (_, i) => {
-    const a = ((i + 0.5) / sides) * Math.PI * 2;
-    return [x + Math.cos(a) * rx, y + Math.sin(a) * ry];
-  });
-
 export function boom(k: Kit, long: number): Piece {
-  const { bone, steel, ink, rope } = huesOf(k);
-  const web: P2[] = [
-    [-1.3, -1.1],
-    [1.2, -1.5],
-    [long * 0.55, -1.5],
-    [long + 0.3, -1.15],
-    [long + 0.95, -0.4],
-    [long + 0.95, 0.5],
-    [long + 0.2, 1.15],
-    [long * 0.6, 1.3],
-    [1, 1.5],
-    [-1.3, 1.1],
+  const { steel, bare, rope, ink } = huesOf(k);
+  const rail = (y: number, s: number): readonly [V3, V3] => [
+    [0.6, y * 0.95, s * 0.98],
+    [long - 0.5, y * 0.62, s * 0.7],
   ];
-  const holes = k.fine
-    ? [
-        round(1.7, 0, 0.78, 0.86, 10),
-        round(long * 0.5, 0, 0.72, 0.8, 10),
-        round(long * 0.76, 0, 0.55, 0.62, 10),
-      ]
-    : [];
-  const plates = [-1, 1].map((s) =>
-    k.prism(web, 0.26, bone, { bevel: 0.05, wear: 0.16, holes }).at(0, 0, s * 1.05),
+  const rails = [-1, 1].flatMap((s) =>
+    [-1, 1].map((y) => strut(k, ...rail(y, s), 0.34, 0.4, steel)),
   );
-  const lacing = [1.34, -1.34].flatMap((y) =>
-    Array.from({ length: k.fine ? 4 : 1 }, (_, i) => {
-      const [a, b] = [0.6 + i * (long / 4.4), 0.6 + (i + 1) * (long / 4.4)];
-      const side = i % 2 ? 1 : -1;
-      return [
-        stock(k, 0.26, 0.2, 1.95, bone).at(a, y, 0),
-        k.fine && strut(k, [a, y, side * 0.95], [b, y, -side * 0.95], 0.18, 0.18, bone),
-      ];
-    }).flat(),
-  );
+  const steps = k.fine ? 5 : 2;
+  const spot = (i: number, y: number, s: number): V3 => {
+    const [a, b] = rail(y, s);
+    return [0, 1, 2].map((q) => a[q]! + ((b[q]! - a[q]!) * i) / steps) as unknown as V3;
+  };
+  const lacing = Array.from({ length: steps }, (_, i) =>
+    [-1, 1].flatMap((s) => [
+      strut(k, spot(i, i % 2 ? 1 : -1, s), spot(i + 1, i % 2 ? -1 : 1, s), 0.18, 0.2, steel),
+      k.fine && strut(k, spot(i, s, -1), spot(i, s, 1), 0.18, 0.2, steel),
+    ]),
+  ).flat();
   return joined(
-    ...plates,
+    ...rails,
     ...lacing,
-    sheaves(k, 3, 1.5, 0.5, steel),
-    disc(k, 0.7, 2.7, ink, 12),
-    stock(k, long * 0.6, 0.5, 0.5, ink, 0.2).at(long * 0.45, 0, 0),
+    disc(k, 1.5, 2.7, steel, 20),
+    disc(k, 0.62, 3.2, bare, 12),
+    disc(k, 0.98, 2.3, steel, 16).at(long, 0, 0),
+    disc(k, 0.46, 2.9, bare, 12).at(long, 0, 0),
+    k.fine && sheaves(k, 2, 0.8, 0.34, ink).at(long * 0.5, 0, 0),
     hoses(
       k,
-      [-0.5, 0, 0.5].map((z) => [
-        [0.6, 1.66, z],
-        [long * 0.3, 1.84 + z * 0.1, z * 1.1],
-        [long * 0.7, 1.7, z * 1.1],
-        [long + 0.2, 1.5, z * 0.8],
-        [long + 1.1, 1.2, z * 0.8],
+      [-0.4, 0, 0.4].map((z) => [
+        [0.6, 1.5, z],
+        [long * 0.35, 1.3 + z * 0.2, z * 1.1],
+        [long * 0.75, 0.95, z * 1.1],
+        [long + 0.9, 1.05, z],
       ]),
       0.11,
       rope,
@@ -67,65 +48,54 @@ export function boom(k: Kit, long: number): Piece {
 }
 
 export function forearm(k: Kit, long: number): Piece {
-  const { bone, steel, ink, gold, rope } = huesOf(k);
-  const cheek: P2[] = [
-    [-1, -1.9],
-    [0.3, -2.15],
-    [1.2, -1.2],
-    [1.9, -1.1],
-    [1.9, 1.1],
-    [0.8, 1.1],
-    [-0.7, 0.85],
-    [-0.95, 0],
+  const { steel, ink, bare, rope } = huesOf(k);
+  const fork: P2[] = [
+    [-0.8, -0.55],
+    [0.1, -1],
+    [1.9, -0.95],
+    [1.9, 0.95],
+    [0.1, 1],
+    [-0.8, 0.55],
   ];
-  const cradle = (x: number) =>
-    joined(
-      ...[-1, 1].flatMap((s) => [
-        stock(k, 0.3, 0.34, 4.4, steel).at(x, s * 1.18, 0.6),
-        stock(k, 0.3, 4.8, 0.34, steel).at(x + 0.32, 0, s * 1.18),
-      ]),
-    );
+  const cuff: P2[] = [
+    [0, 0],
+    [0.78, 0],
+    [0.78, 0.5],
+    [1.2, 0.62],
+    [1.2, 1],
+    [0, 1],
+  ];
   return joined(
-    k.lattice([1.4, 0, 0], [long - 0.7, 0, 0], 1.9, 1.9, bone, {
-      bays: 3,
-      chord: 0.38,
-      brace: 0.22,
+    k.lattice([1.5, 0, 0], [long - 0.8, 0, 0], 1.5, 1.5, steel, {
+      bays: 5,
+      chord: 0.36,
+      brace: 0.2,
       style: "zigzag",
     }),
     ...[-1, 1].map((s) =>
-      k.prism(cheek, 0.24, bone, { bevel: 0.05, wear: 0.14 }).at(0, 0, s * 1.42),
+      k.prism(fork, 0.26, steel, { bevel: 0.05, wear: 0.14 }).at(0, 0, s * 1.38),
     ),
-    sheaves(k, 3, 1.02, 0.42, steel).at(-0.1, -1.5, 0),
-    disc(k, 0.58, 3.4, ink, 12),
-    ...(k.fine ? [2.2, 6.4] : []).map(cradle),
-    worklight(k, [long - 0.8, 0, 1.1], [long - 0.5, 0.1, 4.9], [1.4, 0, 3.6], 1.15),
-    worklight(k, [long - 0.8, 1, 0], [long - 0.5, 4.8, 0.1], [1.4, 3.8, 0], 1.15),
-    worklight(k, [long - 0.8, -1, 0], [long - 0.4, -5.1, 0.2], [0.8, -3.7, 0.1], 1.25),
-    worklight(k, [long - 0.8, -1, 0.4], [long - 0.6, -2.5, 0.6], [long + 4, -1.6, 0.4]),
-    worklight(k, [long - 0.8, 1, 0.8], [long - 0.7, 2.3, 1.2], [long + 4, 1.4, 0.8]),
-    k.block(0.8, 2.3, 2.3, gold, 0.1, 0.16).at(long - 0.75, 0, 0),
+    disc(k, 0.5, 3.3, bare, 12),
     k
-      .turn(
-        [
-          [0, 0],
-          [1.2, 0],
-          [1.2, 0.7],
-          [0, 0.7],
-        ],
-        steel,
-        { sides: 16 },
-      )
+      .turn(cuff, steel, { sides: 16 })
       .turn(0, 0, -90)
-      .at(long - 0.4, 0, 0),
+      .at(long - 1.15, 0, 0),
+    ...(k.fine ? [2.4, 5.6, 8.8] : []).map((x) => stock(k, 0.3, 0.34, 5.4, ink).at(x, 0, 0.1)),
+    worklight(k, [long - 1, 0, 0.9], [long - 0.6, 0.1, 3.4], [3, 0, 2.4], 1.1),
+    worklight(k, [long - 1, 0.9, 0], [long - 0.6, 3.3, 0.2], [3, 2.4, 0.2], 1.1),
+    worklight(k, [long - 1, -0.9, 0], [long - 0.5, -3.4, 0.2], [2.4, -2.3, 0.1], 1.2),
+    worklight(k, [long - 1, 0.7, 0.6], [long - 0.7, 1.7, 1], [long + 4, 1.2, 0.8], 0.9),
+    worklight(k, [long - 1, -0.7, 0.4], [long - 0.7, -1.8, 0.6], [long + 4, -1.4, 0.4], 0.9),
     hoses(
       k,
       [-0.4, 0.05, 0.45].map((z) => [
-        [0.4, 0.5, z],
-        [2.4, 0.55, z],
-        [5, 0.4, z * 1.3],
-        [long - 1, 0.7, z],
+        [-0.6, 1.1, z],
+        [1.2, 1.3, z],
+        [2.6, 0.5, z],
+        [long * 0.6, 0.3, z],
+        [long - 0.6, 0.9, z],
       ]),
-      0.13,
+      0.12,
       rope,
     ),
   );
@@ -134,30 +104,29 @@ export function forearm(k: Kit, long: number): Piece {
 export interface Sleeve {
   firm: FirmName;
   serial: number;
-  side: "outer" | "front" | "rear";
-  shift: number;
+  long: number;
+  front: number;
+  out: number;
   slip: number;
   lean?: number;
 }
 
-const FACE = { outer: 0, front: -90, rear: 90 } as const;
+const CUFF = 1.15;
 const OVER = 180;
 
 export function sleeve(k: Kit, long: number, spec: Sleeve): Piece {
-  const { firm, serial, side, shift, slip, lean = 0 } = spec;
+  const { firm, serial, long: size, front, out, slip, lean = 0 } = spec;
   const { ink } = huesOf(k);
-  const size = LONG.forty;
   const box = container(k, { long: size, ...dressed(k, firm, size, serial) });
   const band = (x: number) =>
     joined(
       ...[-1, 1].flatMap((s) => [
-        stock(k, 0.2, HIGH + 0.12, 0.05, ink, 0.2).at(x, 0, s * (WIDE / 2 + 0.03)),
-        stock(k, 0.2, 0.05, WIDE + 0.12, ink, 0.2).at(x, s * (HIGH / 2 + 0.03), 0),
+        stock(k, 0.22, HIGH + 0.12, 0.05, ink, 0.2).at(x, 0, s * (WIDE / 2 + 0.03)),
+        stock(k, 0.22, 0.05, WIDE + 0.12, ink, 0.2).at(x, s * (HIGH / 2 + 0.03), 0),
       ]),
     );
-  const [out, front] = side === "outer" ? [2.42, shift] : [shift, side === "front" ? 2.7 : -2.7];
-  return joined(box, k.fine && band(-2.6), k.fine && band(3.1))
-    .turn(side === "outer" && shift < 0 ? OVER : FACE[side], 0, 0)
+  return joined(box, k.fine && band(size * -0.3), k.fine && band(size * 0.3))
+    .turn(front < 0 ? OVER : 0, 0, 0)
     .turn(0, 0, lean)
-    .at(long - 1.1 - slip - size / 2, front, out);
+    .at(long - CUFF - slip - size / 2, front, out);
 }

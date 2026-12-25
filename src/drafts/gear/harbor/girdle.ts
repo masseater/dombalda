@@ -1,12 +1,12 @@
 import { joined } from "#/forge/index.ts";
-import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
+import type { Kit, Piece, V3 } from "#/forge/index.ts";
 import { boat, gaping, tarped } from "./cargo.ts";
 import { container, HIGH, LONG } from "../container.ts";
 import { dressed } from "./livery.ts";
 import type { FirmName } from "./livery.ts";
 import { disc, huesOf, sheaves, stock, strut } from "./steel.ts";
 
-const [DECK_HIGH, DECK_OUT] = [21.2, 3.05];
+const [DECK_HIGH, DECK_OUT] = [20.7, 8.1];
 const COLUMN = 2.52;
 const TIER = 2.64;
 
@@ -57,29 +57,23 @@ export function lashed(k: Kit, spec: Lashed, lean: number): Piece {
 }
 
 export function girdle(k: Kit, lean: number): Piece {
-  const { bone, steel, gold, deep } = huesOf(k);
-  const blade: P2[] = [
-    [-4.2, 20.4],
-    [5.9, 20.6],
-    [6.4, 18.8],
-    [5.4, 16.8],
-    [3, 16.8],
-    [-2.4, 18.6],
-  ];
+  const { steel, ink, bare, rope } = huesOf(k);
   const deck = joined(
-    ...[-4.9, -0.9, 3, 6].map((x) => stock(k, 0.4, 0.46, 5.3, bone).at(x, -0.26, 2.6)),
-    ...[0.3, 2.6, 5].map((z) => stock(k, 11.8, 0.42, 0.34, bone).at(0.6, -0.3, z)),
-    k.fine && stock(k, 11.4, 0.08, 0.7, steel).at(0.6, 0.02, 5.5),
+    ...[-0.2, 2.5, 5.2].map((x) => stock(k, 0.36, 0.42, 5, steel).at(x, -0.24, 0)),
+    ...[-1.5, 1.5].map((z) => stock(k, 6.2, 0.36, 0.34, steel).at(2.5, -0.3, z)),
   );
-  const knee = (x: number) =>
-    k.fine && strut(k, [x, 19.3, 7.6], [x + 0.2, 17.9, 5.4], 0.28, 0.28, steel);
+  const post = (x: number, z: number) =>
+    strut(k, [x, 19.8, 5.6], [x + (x - 2.8) * 0.5, 20.6 - z * 0.6, 7.6 + z], 0.34, 0.4, steel);
   return joined(
     tilted(deck, lean),
-    k.prism(blade, 0.34, deep, { bevel: 0.07, wear: 0.16 }).at(0, 0, 4.3),
-    knee(-3.4),
-    knee(0.4),
-    disc(k, 2.15, 1.7, steel, 20).at(4.2, 18.6, 5.1),
-    disc(k, 1.1, 2.4, gold, 12).at(4.2, 18.6, 5.1),
-    sheaves(k, 3, 1.1, 0.42, steel).at(1.4, 18.7, 6.3),
+    post(1.7, -1),
+    post(3.9, -1),
+    k.fine && post(1.7, 0.6),
+    k.fine && post(3.9, 0.6),
+    k.bar([1, 19.4, 2.4], [2.6, 19.4, 5.2], 1.7, 1.8, steel),
+    disc(k, 1.95, 1.3, steel, 20).at(2.8, 19.4, 5.1),
+    disc(k, 0.95, 2.1, bare, 12).at(2.8, 19.4, 5.1),
+    sheaves(k, 3, 0.95, 0.4, ink).at(0.4, 20.6, 4.2),
+    k.fine && k.rod([0.4, 21.4, 4.2], [-3.4, 19.4, 3], 0.08, rope, 5),
   );
 }

@@ -31,6 +31,7 @@ import type { F1, F2, F3, F4, Team } from "#/render/index.ts";
 export interface Dyes {
   first?: F3;
   second?: F3;
+  third?: F3;
   lamp?: F3;
   bright?: F1;
   damage?: F1;
@@ -44,6 +45,7 @@ export interface Dyes {
 export interface Livery {
   first: number;
   second: number;
+  third?: number;
   lamp: number;
 }
 
@@ -85,6 +87,7 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
   const m = new MeshStandardNodeMaterial();
   const first = dyes.first ?? uniform(new Color(livery.first));
   const second = dyes.second ?? uniform(new Color(livery.second));
+  const third = dyes.third ?? dyes.first ?? uniform(new Color(livery.third ?? livery.first));
   const lamp = dyes.lamp ?? uniform(new Color(livery.lamp));
   const bright = f1(dyes.bright ?? uniform(1));
   const damage = f1(dyes.damage ?? uniform(0));
@@ -107,6 +110,7 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
   base = f3(mix(base, livened(f3(first)), is(1)));
   base = f3(mix(base, livened(f3(second)), is(2)));
   base = f3(mix(base, livened(f3(lamp)), is(3)));
+  base = f3(mix(base, livened(f3(third)), is(4)));
 
   const p = positionGeometry;
   const n = abs(normalGeometry);
@@ -219,6 +223,12 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
 }
 
 export const LIVERY = {
-  friend: { first: 0x2f6f96, second: 0xdfe6e8, lamp: 0x35f0c0, team: "friend" },
-  foe: { first: 0xa83a26, second: 0xe6ddd2, lamp: 0xff2a1a, team: "foe" },
+  friend: {
+    first: 0x2f6f96,
+    second: 0xdfe6e8,
+    third: 0x23827c,
+    lamp: 0x35f0c0,
+    team: "friend",
+  },
+  foe: { first: 0xa83a26, second: 0xe6ddd2, third: 0xc9542a, lamp: 0xff2a1a, team: "foe" },
 } as const satisfies Record<string, TeamLivery>;

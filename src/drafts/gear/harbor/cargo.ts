@@ -57,8 +57,7 @@ export const FAN: Record<Cooler, readonly { y: number; z: number; radius: number
   open: [{ y: 0.34, z: 0.3, radius: 0.6 }],
 };
 
-function icebox(k: Kit, kind: Cooler, deep: number): Piece {
-  const { silver } = huesOf(k);
+function icebox(k: Kit, kind: Cooler, deep: number, silver = huesOf(k).silver): Piece {
   const [wide, high] = [WIDE - 0.2, HIGH - 0.3];
   const marks: Mark[] = [
     { rect: [0.1, 0.8, wide - 0.2, high - 0.9], fill: "#5f6668" },
@@ -79,10 +78,18 @@ function icebox(k: Kit, kind: Cooler, deep: number): Piece {
 
 const SKINS = [0xcfd2d1, 0xd3ccb8, 0xc2c7c6, 0xcfd2d1, 0xaeb9b4] as const;
 
-export function chiller(k: Kit, kind: Cooler, serial: number, deep = 4.2, still = true): Piece {
-  if (!k.fine) return icebox(k, kind, deep);
-  const { ink, steel, bare, lamp, rope, gold, work } = huesOf(k);
-  const silver = k.paint({ color: SKINS[serial % SKINS.length]!, rough: 0.42 });
+export interface Icy {
+  serial: number;
+  deep?: number;
+  still?: boolean;
+  skin?: number;
+}
+
+export function chiller(k: Kit, kind: Cooler, icy: Icy): Piece {
+  const { serial, deep = 4.2, still = true } = icy;
+  if (!k.fine) return icebox(k, kind, deep, icy.skin);
+  const { ink, steel, bare, lamp, rope, work } = huesOf(k);
+  const silver = icy.skin ?? k.paint({ color: SKINS[serial % SKINS.length]!, rough: 0.42 });
   const wall = k.paint({ color: 0xb9bdbd, rough: 0.5 });
   const code = numbered("GHRU", serial);
   const [owner = "", digits = "", check = ""] = code.split(" ");
@@ -136,7 +143,7 @@ export function chiller(k: Kit, kind: Cooler, serial: number, deep = 4.2, still 
           { sides: 5, caps: false },
         ),
       ),
-      stock(k, 0.1, 0.24, inner, gold, 0.3).at(0.02, -0.92, 0),
+      stock(k, 0.1, 0.24, inner, bare, 0.3).at(0.02, -0.92, 0),
     ],
   };
   const rib = (wide: number) => k.corrugated(deep - 0.2, wide, silver, 1, 0.05, wide / 2);
@@ -323,8 +330,7 @@ export function boat(k: Kit): Piece {
 }
 
 export function genset(k: Kit): Piece {
-  const { ink, steel, warm, rope } = huesOf(k);
-  const skin = k.paint({ color: 0x5c6f52, rough: 0.6 });
+  const { ink, steel, warm, rope, tide: skin } = huesOf(k);
   const name = told(3.4, 0.6, [
     { text: "発電機 500 kVA", at: [1.7, 0.31], size: 0.44, fill: "#e9e4d4", weight: 900 },
   ]);

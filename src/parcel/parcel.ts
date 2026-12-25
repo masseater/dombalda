@@ -3,7 +3,7 @@ import type { Sheet } from "#/label/index.ts";
 
 export type V3 = readonly [number, number, number];
 
-export const TEAMS = ["none", "first", "second", "lamp"] as const;
+export const TEAMS = ["none", "first", "second", "lamp", "third"] as const;
 export type Team = (typeof TEAMS)[number];
 
 export interface Tint {
