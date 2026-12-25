@@ -1,4 +1,6 @@
 import { setTimeout as rest } from "node:timers/promises";
+import { webkit } from "playwright-core";
+import type { Browser, CDPSession } from "playwright-core";
 import { keepTime } from "./held-time.ts";
 import type { HeldTime } from "./held-time.ts";
 import { launch } from "./launch.ts";
@@ -33,14 +35,21 @@ type Held = Window & { heldTime: HeldTime };
 const LOADING = 5000;
 
 export async function chromeVisitor(look: Look, frame?: number): Promise<Visitor> {
-  const browser = await launch();
+  return await visitorIn(await launch(), look, frame);
+}
+
+export async function webkitVisitor(look: Look): Promise<Visitor> {
+  return await visitorIn(await webkit.launch(), look);
+}
+
+async function visitorIn(browser: Browser, look: Look, frame?: number): Promise<Visitor> {
   const page = await browser.newPage({
     viewport: { width: look.width, height: look.height },
     deviceScaleFactor: look.ratio,
     hasTouch: look.touch,
     isMobile: look.touch,
   });
-  const hand = await page.context().newCDPSession(page);
+  let hand: CDPSession | undefined;
   const fingers = new Map<number, readonly [number, number]>();
   if (frame) await page.addInitScript(keepTime, null);
   return {
@@ -88,6 +97,7 @@ export async function chromeVisitor(look: Look, frame?: number): Promise<Visitor
       if (spot) fingers.set(id, spot);
       else fingers.delete(id);
       const kind = fresh ? "touchStart" : "touchMove";
+      hand ??= await page.context().newCDPSession(page);
       await hand.send("Input.dispatchTouchEvent", {
         type: fingers.size > 0 ? kind : "touchEnd",
         touchPoints: [...fingers].map(([finger, [x, y]]) => ({ id: finger, x, y })),

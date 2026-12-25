@@ -6,6 +6,7 @@ import {
   perform,
   safariVisitor,
   servePublished,
+  webkitVisitor,
 } from "#/darkroom/index.ts";
 
 const { values } = parseArgs({
@@ -31,10 +32,12 @@ setTimeout(
   Number(values.limit) * 1000,
 ).unref();
 const served = values.url ? undefined : await servePublished();
-const visitor =
-  values.on === "chrome"
-    ? await chromeVisitor(look)
-    : await safariVisitor(look, values.on === "iphone");
+const visitor = await {
+  chrome: async () => await chromeVisitor(look),
+  webkit: async () => await webkitVisitor(look),
+  safari: async () => await safariVisitor(look, false),
+  iphone: async () => await safariVisitor(look, true),
+}[values.on as "chrome"]();
 await visitor.open(values.url ?? served!.url);
 try {
   for (const line of await perform(visitor, values.do, values.out)) console.log(line);
