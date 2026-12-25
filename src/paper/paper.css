@@ -148,3 +148,7 @@
   color: var(--aka);
   writing-mode: horizontal-tb;
 }
+
+img[data-face]:not([src]) {
+  background: radial-gradient(circle at 50% 56%, var(--edge) 0 32%, transparent 33%);
+}

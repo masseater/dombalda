@@ -1,16 +1,11 @@
-import type { Browser, Page, WebSocketRoute } from "playwright-core";
-import { launch } from "#/darkroom/index.ts";
+import { setTimeout as rest } from "node:timers/promises";
 import { inflated } from "#/wire/index.ts";
-import { record } from "./wiring.ts";
+import type { Booth } from "./booth.ts";
 import type { Wiring } from "./wiring.ts";
 
-const FLAGS = [
-  "--disable-features=WebRtcHideLocalIpsWithMdns",
-  "--disable-background-timer-throttling",
-  "--disable-renderer-backgrounding",
-  "--disable-backgrounding-occluded-windows",
-];
-const LIGHT = JSON.stringify({ grade: "light" });
+const LOOK_EVERY = 50;
+const NOTE = ".front .machine-note";
+const SEEKING = "鍋を探している";
 
 export interface Save {
   stage: string;
@@ -35,68 +30,84 @@ export interface Wire {
   at: number;
 }
 
-interface Opening {
-  name: string;
-  url: string;
-  call: ((socket: WebSocketRoute) => void) | undefined;
-  kept: string | undefined;
-}
-
 export class Seat {
   readonly name: string;
-  readonly page: Page;
-  readonly #browser: Browser;
+  readonly #booth: Booth;
   readonly #url: string;
 
-  private constructor(name: string, browser: Browser, page: Page, url: string) {
+  constructor(name: string, booth: Booth, url: string) {
     this.name = name;
-    this.page = page;
-    this.#browser = browser;
+    this.#booth = booth;
     this.#url = url;
   }
 
-  static async open({ name, url, call, kept }: Opening): Promise<Seat> {
-    const browser = await launch(FLAGS);
-    const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
-    if (call) await page.routeWebSocket(/^wss:/, call);
-    await page.addInitScript(record);
-    await page.addInitScript(
-      ([light, token, left]) => {
-        if (!location.host) return;
-        localStorage.setItem("dombalda.taste", light);
-        if (!left || sessionStorage.getItem("dombalda.token")) return;
-        sessionStorage.setItem("dombalda.token", token);
-        sessionStorage.setItem("dombalda.kept", left);
-      },
-      [LIGHT, name, kept ?? ""] as const,
-    );
-    page.on("pageerror", (error) => {
-      console.log(name, error.message);
-    });
-    return new Seat(name, browser, page, url);
+  async #run<T, A>(deed: (arg: A) => T | Promise<T>, arg: A): Promise<T> {
+    const code = `(${deed.toString()})(${JSON.stringify(arg) ?? ""})`;
+    return (await this.#booth.read(code)) as T;
+  }
+
+  async #wait(what: string, secs: number, good: () => Promise<boolean>): Promise<void> {
+    const limit = performance.now() + secs * 1000;
+    while (!(await good().catch(() => false))) {
+      if (performance.now() > limit) throw new Error(`${this.name} ${what} ${secs}秒待った`);
+      await rest(LOOK_EVERY);
+    }
   }
 
   async go(code = ""): Promise<void> {
-    await this.page.goto(this.#url + (code && "#" + code));
+    await this.#booth.open(this.#url + (code && "#" + code));
+  }
+
+  async leave(): Promise<void> {
+    await this.#run(() => {
+      location.href = "about:blank";
+    }, undefined);
+  }
+
+  async reload(): Promise<void> {
+    await this.#run(() => {
+      Object.assign(window, { stale: true });
+      location.reload();
+    }, undefined);
+    await this.#wait("読み直せない", 30, async () =>
+      this.#run(() => !("stale" in window) && document.body !== null, undefined),
+    );
   }
 
   async press(words: string): Promise<void> {
-    await this.page.getByText(words, { exact: true }).first().dispatchEvent("click");
+    await this.#run((name) => {
+      const names = [...document.querySelectorAll<HTMLElement>("button b, button")];
+      names.find((each) => each.textContent.trim() === name)!.click();
+    }, words);
   }
 
   async sees(selector: string, secs: number): Promise<void> {
-    await this.page
-      .locator(selector)
-      .first()
-      .waitFor({ state: "attached", timeout: secs * 1000 });
+    await this.#wait(`${selector} が出ない`, secs, async () =>
+      this.#run((each) => document.querySelector(each) !== null, selector),
+    );
   }
 
   async says(selector: string): Promise<string> {
-    return (await this.page.locator(selector).allTextContents()).join(" ");
+    return await this.#run(
+      (each) => document.querySelector(each)?.textContent?.trim() ?? "",
+      selector,
+    );
+  }
+
+  async refusal(secs: number, entered = ".match"): Promise<string | undefined> {
+    let heard = "";
+    let inside = false;
+    await this.#wait("返事がない", secs, async () => {
+      inside = await this.#run((each) => document.querySelector(each) !== null, entered);
+      heard = await this.says(NOTE);
+      return inside || (heard !== "" && heard !== SEEKING);
+    });
+    return inside ? undefined : heard;
   }
 
   async record(): Promise<string | undefined> {
-    return (await this.page.evaluate(() => sessionStorage.getItem("dombalda.kept"))) ?? undefined;
+    const kept = await this.#run(() => sessionStorage.getItem("dombalda.kept"), undefined);
+    return kept ?? undefined;
   }
 
   async kept(): Promise<Save | undefined> {
@@ -119,29 +130,30 @@ export class Seat {
   }
 
   async until(what: string, secs: number, good: (save: Save) => boolean): Promise<Save> {
-    const limit = performance.now() + secs * 1000;
-    for (;;) {
-      const save = await this.kept();
-      if (save && good(save)) return save;
-      if (performance.now() > limit) {
-        const seen = JSON.stringify({ ...save, result: undefined });
-        throw new Error(`${this.name} ${what} ${seen}`);
-      }
-      await this.page.waitForTimeout(50);
-    }
+    let last: Save | undefined;
+    await this.#wait(what, secs, async () => {
+      last = await this.kept();
+      return last !== undefined && good(last);
+    }).catch((error: unknown) => {
+      const seen = JSON.stringify({ ...last, result: undefined });
+      throw new Error(`${this.name} ${what} ${seen}`, { cause: error });
+    });
+    return last!;
   }
 
-  async wiring(): Promise<Omit<Wiring, "wires">> {
-    return await this.page.evaluate(() => {
-      const { made, found, joined, arrivals } = (window as unknown as { wiring: Wiring }).wiring;
+  async wiring(): Promise<Omit<Wiring, "wires"> | undefined> {
+    return await this.#run(() => {
+      const { wiring } = window as unknown as { wiring?: Wiring };
+      if (!wiring) return undefined;
+      const { made, found, joined, arrivals } = wiring;
       return { made, found, joined, arrivals };
-    });
+    }, undefined);
   }
 
   async wires(): Promise<Wire[]> {
-    return await this.page.evaluate(async () => {
-      const { wires } = (window as unknown as { wiring: Wiring }).wiring;
-      const live = wires.filter((wire) => wire.connectionState === "connected");
+    return await this.#run(async () => {
+      const { wiring } = window as unknown as { wiring?: Wiring };
+      const live = (wiring?.wires ?? []).filter((wire) => wire.connectionState === "connected");
       return await Promise.all(
         live.map(async (wire) => {
           const all: Record<string, unknown>[] = [];
@@ -159,10 +171,14 @@ export class Seat {
           };
         }),
       );
-    });
+    }, undefined);
+  }
+
+  async shot(path: string): Promise<void> {
+    await this.#booth.shot(path);
   }
 
   async close(): Promise<void> {
-    await this.#browser.close();
+    await this.#booth.close();
   }
 }

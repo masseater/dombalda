@@ -1,3 +1,4 @@
+import { cos, sin } from "#/math.ts";
 import type { Area, Kit } from "#/rules/index.ts";
 
 const SLAP: Area = { form: "fan", size: 3.4, wide: 1.05 };
@@ -83,7 +84,7 @@ export const EBI: Kit = {
         slow: { share: 0.3, secs: 1.2 },
         ...(by.prime ? { stun: 0.5 } : {}),
       });
-      verbs.splash(by, by.x + Math.cos(by.face) * 2.4, by.z + Math.sin(by.face) * 2.4, 2.4);
+      verbs.splash(by, by.x + cos(by.face) * 2.4, by.z + sin(by.face) * 2.4, 2.4);
       verbs.rush(by, by.face + Math.PI, 7.5, 0.27);
     },
   },

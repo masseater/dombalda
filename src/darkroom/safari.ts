@@ -1,5 +1,4 @@
 import { execFile, spawn } from "node:child_process";
-import { writeFile } from "node:fs/promises";
 import { setTimeout as rest } from "node:timers/promises";
 import { promisify } from "node:util";
 import type { Look, Visitor } from "./visitor.ts";
@@ -116,12 +115,15 @@ export async function safariVisitor(look: Look, onPhone: boolean): Promise<Visit
   const release = { type: "pointerUp", button: 0 };
 
   return {
+    wait: async (span) => {
+      await rest(span);
+    },
     open: async (url) => {
       await send("POST", at + "url", { url });
     },
     shot: async (path) => {
       if (phone) await call("xcrun", ["simctl", "io", phone.udid, "screenshot", path]);
-      else await writeFile(path, await send<string>("GET", at + "screenshot"), "base64");
+      else await call("screencapture", ["-x", path]);
     },
     text: async (words) => {
       await hit("xpath", `//*[normalize-space(text())=${JSON.stringify(words)}]`);
@@ -140,6 +142,9 @@ export async function safariVisitor(look: Look, onPhone: boolean): Promise<Visit
     },
     release: async () => {
       await point(release);
+    },
+    finger: async (_id, spot) => {
+      await (spot ? point(slide(...spot), press) : point(release));
     },
     key: async (name) => {
       await strike(name, "keyDown", "keyUp");

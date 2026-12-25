@@ -1,4 +1,5 @@
 import { Group } from "three/webgpu";
+import type { Shade } from "#/broth/index.ts";
 import type { Scene } from "#/play/index.ts";
 import { AKA, HERO_BODY } from "#/rules/index.ts";
 import type { Cue, HeroId, HeroState, Side } from "#/rules/index.ts";
@@ -27,6 +28,8 @@ const FIGURES: Record<HeroId, new (side: Side) => Puppet> = {
   kani: Kani,
 };
 
+const GRIP = 1.3;
+
 const AURAS: ReadonlySet<Bearing["aura"]> = new Set(["kuzushi", "tsuyu", "kasa"]);
 
 export function puppetFor(hero: HeroId, side: Side): Puppet {
@@ -48,6 +51,10 @@ export class Troupe {
     this.root.add(this.#mobs.root, this.#posts.root, this.#hashi.root, this.#ladle.root);
   }
 
+  get shades(): Shade[] {
+    return [...this.#hashi.shades, ...this.#ladle.shades];
+  }
+
   #puppetOf(hero: HeroState): Puppet {
     const kept = this.#puppets.get(hero.id);
     if (kept?.hero === hero.hero) return kept.puppet;
@@ -59,10 +66,12 @@ export class Troupe {
   }
 
   draw(scene: Scene, clock: number, secs: number): void {
-    this.#hashi.draw(scene.flow, clock, secs);
-    this.#ladle.draw(scene.flow, clock, secs);
-    const { hashi, hashiX, hashiZ, phase, winner } = scene.flow;
-    const lifted = hashi === "snap" || hashi === "lift";
+    const { hashiX, hashiZ, phase, winner } = scene.flow;
+    const over = phase === "over";
+    const flow = over ? ({ ...scene.flow, hashi: "away", ladle: "away" } as const) : scene.flow;
+    this.#hashi.draw(flow, secs);
+    this.#ladle.draw(flow, secs);
+    const lifted = flow.hashi === "snap" || flow.hashi === "lift";
     for (const hero of scene.heroes) {
       const held =
         lifted &&
@@ -72,7 +81,7 @@ export class Troupe {
       if (held) {
         const tip = this.#hashi.tip;
         puppet.pose(
-          { ...hero, x: tip.x, z: tip.z, lift: tip.y, act: "none", marks: 0 },
+          { ...hero, x: tip.x, z: tip.z, lift: tip.y - GRIP, act: "none", marks: 0 },
           clock,
           secs,
           { mood: "held", aura: "none" },
@@ -80,9 +89,10 @@ export class Troupe {
         continue;
       }
       const won = winner === (hero.side === AKA ? "aka" : "shiro");
-      const mood: Mood = phase !== "over" || winner === "draw" ? "play" : won ? "win" : "lose";
+      const mood: Mood = !over || winner === "draw" ? "play" : won ? "win" : "lose";
       const aura = scene.zones.find((zone) => zone.by === hero.id && AURAS.has(zone.zone))?.zone;
-      puppet.pose(hero, clock, secs, { mood, aura: aura ?? "none" });
+      const shown = over ? ({ ...hero, act: "none", marks: 0 } as const) : hero;
+      puppet.pose(shown, clock, secs, { mood, aura: over ? "none" : (aura ?? "none") });
     }
     for (const cue of scene.cues) this.#hear(cue);
     this.#mobs.draw(scene.mobs, clock, secs);

@@ -20,6 +20,7 @@ export interface Moment {
   done: number;
   phase: string;
   cues: string[];
+  bites: { dish: string; rank: string; at: number; db: number; rate: number }[];
 }
 
 interface Heard {

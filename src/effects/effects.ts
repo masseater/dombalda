@@ -3,17 +3,28 @@ import { clamp } from "#/math.ts";
 import { actionOf } from "#/heroes/index.ts";
 import type { Cast } from "#/mold/index.ts";
 import type { Scene } from "#/play/index.ts";
+import { hoisted } from "#/figures/index.ts";
 import {
   DONENESS,
   HASHI_RULE,
   HERO_BODY,
   LADLE_RULE,
   MARK,
+  rival,
   SHIRO,
   TICKS,
   WILD,
 } from "#/rules/index.ts";
-import type { Camp, Cue, HeroId, HeroState, Side, Slot, ZoneState } from "#/rules/index.ts";
+import type {
+  Camp,
+  Cue,
+  HeroId,
+  HeroState,
+  PostState,
+  Side,
+  Slot,
+  ZoneState,
+} from "#/rules/index.ts";
 import { Ailments } from "./ailments.ts";
 import { Bits } from "./bits.ts";
 import type { Bit } from "./bits.ts";
@@ -30,6 +41,7 @@ import type { Play } from "./prop.ts";
 import type { Effect, Repertoire, Workshop } from "./repertoire.ts";
 import { shiitake } from "./shiitake.ts";
 import { common } from "./shots.ts";
+import { Spectacle } from "./spectacle.ts";
 import { Strikes } from "./strikes.ts";
 import { tofu } from "./tofu.ts";
 
@@ -94,6 +106,7 @@ export class Effects {
   readonly #bits: Bits;
   readonly #strikes: Strikes;
   readonly #ailments: Ailments;
+  readonly #spectacle: Spectacle;
   readonly #workshop: Workshop;
   readonly #acts = new Map<HeroId | "common", Repertoire>();
   readonly #zones = new Map<number, Seen>();
@@ -102,6 +115,7 @@ export class Effects {
   #time = 0;
   #seed = 0;
   #wakes = 0;
+  #bubbles = 0;
 
   constructor(ripple: (ripple: Ripple) => void, jolt: (jolt: Jolt) => void) {
     this.#ripple = ripple;
@@ -127,6 +141,7 @@ export class Effects {
     };
     this.#strikes = new Strikes(this.#workshop);
     this.#ailments = new Ailments(this.#workshop);
+    this.#spectacle = new Spectacle(this.#workshop);
     this.#acts.set("common", common(this.#workshop));
     this.root.add(this.#marks.mesh, this.#bits.root, this.#ailments.wraps);
   }
@@ -231,42 +246,21 @@ export class Effects {
         });
     } else if (cue.kind === "break") {
       const post = postOf(cue.to);
-      if (!post) return;
-      const play = this.#play(post, post.side);
-      this.#splash(play, 5, 40);
-      jolt(post.x, post.z, 1.8);
-      fling(post.post === "core" ? "bouillon" : "pouch", 26, {
-        ...play,
-        y: 2,
-        from: 1,
-        out: [5, 16],
-        up: [6, 15],
-        size: [0.3, 0.9],
-        rest: 2,
-      });
-      fling(post.post === "core" ? "foil" : "dough", 18, {
-        ...play,
-        y: 1.6,
-        out: [4, 13],
-        up: [7, 14],
-        size: [0.3, 0.8],
-        rest: 2,
-      });
+      if (post) this.#break(post);
     } else if (cue.kind === "flip") {
       const post = postOf(cue.to);
-      if (post) this.#splash(this.#play(post, cue.side), 4, 30);
+      if (!post) return;
+      const play = this.#play(post, cue.side);
+      this.#splash(play, 4, 30);
+      this.#launch(this.#spectacle.flip, play);
+      jolt(post.x, post.z, 0.7);
+    } else if (cue.kind === "phase" && cue.phase === "shime") {
+      this.#launch(this.#spectacle.shime, this.#play({ x: 0, z: 0 }, SHIRO));
     } else if (cue.kind === "aku") {
-      const play = this.#play(cue, cue.risen ? WILD : cue.side);
+      const play = this.#play(cue, cue.risen ? WILD : cue.side, 5);
       this.#splash(play, 5, 30);
+      this.#launch(this.#spectacle.awa.burst, play);
       jolt(cue.x, cue.z, 1.2);
-      fling("bubble", 26, {
-        ...play,
-        from: 2,
-        out: [2, 9],
-        up: [5, 12],
-        size: [0.2, 0.7],
-        rest: 1.2,
-      });
     } else if (cue.kind === "hashi" && cue.stage === "snap") {
       this.#splash(this.#play(cue, SHIRO), 4.2, 34);
       jolt(cue.x, cue.z, 1.6);
@@ -274,6 +268,32 @@ export class Effects {
       const hero = heroOf(cue.by);
       if (hero && cue.act !== "none") this.#release(cue, hero, cue.act);
     }
+  }
+
+  #break(post: PostState): void {
+    const { fling, jolt } = this.#workshop;
+    const core = post.post === "core";
+    const play = this.#play(post, core ? rival(post.side) : post.side);
+    this.#launch(core ? this.#spectacle.core : this.#spectacle.bag, play);
+    this.#splash(play, 5, 26);
+    jolt(post.x, post.z, 1.8);
+    fling(core ? "foil" : "pouch", 26, {
+      ...play,
+      y: 2,
+      from: 1,
+      out: [5, 15],
+      up: [6, 15],
+      size: core ? [0.5, 1.2] : [0.3, 0.8],
+      rest: 2,
+    });
+    fling(core ? "bouillon" : "dough", core ? 22 : 9, {
+      ...play,
+      y: 1.6,
+      out: [4, 13],
+      up: [7, 14],
+      size: [0.25, 0.7],
+      rest: 2,
+    });
   }
 
   #hit(
@@ -365,6 +385,7 @@ export class Effects {
   }
 
   #zoneAct(scene: Scene, zone: ZoneState) {
+    if (zone.zone === "awa") return this.#spectacle.awa;
     const owner = scene.heroes.find((hero) => hero.id === zone.by);
     return owner && this.#actOf(owner.hero).zones?.[zone.zone];
   }
@@ -403,7 +424,6 @@ export class Effects {
   }
 
   #bodies(scene: Scene, step: number): void {
-    this.#ailments.begin();
     for (const hero of scene.heroes) {
       if (hero.out > 0) continue;
       const relation = this.#relation(scene, hero.side, hero.id);
@@ -508,20 +528,59 @@ export class Effects {
     });
   }
 
+  #staging(scene: Scene): void {
+    const { flow, heroes, arena } = scene;
+    if (flow.ladle === "pour" && this.#time - this.#wakes > 0.16) {
+      this.#wakes = this.#time;
+      this.#splash(this.#play({ x: flow.ladleX, z: flow.ladleZ }, flow.ladleSide), 3.9, 9);
+    }
+    const prey = heroes.find((hero) => hero.id === flow.hashiPrey);
+    if (flow.hashi === "lift" && prey) {
+      const high = hoisted(flow);
+      const play = this.#still({ x: flow.hashiX, z: flow.hashiZ }, rival(prey.side));
+      this.#spectacle.tether(play, high);
+      if (high > 4 && high < 30 && this.#time - this.#wakes > 0.05) {
+        this.#wakes = this.#time;
+        this.#workshop.fling("drop", 3, {
+          ...play,
+          y: high,
+          from: 0.7,
+          out: [0, 1.6],
+          up: [-1, 2],
+          size: [0.14, 0.34],
+        });
+      }
+    }
+    if (flow.phase !== "shime" || this.#time - this.#bubbles < 0.11) return;
+    this.#bubbles = this.#time;
+    this.#seed = (this.#seed + 1) % 97;
+    const { x, z, r } = arena.boils[this.#seed % arena.boils.length]!;
+    const turn = this.#seed * 2.4;
+    const far = r * Math.sqrt((this.#seed * 0.618) % 1);
+    const at = { x: x + Math.cos(turn) * far, z: z + Math.sin(turn) * far };
+    this.#ripple({ ...at, size: 2.4, power: 0.5 });
+    this.#workshop.fling("bubble", 1, {
+      ...this.#still(at, WILD),
+      out: [0, 0.5],
+      up: [1.4, 3.4],
+      size: [0.3, 0.66],
+      rest: 0.16,
+    });
+  }
+
   draw(scene: Scene, clock: number, secs: number, aim: Aim | undefined): void {
     this.#time += secs;
     this.prepare(scene.heroes.map((hero) => hero.hero));
     for (const prop of this.#props) for (const flock of prop.flocks) flock.begin();
     this.#marks.begin();
     for (const cue of scene.cues) this.#hear(cue, scene);
-    this.#ranges(scene, clock, aim);
-    this.#bodies(scene, secs);
-    this.#lying(scene);
-    this.#flying(scene);
-    if (scene.flow.ladle === "pour" && this.#time - this.#wakes > 0.16) {
-      this.#wakes = this.#time;
-      const { ladleX: x, ladleZ: z, ladleSide } = scene.flow;
-      this.#splash(this.#play({ x, z }, ladleSide), 3.4, 9);
+    this.#ailments.begin();
+    if (scene.flow.phase !== "over") {
+      this.#ranges(scene, clock, aim);
+      this.#bodies(scene, secs);
+      this.#lying(scene);
+      this.#flying(scene);
+      this.#staging(scene);
     }
     this.#running = this.#running.filter(({ effect, play, born }) => {
       const age = this.#time - born;

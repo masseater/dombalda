@@ -1,2 +1,2 @@
 export { Broth } from "./surface.ts";
-export type { Stirrer } from "./waves.ts";
+export type { Shade, Stirrer } from "./waves.ts";

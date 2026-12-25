@@ -4,6 +4,7 @@ import { Broadcast } from "#/reel/index.ts";
 import type { Match } from "#/reel/index.ts";
 import { TICKS } from "#/rules/index.ts";
 import { Sound } from "#/sound/index.ts";
+import type { Bite } from "#/sound/index.ts";
 
 const RATE = 48_000;
 const QUANTUM = 128;
@@ -23,6 +24,7 @@ interface Moment {
   done: number;
   phase: string;
   cues: string[];
+  bites: Bite[];
 }
 
 function earAt(scene: Scene) {
@@ -65,7 +67,11 @@ function wavOf(buffer: AudioBuffer): Blob {
 async function recite({ from, secs, music, effects, ...match }: Wish): Promise<Moment[]> {
   const broadcast = new Broadcast(match);
   const offline = new OfflineAudioContext(2, secs * RATE, RATE);
-  const sound = new Sound(() => offline);
+  let bites: Bite[] = [];
+  const sound = new Sound(
+    () => offline,
+    (bite) => bites.push(bite),
+  );
   sound.level("music", music);
   sound.level("effects", effects);
   sound.wake();
@@ -90,7 +96,9 @@ async function recite({ from, secs, music, effects, ...match }: Wish): Promise<M
         done: scene.me?.done ?? 0,
         phase: scene.flow.phase,
         cues: scene.cues.map((cue) => JSON.stringify(cue)),
+        bites,
       });
+      bites = [];
       if (over) sound.enter("receipt");
     }
     sound.step();

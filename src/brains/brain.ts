@@ -1,5 +1,5 @@
 import { actionOf, kitOf } from "#/heroes/index.ts";
-import { gap, wrapTurn } from "#/math.ts";
+import { atan2, cos, gap, sin, wrapTurn } from "#/math.ts";
 import { AKA, diceOf, DONENESS, idle, inside, KEY, MOB_BODY, POT, trailOf } from "#/rules/index.ts";
 import type {
   Dice,
@@ -154,8 +154,8 @@ export class Brain {
     const step =
       Math.abs(goal - here) > STRIDE * 1.2 ? here + Math.sign(goal - here) * STRIDE : goal;
     const spot = trail.at(step);
-    this.#x = spot.x - Math.sin(spot.face) * side;
-    this.#z = spot.z + Math.cos(spot.face) * side;
+    this.#x = spot.x - sin(spot.face) * side;
+    this.#z = spot.z + cos(spot.face) * side;
   }
 
   #plan(view: Snapshot, me: Self): void {
@@ -244,10 +244,10 @@ export class Brain {
       .findIndex((each) => each.id === me.id);
     if (order > 1) return false;
     const stand = Math.max(2.2, kitOf(me.hero).brain.range * 0.8) + MOB_BODY.aku.radius;
-    const face = Math.atan2(me.z - beast.z, me.x - beast.x) + this.#sway * 0.3;
+    const face = atan2(me.z - beast.z, me.x - beast.x) + this.#sway * 0.3;
     this.#goal = "hunt";
-    this.#x = beast.x + Math.cos(face) * stand;
-    this.#z = beast.z + Math.sin(face) * stand;
+    this.#x = beast.x + cos(face) * stand;
+    this.#z = beast.z + sin(face) * stand;
     return true;
   }
 
@@ -267,10 +267,10 @@ export class Brain {
     const open = post.post === "naruto" ? far < 18 : around(true, 10) >= 2 && far < 30;
     if (!open || around(false, 9) >= 3) return false;
     const stand = Math.min(kitOf(me.hero).brain.range, 9) + 1.4;
-    const side = Math.atan2(me.z - post.z, me.x - post.x);
+    const side = atan2(me.z - post.z, me.x - post.x);
     this.#goal = "siege";
-    this.#x = post.x + Math.cos(side) * stand;
-    this.#z = post.z + Math.sin(side) * stand;
+    this.#x = post.x + cos(side) * stand;
+    this.#z = post.z + sin(side) * stand;
     return true;
   }
 
@@ -346,7 +346,7 @@ export class Brain {
     const x = foe.x + (foe.vx ?? 0) * delay;
     const z = foe.z + (foe.vz ?? 0) * delay;
     return {
-      aim: wrapTurn(Math.atan2(z - me.z, x - me.x) + this.#off),
+      aim: wrapTurn(atan2(z - me.z, x - me.x) + this.#off),
       far: gap(x, z, me.x, me.z),
     };
   }
@@ -373,7 +373,7 @@ export class Brain {
       const need = weakest.hp / weakest.hpMax;
       const fit = slot === "ult" ? need < 0.5 || (pressed.length > 1 && need < 0.85) : need < 0.74;
       if (!fit) continue;
-      intent.aim = Math.atan2(weakest.z - me.z, weakest.x - me.x);
+      intent.aim = atan2(weakest.z - me.z, weakest.x - me.x);
       intent.reach = gap(weakest.x, weakest.z, me.x, me.z);
       intent.keys |= KEY[slot];
       return true;
@@ -387,9 +387,9 @@ export class Brain {
     const foeFar = foe && standing(foe) ? gap(foe.x, foe.z, me.x, me.z) : Infinity;
     if (this.#goal === "fight" && foe) {
       const stand = kit.brain.range;
-      const face = Math.atan2(me.z - foe.z, me.x - foe.x) + this.#sway * 0.5;
-      const goalX = foe.x + Math.cos(face) * stand * 0.86;
-      const goalZ = foe.z + Math.sin(face) * stand * 0.86;
+      const face = atan2(me.z - foe.z, me.x - foe.x) + this.#sway * 0.5;
+      const goalX = foe.x + cos(face) * stand * 0.86;
+      const goalZ = foe.z + sin(face) * stand * 0.86;
       const far = gap(goalX, goalZ, me.x, me.z);
       if (far > 0.5) {
         intent.moveX = (goalX - me.x) / far;
@@ -474,7 +474,7 @@ export class Brain {
       .sort((a, b) => a.hp - b.hp)[0];
     const target = this.#goal === "siege" ? (post ?? mob) : (mob ?? post);
     if (!target) return;
-    intent.aim = Math.atan2(target.z - me.z, target.x - me.x);
+    intent.aim = atan2(target.z - me.z, target.x - me.x);
     intent.reach = gap(target.x, target.z, me.x, me.z);
     intent.keys |= KEY.attack;
   }
@@ -495,8 +495,8 @@ export class Brain {
     let best = { x: 0, z: 0, cost: Infinity };
     for (let at = 0; at < 12; at++) {
       const face = (at / 12) * Math.PI * 2;
-      const dx = Math.cos(face);
-      const dz = Math.sin(face);
+      const dx = cos(face);
+      const dz = sin(face);
       for (let far = 1; far <= 8; far += 1) {
         const x = me.x + dx * far;
         const z = me.z + dz * far;

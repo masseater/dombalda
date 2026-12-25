@@ -1,5 +1,5 @@
 import { actionOf } from "#/heroes/index.ts";
-import { gap } from "#/math.ts";
+import { atan2, cos, gap, sin } from "#/math.ts";
 import { diceOf, DONENESS, idle, KEY, MARK, POT, trailOf } from "#/rules/index.ts";
 import type { Dice, HeroState, Intent, OwnState, Snapshot } from "#/rules/index.ts";
 
@@ -94,9 +94,9 @@ export class Novice {
     }
     const reach = actionOf(me.hero, "attack", 0).reach;
     if (foe && gap(foe.x, foe.z, me.x, me.z) < LOOK) {
-      const face = Math.atan2(me.z - foe.z, me.x - foe.x) + this.#dice.between(-0.5, 0.5);
-      this.#x = foe.x + Math.cos(face) * reach * 0.7;
-      this.#z = foe.z + Math.sin(face) * reach * 0.7;
+      const face = atan2(me.z - foe.z, me.x - foe.x) + this.#dice.between(-0.5, 0.5);
+      this.#x = foe.x + cos(face) * reach * 0.7;
+      this.#z = foe.z + sin(face) * reach * 0.7;
       return;
     }
     const prey = this.#nearest(me, [
@@ -104,9 +104,9 @@ export class Novice {
       ...view.posts.filter((post) => post.side !== me.side && post.hp > 0 && !post.shut),
     ]);
     if (prey && gap(prey.x, prey.z, me.x, me.z) < LOOK + 6) {
-      const face = Math.atan2(me.z - prey.z, me.x - prey.x);
-      this.#x = prey.x + Math.cos(face) * (reach * 0.8 + 1);
-      this.#z = prey.z + Math.sin(face) * (reach * 0.8 + 1);
+      const face = atan2(me.z - prey.z, me.x - prey.x);
+      this.#x = prey.x + cos(face) * (reach * 0.8 + 1);
+      this.#z = prey.z + sin(face) * (reach * 0.8 + 1);
       return;
     }
     const spot = trail.at(Math.min(trail.size, here + 12));
@@ -121,7 +121,7 @@ export class Novice {
     intent: Intent,
   ): void {
     const aimAt = (at: { x: number; z: number }) => {
-      intent.aim = Math.atan2(at.z - me.z, at.x - me.x) + this.#dice.between(-AIM, AIM);
+      intent.aim = atan2(at.z - me.z, at.x - me.x) + this.#dice.between(-AIM, AIM);
       intent.reach = gap(at.x, at.z, me.x, me.z) + this.#dice.between(-1.2, 1.2);
     };
     for (const slot of ["ult", "a", "b"] as const) {

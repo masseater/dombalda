@@ -75,6 +75,7 @@ function bulge(phase: number): Cast {
 
 export class Strikes {
   readonly #crowns: Prop;
+  readonly #surges: Prop;
   readonly #tsuma: Prop;
   readonly #leaves: Prop;
   readonly #bulge: Prop;
@@ -86,6 +87,7 @@ export class Strikes {
 
   constructor({ prop }: Workshop) {
     this.#crowns = prop(26, 13, crowns(7));
+    this.#surges = prop(8, 13, crowns(11, 17));
     this.#tsuma = prop(16, 15, [
       shaved(0.05, 0.62, 0.085, 0.42, 0),
       shaved(0.2, 1, 0.07, 0.4, 0.05),
@@ -111,7 +113,9 @@ export class Strikes {
     this.crown = {
       secs: this.#crowns.secs,
       draw: (play) => {
-        this.#crowns.put(play, { high: play.size * 0.55 + 0.63, turn: play.seed });
+        const { size, seed: turn } = play;
+        if (size < 3) this.#crowns.put(play, { high: size * 0.55 + 0.63, turn });
+        else this.#surges.put(play, { high: size * 0.8 + 0.5, turn });
       },
     };
     this.light = {

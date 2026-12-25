@@ -1,28 +1,34 @@
-import { Group, Mesh } from "three/webgpu";
+import { Group, Mesh, Vector3 } from "three/webgpu";
 import { chase, clamp, ease, mix } from "#/math.ts";
+import type { Shade } from "#/broth/index.ts";
 import { coated, mixPaint, paintOf } from "#/gloss/index.ts";
 import { geometryOf, tube, painted } from "#/mold/index.ts";
 import { HASHI_RULE, TICKS } from "#/rules/index.ts";
 import type { FlowState } from "#/rules/index.ts";
 
 const LONG = 74;
+const REACH = new Vector3(0.453, 0.83, 0.324);
+const SPREAD = new Vector3(0.51, -0.541, 0.668);
+const ASIDE = [0.42, 0.907] as const;
+const ALONG = new Vector3(1, 0, 0);
+const AWAY = 64;
+const HOVER = 6.2;
+const POISED = 12;
+const SHUT = 0.75;
+const CLICK = 0.62;
 
 function stick(): Mesh {
-  const lacquer = paintOf(0x8d1a12);
-  const black = paintOf(0x17120f);
-  const gold = paintOf(0xd9a441);
+  const lacquer = paintOf(0xc22c1a);
+  const black = paintOf(0x2a1a14);
+  const gold = paintOf(0xe8b64c);
   const cast = tube(
     (v) => [v * LONG, 0, 0],
     (v) => mix(0.5, 1.5, v ** 0.8),
     (_, v) => {
       const at = v * LONG;
-      const ring = (at > 15 && at < 15.7) || (at > 16.8 && at < 17.2) || (at > 46 && at < 47.4);
-      const paint = ring
-        ? gold
-        : at < 15
-          ? black
-          : mixPaint(lacquer, black, clamp((at - 47) * 4, 0, 1));
-      return painted(paint, 1.5);
+      const ring = (at > 7 && at < 8) || (at > 9 && at < 9.4) || (at > 46 && at < 47.4);
+      const end = clamp(Math.max((7 - at) * 9, (at - 47) * 4), 0, 1);
+      return painted(ring ? gold : mixPaint(lacquer, black, end), 1.7);
     },
     20,
     222,
@@ -30,14 +36,39 @@ function stick(): Mesh {
   return new Mesh(geometryOf(cast), coated(0.2));
 }
 
+export function hoisted({ hashi, hashiSince }: FlowState): number {
+  const since = hashiSince / TICKS;
+  if (hashi === "seek") return mix(30, HOVER, ease(since / 1.3)) - clicked(since) * 0.7;
+  if (hashi === "lock") {
+    const share = since / HASHI_RULE.lock;
+    const drop = clamp((share - 0.84) / 0.16, 0, 1);
+    return mix(mix(HOVER, POISED, ease(share / 0.6)), 0.5, drop * drop);
+  }
+  if (hashi === "snap") return 0.5;
+  return hashi === "lift" ? mix(0.5, AWAY, (since / HASHI_RULE.lift) ** 2.1) : AWAY;
+}
+
+function clicked(since: number): number {
+  const beat = (since / CLICK) % 1;
+  return beat < 0.26 ? Math.sin((beat / 0.26) * Math.PI) : 0;
+}
+
+function parted({ hashi, hashiSince }: FlowState): number {
+  const since = hashiSince / TICKS;
+  if (hashi === "seek") return 3.1 - clicked(since) * 2.2;
+  if (hashi === "lock") return mix(3.1, HASHI_RULE.size * 2 - 0.6, ease(since / 0.4));
+  return hashi === "away" ? 3 : SHUT;
+}
+
 export class Hashi {
   readonly root = new Group();
   readonly #sticks = [stick(), stick()] as const;
   readonly #turn: () => number;
-  #high = 60;
+  #high = AWAY;
   #open = 3;
   #x = 0;
   #z = 0;
+  readonly #lean = new Vector3();
 
   constructor(turn: () => number) {
     this.#turn = turn;
@@ -49,44 +80,52 @@ export class Hashi {
     return { x: this.#x, y: this.#high, z: this.#z };
   }
 
-  draw(flow: FlowState, clock: number, secs: number): void {
+  get shades(): Shade[] {
+    const low = clamp(1 - this.#high / 34, 0, 1);
+    if (!this.root.visible || low === 0) return [];
+    const turn = this.#turn();
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    return this.#sticks.map(({ position, quaternion }) => {
+      const { x: dx, z: dz } = this.#lean.copy(ALONG).applyQuaternion(quaternion);
+      const x = this.#x + position.x * cos - position.z * sin;
+      const z = this.#z + position.x * sin + position.z * cos;
+      return {
+        x,
+        z,
+        toX: x + (dx * cos - dz * sin) * LONG,
+        toZ: z + (dx * sin + dz * cos) * LONG,
+        wide: 1.5 + this.#high * 0.07,
+        dark: low * 0.62,
+      };
+    });
+  }
+
+  draw(flow: FlowState, secs: number): void {
     const since = flow.hashiSince / TICKS;
-    const stage = flow.hashi;
-    const bob = Math.sin(clock * 2.4) * 0.5;
-    const [high, open, rate] =
-      stage === "away"
-        ? [60, 3, 2.2]
-        : stage === "seek"
-          ? [mix(26, 9, ease(since / 1.6)) + bob, 2.3, 6]
-          : stage === "lock"
-            ? [mix(10, 6.5, clamp(since / HASHI_RULE.lock, 0, 1)), HASHI_RULE.size + 0.5, 14]
-            : stage === "snap"
-              ? [0.6, 0.75, 34]
-              : [mix(1, 58, ease(since / HASHI_RULE.lift)), 0.75, 30];
-    if (!this.root.visible && stage !== "away") {
+    const away = flow.hashi === "away";
+    if (!this.root.visible && !away) {
       this.#x = flow.hashiX;
       this.#z = flow.hashiZ;
-      this.#high = 58;
+      this.#high = AWAY;
     }
-    this.#high = chase(this.#high, high, rate, secs);
-    this.#open = chase(this.#open, open, rate, secs);
-    if (stage !== "away") {
+    const rate = away ? 3 : flow.hashi === "seek" ? 14 : 70;
+    this.#high = chase(this.#high, hoisted(flow), rate, secs);
+    this.#open = chase(this.#open, parted(flow), flow.hashi === "snap" ? 60 : 24, secs);
+    if (!away) {
       this.#x = chase(this.#x, flow.hashiX, 14, secs);
       this.#z = chase(this.#z, flow.hashiZ, 14, secs);
     }
-    this.root.visible = this.#high < 57 || stage !== "away";
-    this.root.position.set(this.#x, this.#high, this.#z);
-    const turn = this.#turn();
-    this.root.rotation.y = -turn;
+    this.root.visible = !away || this.#high < AWAY - 4;
+    const shiver = flow.hashi === "lock" ? 0.1 : flow.hashi === "snap" ? 0.24 : 0;
+    this.root.position.set(this.#x + Math.sin(since * 88) * shiver, this.#high, this.#z);
+    this.root.rotation.y = -this.#turn();
     this.#sticks.forEach((mesh, at) => {
       const way = at === 0 ? -1 : 1;
-      mesh.position.set(way * this.#open * 0.5, 0, 0);
-      const splay = Math.atan2(5 - this.#open * 0.5, LONG) * way;
-      const lean = 0.98;
-      mesh.rotation.set(0, 0, 0);
-      mesh.rotation.order = "YZX";
-      mesh.rotation.y = -(0.62 + splay * 1.1);
-      mesh.rotation.z = lean;
+      const off = way * this.#open * 0.5;
+      mesh.position.set(off * ASIDE[0], 0, off * ASIDE[1]);
+      const splay = way * (0.1 - this.#open * 0.006);
+      this.#lean.copy(REACH).addScaledVector(SPREAD, splay).normalize();
+      mesh.quaternion.setFromUnitVectors(ALONG, this.#lean);
     });
   }
 }

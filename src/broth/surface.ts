@@ -46,7 +46,7 @@ import {
 import type { F1, F2, F4 } from "#/gloss/index.ts";
 import type { Arena, Side } from "#/rules/index.ts";
 import { Waves } from "./waves.ts";
-import type { Stirrer } from "./waves.ts";
+import type { Shade, Stirrer } from "./waves.ts";
 
 function silky(map: DataTexture, uv: F2): F4 {
   const at = uv.mul(SOUP_SIDE).sub(0.5);
@@ -83,6 +83,13 @@ const hump = (value: F1, wide: F1 | number) => {
   const s = value.div(wide);
   return f1(exp(s.mul(s).negate()));
 };
+
+interface Stir {
+  soup: Uint8Array;
+  stirrers: readonly Stirrer[];
+  shades: readonly Shade[];
+  shime: boolean;
+}
 
 export class Broth {
   readonly mesh: Mesh;
@@ -275,18 +282,16 @@ export class Broth {
     this.#waves.pour(x, z, size, side);
   }
 
-  update(
-    clock: number,
-    secs: number,
-    soup: Uint8Array,
-    stirrers: readonly Stirrer[],
-    shime: boolean,
-  ): void {
+  flood(x: number, z: number, side: Side): void {
+    this.#waves.flood(x, z, side);
+  }
+
+  update(clock: number, secs: number, { soup, stirrers, shades, shime }: Stir): void {
     this.#clock.value = clock;
     this.#boil.value = shime ? 1.8 : 1;
     this.#waves.follow(soup);
     if (!this.#settled) this.#waves.settle();
     this.#settled = true;
-    this.#waves.update(secs, stirrers, shime ? 3 : 1);
+    this.#waves.update(secs, stirrers, shades, shime ? 4 : 1);
   }
 }

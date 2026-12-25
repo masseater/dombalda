@@ -78,7 +78,20 @@ function trefoil(): Cast {
 }
 
 const CASTS = {
-  drop: () => ball(1, () => RESIN, 10),
+  drop: () =>
+    lathe(
+      [
+        [0, 1],
+        [0.6, 0.86],
+        [1, 0.3],
+        [0.86, -0.3],
+        [0.4, -0.9],
+        [0, -1.5],
+      ],
+      () => RESIN,
+      10,
+      2,
+    ),
   crumb: () => crumb(1, 3),
   leek: () => leekRing(),
   curd: () => lump(0.7, (share) => graded(0xe9dcc2, 0xfffdf6, share + 0.3, 0.9)),
@@ -245,11 +258,18 @@ export class Bits {
       const sunk = clamp((soaked - bit.rest) / 0.22, 0, 1);
       const y =
         soaked < 0 ? bit.y + bit.vy * air - (FALL / 2) * air * air : 0.04 - sunk * bit.size * 1.6;
-      this.#stance
-        .at(x, y, z)
-        .turn(bit.turn)
-        .turn(bit.spin * air, AXIS);
-      this.#flocks.get(bit.bit)!.add(this.#stance.size(bit.size).matrix, bit.side, bit.done);
+      const { size } = bit;
+      this.#stance.at(x, y, z);
+      if (bit.bit === "drop")
+        this.#stance
+          .along(bit.vx, bit.vy - FALL * air + 0.01, bit.vz)
+          .size(size * 1.75, size * 0.8, size * 0.8);
+      else
+        this.#stance
+          .turn(bit.turn)
+          .turn(bit.spin * air, AXIS)
+          .size(size);
+      this.#flocks.get(bit.bit)!.add(this.#stance.matrix, bit.side, bit.done);
       return true;
     });
     for (const flock of this.#flocks.values()) flock.end();

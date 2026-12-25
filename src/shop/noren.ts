@@ -1,3 +1,5 @@
+import { calm } from "./dolly.ts";
+
 const PAGE = document.documentElement;
 const FALL = 380;
 const FLICKER = [90, 60, 130, 50];
@@ -7,8 +9,6 @@ function pause(wait: number): Promise<void> {
     window.setTimeout(resolve, wait);
   });
 }
-
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 export class Noren {
   #fallen = Promise.resolve();

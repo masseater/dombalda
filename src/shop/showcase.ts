@@ -3,6 +3,7 @@ import { SHOWN } from "#/menus/index.ts";
 import { Rehearsal, trialOf } from "#/reel/index.ts";
 import type { HeroId, Slot } from "#/rules/index.ts";
 import type { Stage } from "#/stage/index.ts";
+import type { Dolly } from "./dolly.ts";
 import { framing } from "./space.ts";
 import type { Space } from "./space.ts";
 
@@ -12,12 +13,17 @@ const FIELD = { wide: 11, high: 7.4 };
 const FOV = 30;
 
 export class Showcase {
+  readonly #dolly: Dolly;
   #hero: HeroId = "ebi";
   #slot: Slot = SHOWN[0];
   #pinned = false;
   #trial = new Rehearsal(trialOf("ebi", SHOWN[0]));
   #clock = FROM;
   #at = 0;
+
+  constructor(dolly: Dolly) {
+    this.#dolly = dolly;
+  }
 
   #start(slot: Slot): void {
     this.#slot = slot;
@@ -44,14 +50,15 @@ export class Showcase {
     if (!scene) return this.#slot;
     const [mine, foe] = scene.heroes;
     this.#at = chase(this.#at, ((mine?.x ?? 0) + (foe?.x ?? 0)) / 2, 3, secs);
-    stage.play(scene, secs, {
+    const goal = {
       x: this.#at,
       y: 1.4,
       z: 0,
       pitch: 0.46,
       turn: 0,
       ...framing(space, FIELD, FOV),
-    });
+    };
+    stage.play(scene, secs, this.#dolly.toward(goal, secs));
     return this.#slot;
   }
 }

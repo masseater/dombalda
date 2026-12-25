@@ -1,5 +1,5 @@
 import { actionOf } from "#/heroes/index.ts";
-import { gap } from "#/math.ts";
+import { cos, gap, sin } from "#/math.ts";
 import {
   doneOf,
   DONENESS,
@@ -71,9 +71,9 @@ export function threatsTo(view: Snapshot, me: HeroState): Threat[] {
   for (const shot of view.shots) {
     if (shot.side === me.side || shot.homing) continue;
     const gone = (shot.speed * (view.tick - shot.born)) / TICKS;
-    const x = shot.x + Math.cos(shot.face) * gone;
-    const z = shot.z + Math.sin(shot.face) * gone;
-    const ahead = (me.x - x) * Math.cos(shot.face) + (me.z - z) * Math.sin(shot.face);
+    const x = shot.x + cos(shot.face) * gone;
+    const z = shot.z + sin(shot.face) * gone;
+    const ahead = (me.x - x) * cos(shot.face) + (me.z - z) * sin(shot.face);
     if (ahead < 0) continue;
     threats.push({
       x,
