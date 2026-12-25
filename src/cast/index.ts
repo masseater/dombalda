@@ -4,6 +4,8 @@ export { Feet } from "./feet.ts";
 export type { Foothold, Gait, Tread, Walker } from "./feet.ts";
 export { Fleet } from "./fleet.ts";
 export type { Bend, Own } from "./fleet.ts";
+export { Gallop } from "./gallop.ts";
+export type { Paces, Paw, Plant } from "./gallop.ts";
 export { facing, level, reach } from "./limbs.ts";
 export type { Limb } from "./limbs.ts";
 export { loadModel, modelOf } from "./model.ts";
