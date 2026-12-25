@@ -6,13 +6,11 @@ export function writeCells(out: Writer, now: Uint8Array, base: Uint8Array): void
   for (let at = 0; at < now.length; at++) {
     if (same(at)) continue;
     let end = at + 1;
-    while (end < now.length && end - at < 255 && !(same(end) && same(end + 1) && same(end + 2)))
-      end++;
+    while (end < now.length && end - at < 255 && !(same(end) && same(end + 1))) end++;
     for (; at - last > 255; last += 255) out.uint(2, 0xff00);
     out.uint(1, at - last);
     out.uint(1, end - at);
-    for (let cell = at; cell < end; cell += 2)
-      out.uint(1, (now[cell]! << 4) | (cell + 1 < end ? now[cell + 1]! : 0));
+    for (let cell = at; cell < end; cell++) out.uint(1, now[cell]!);
     last = end;
     at = end - 1;
   }
@@ -27,11 +25,8 @@ export function readCells(from: Reader, base: Uint8Array, into: Uint8Array): voi
     const count = from.uint(1);
     if (skip === 0 && count === 0) return;
     at += skip;
-    for (let read = 0; read < count; read += 2) {
-      const pair = from.uint(1);
-      into[at + read] = pair >> 4;
-      if (read + 1 < count) into[at + read + 1] = pair & 15;
-    }
+    if (at + count > into.length) throw new RangeError("街からはみ出している");
+    for (let read = 0; read < count; read++) into[at + read] = from.uint(1);
     at += count;
   }
 }

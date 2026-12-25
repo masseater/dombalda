@@ -1,29 +1,27 @@
-import { atan2, clamp, cos, gap, sin, wrapTurn } from "#/math.ts";
+import { atan2, gap } from "#/math.ts";
 import {
-  BODY,
   CRUSH,
   inside,
-  lotsNear,
   MASS,
   mightOf,
   MOB_BODY,
-  nearestIn,
   NOBODY,
   POST_BODY,
   rival,
-  sizeOf,
-  TICK,
   ticks,
 } from "#/rules/index.ts";
 import type { Area, Blow, Fighter, Lot, Spot } from "#/rules/index.ts";
-import { kitOf } from "#/heroes/index.ts";
 import { dashed, radiusOf } from "./body.ts";
-import type { Body, BodyVerbs } from "./body.ts";
+import type { BodyVerbs } from "./body.ts";
 import { afflict, flingFrom, hurtHero, hurtMob, hurtPost } from "./combat.ts";
 import { hurtLot, razed } from "./lots.ts";
+import { pushed } from "./push.ts";
 import { strewn } from "./scraps.ts";
+import { nearestFoe, sought } from "./seek.ts";
 import { alive, cue, freshId } from "./world.ts";
 import type { Hero, World } from "./world.ts";
+
+const WALLS = 1000;
 
 export function smite(
   world: World,
@@ -71,45 +69,6 @@ export function smite(
 
 const self = (by: Fighter): Spot => ({ x: by.x, z: by.z, face: by.face });
 
-function targetOf(
-  world: World,
-  body: Body,
-  face: number,
-  far: number,
-  wide: number,
-): { face: number; far: number } | undefined {
-  const own = radiusOf(body);
-  let best: { face: number; far: number } | undefined;
-  let least = Infinity;
-  const weigh = (x: number, z: number, radius: number, bias: number, id: number) => {
-    const out = Math.max(0, gap(x, z, body.x, body.z) - radius - own);
-    if (out > far) return;
-    const turn = atan2(z - body.z, x - body.x);
-    const off = Math.abs(wrapTurn(turn - face));
-    if (off > wide && out > 4) return;
-    const cost = out * 0.6 + off * 26 + bias;
-    if (cost >= least) return;
-    least = cost;
-    best = { face: turn, far: out };
-    body.prey = id;
-  };
-  body.prey = NOBODY;
-  for (const hero of world.heroes)
-    if (hero.side !== body.side && alive(hero)) weigh(hero.x, hero.z, radiusOf(hero), 0, hero.id);
-  for (const post of world.posts)
-    if (post.side !== body.side && post.hp > 0 && !post.shut)
-      weigh(post.x, post.z, POST_BODY[post.post].radius, 14, post.id);
-  for (const mob of world.mobs)
-    if (mob.side !== body.side) weigh(mob.x, mob.z, MOB_BODY[mob.mob].radius, 22, mob.id);
-  if (best) return best;
-  for (const lot of lotsNear(body.x + cos(face) * 14, body.z + sin(face) * 14, 26)) {
-    if (world.town[lot.id] === 0) continue;
-    const near = nearestIn(lot, body.x, body.z);
-    weigh(near.x, near.z, 0, 40, NOBODY);
-  }
-  return best;
-}
-
 export function verbsOf(world: World): BodyVerbs {
   const at = (by: Fighter) => world.heroes[by.id]!;
   const verbs: BodyVerbs = {
@@ -156,43 +115,25 @@ export function verbsOf(world: World): BodyVerbs {
     hook(by, spec) {
       const hero = at(by);
       const area: Area = { form: "lane", size: spec.far, wide: spec.wide };
-      let prey: Hero | undefined;
-      let least = Infinity;
-      for (const other of world.heroes) {
-        if (other.side === hero.side || !alive(other)) continue;
-        if (!inside(area, self(by), other.x, other.z, radiusOf(other))) continue;
-        const far = gap(other.x, other.z, by.x, by.z);
-        if (far < least) {
-          least = far;
-          prey = other;
-        }
-      }
-      if (!prey) {
+      const found = nearestFoe(world.heroes, { ...self(by), side: hero.side }, area, alive);
+      if (!found) {
         razed(world, area, self(by), spec.blow.harm * mightOf(by.mass), hero);
         return;
       }
+      const { foe: prey } = found;
       const back = atan2(by.z - prey.z, by.x - prey.x);
       cue(world, { kind: "catch", ago: 0, by: hero.id, to: prey.id, x: prey.x, z: prey.z });
       hurtHero(world, prey, spec.blow.harm * mightOf(by.mass), hero, back, true, hero.act);
       if (!alive(prey) || (prey.steelLeft > 0 && prey.steel >= 0.4)) return;
-      const far = Math.max(0, least - spec.to - radiusOf(hero) - radiusOf(prey));
+      const far = Math.max(0, found.far - spec.to - radiusOf(hero) - radiusOf(prey));
       flingFrom(world, prey, { far, secs: spec.secs, high: 5 }, back);
       if (prey.rush > 0) prey.downLeft = ticks(0.3);
     },
     grab(by, spec) {
       const hero = at(by);
-      let prey: Hero | undefined;
-      let least = Infinity;
-      for (const other of world.heroes) {
-        if (other.side === hero.side || !alive(other) || other.safe > 0 || other.gripBy !== NOBODY)
-          continue;
-        if (!inside(spec.area, self(by), other.x, other.z, radiusOf(other))) continue;
-        const far = gap(other.x, other.z, by.x, by.z);
-        if (far < least) {
-          least = far;
-          prey = other;
-        }
-      }
+      const free = (other: Hero) => alive(other) && other.safe === 0 && other.gripBy === NOBODY;
+      const spot = { ...self(by), side: hero.side };
+      const prey = nearestFoe(world.heroes, spot, spec.area, free)?.foe;
       if (!prey) {
         razed(world, spec.area, self(by), spec.blow.harm, hero);
         hero.since += ticks(spec.hold);
@@ -226,11 +167,7 @@ export function verbsOf(world: World): BodyVerbs {
       hero.mass -= lost;
       strewn(world, hero, lost * 0.6, 5, 30);
     },
-    seek(body, face, move) {
-      const reach = Math.max(BODY.contact, (move.lunge ?? 0) + move.reach * 0.5);
-      const found = targetOf(world, body, face, Math.min(BODY.seek, reach + 12), BODY.wide);
-      return found && { face: found.face, far: Math.max(0, found.far - 3) };
-    },
+    seek: (body, face, move) => sought(world, body, face, move),
     begun(body, slot) {
       cue(world, {
         kind: "act",
@@ -284,40 +221,15 @@ export function verbsOf(world: World): BodyVerbs {
 }
 
 function bump(world: World, hero: Hero, lot: Lot, x: number, z: number): boolean {
-  const might = mightOf(hero.mass);
   const flung = hero.held > 0 && hero.rush > 0;
   const by = flung ? world.heroes[hero.wrongs.at(-1)?.[0] ?? -1] : hero;
-  if (hero.rush > 0) {
-    const face = atan2(hero.rushZ, hero.rushX);
-    const speed = Math.sqrt(hero.rushX * hero.rushX + hero.rushZ * hero.rushZ);
-    if (speed < 14) return false;
-    const fell = hurtLot(
-      world,
-      lot,
-      CRUSH.smash * might * clamp(speed / 90, 0.4, 1.4) * 0.5,
-      by,
-      face,
-      { x, z },
-    );
-    if (flung && !hero.struck.includes(1000 + lot.id)) {
-      hero.struck.push(1000 + lot.id);
+  return pushed(hero, lot, x, z, (harm, face) => {
+    const fell = hurtLot(world, lot, harm, by, face, { x, z });
+    if (flung && !hero.struck.includes(WALLS + lot.id)) {
+      hero.struck.push(WALLS + lot.id);
       hurtHero(world, hero, fell ? CRUSH.crash : CRUSH.halt, by, face, true, "none");
       cue(world, { kind: "crash", ago: 0, to: hero.id, lot: lot.id, x, z, face, through: fell });
     }
-    if (fell) {
-      hero.rushX *= CRUSH.keep;
-      hero.rushZ *= CRUSH.keep;
-    }
     return fell;
-  }
-  const speed = Math.sqrt(hero.vx * hero.vx + hero.vz * hero.vz);
-  if (speed < 3) return false;
-  const face = atan2(z - hero.z, x - hero.x);
-  const tall = kitOf(hero.hero).body.high * sizeOf(hero.mass);
-  const low = lot.h < tall * CRUSH.low;
-  const fell = hurtLot(world, lot, low ? 9999 : CRUSH.push * might * TICK, hero, face, { x, z });
-  const drag = low ? CRUSH.dragLow : CRUSH.dragHigh;
-  hero.vx *= drag;
-  hero.vz *= drag;
-  return fell;
+  });
 }

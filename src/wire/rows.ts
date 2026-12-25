@@ -115,13 +115,6 @@ export class Rows<T extends { id: number }> {
       this.#row.pack(items[n]!, this.#cells, n * this.#row.size);
   }
 
-  borrow(n: number, places: readonly number[], other: Rows<T>): void {
-    const to = n * this.#row.size;
-    const from = other.find(this.id(n)) * this.#row.size;
-    for (const place of places)
-      this.#cells[to + place] = from < 0 ? 0 : other.#cells[from + place]!;
-  }
-
   write(out: Writer, base: Rows<T>): void {
     const { size, masks } = this.#row;
     const marks = out.blank(Math.ceil(base.#count / 8));

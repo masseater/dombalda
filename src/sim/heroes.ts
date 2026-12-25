@@ -4,6 +4,7 @@ import type { Intent } from "#/rules/index.ts";
 import { radiusOf, settleOut, stepBody } from "./body.ts";
 import type { BodyVerbs } from "./body.ts";
 import { afflict, hurtHero, letGo, marksOf } from "./combat.ts";
+import { crowded } from "./push.ts";
 import { alive, cue } from "./world.ts";
 import type { Hero, World } from "./world.ts";
 
@@ -53,18 +54,13 @@ function parted(world: World): void {
       const [one, two] = [heroes[a]!, heroes[b]!];
       if (!alive(one) || !alive(two) || one.lift > 8 || two.lift > 8) continue;
       if (one.gripBy === two.id || two.gripBy === one.id) continue;
-      const need = (radiusOf(one) + radiusOf(two)) * 0.86;
-      const dx = two.x - one.x;
-      const dz = two.z - one.z;
-      const far = Math.sqrt(dx * dx + dz * dz);
-      if (far >= need) continue;
-      const [nx, nz] = far > 0.01 ? [dx / far, dz / far] : [1, 0];
-      const share = two.mass / Math.max(1, one.mass + two.mass);
-      const push = (need - far) * 0.5;
-      one.x -= nx * push * share;
-      one.z -= nz * push * share;
-      two.x += nx * push * (1 - share);
-      two.z += nz * push * (1 - share);
+      const away = crowded(one, two);
+      const back = crowded(two, one);
+      if (!away || !back) continue;
+      one.x += away[0];
+      one.z += away[1];
+      two.x += back[0];
+      two.z += back[1];
     }
 }
 

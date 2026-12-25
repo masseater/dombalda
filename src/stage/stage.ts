@@ -9,7 +9,7 @@ import { sizeOf } from "#/rules/index.ts";
 import type { Cue, Side, Snapshot } from "#/rules/index.ts";
 import { Daylight } from "#/sky/index.ts";
 import type { Hour } from "#/sky/index.ts";
-import { blended } from "./blend.ts";
+import { blended, led } from "./blend.ts";
 import type { Seen } from "./blend.ts";
 import { Chase } from "./chase.ts";
 import { Crowd, tallOf } from "./crowd.ts";
@@ -23,6 +23,7 @@ export interface Shown {
   was: Snapshot;
   now: Snapshot;
   share: number;
+  me?: Seen | undefined;
 }
 
 const REACH = 230;
@@ -114,13 +115,17 @@ export class Stage {
     this.#reacts.play(cues, now);
   }
 
-  show({ was, now, share }: Shown, secs: number, subject: number, prey: number | null): void {
+  show({ was, now, share, me }: Shown, secs: number, subject: number, prey: number | null): void {
     this.#clock += secs;
     const { city, crowd, effects, fixtures, litter } = this.#players;
     const eye = this.chase.camera.position;
     const tick = was.tick + (now.tick - was.tick) * share;
+    const span = Math.max(1, now.tick - was.tick);
     const all = now.heroes.map((hero) =>
-      crowd.shown(blended(was.heroes[hero.id]!, hero, share), secs),
+      crowd.shown(
+        me?.id === hero.id ? led(me) : blended(was.heroes[hero.id]!, hero, share, span),
+        secs,
+      ),
     );
     crowd.pose(all, secs, eye);
     this.#piles.begin();
