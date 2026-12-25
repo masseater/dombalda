@@ -30,6 +30,7 @@ import { HEAVY, SEA } from "./truss.ts";
 const BITS = 14;
 const FINE = 0.00062;
 const LASTS = 7;
+const RECOIL = 26;
 
 export type End = "a" | "b";
 
@@ -41,6 +42,7 @@ export interface Span {
 interface Wire extends Span {
   a: Vector3;
   b: Vector3;
+  long: number;
   row: number;
   at: Float32Array;
   go: Float32Array;
@@ -102,9 +104,11 @@ export class Wires {
   hang(a: Vector3, b: Vector3, { sag, thick }: Span): number {
     const row = this.#wires.length;
     if (row >= this.#most) throw new Error("電線が多すぎる");
+    const chord = a.distanceTo(b);
     const wire: Wire = {
       a: a.clone(),
       b: b.clone(),
+      long: chord + (8 * sag * sag) / (3 * chord),
       sag,
       thick,
       row,
@@ -133,9 +137,26 @@ export class Wires {
     if (!wire.loose) this.#slack(wire);
   }
 
+  strain(row: number): number {
+    const { a, b, long } = this.#wires[row]!;
+    return a.distanceTo(b) / long;
+  }
+
+  #recoil({ a, b, go }: Wire, end: End): void {
+    const way = end === "a" ? b.clone().sub(a) : a.clone().sub(b);
+    way.normalize().multiplyScalar(RECOIL);
+    for (let n = 0; n <= BITS; n++) {
+      const near = (end === "a" ? BITS - n : n) / BITS;
+      go[n * 3]! += way.x * near;
+      go[n * 3 + 1]! += (way.y + RECOIL * 0.3) * near;
+      go[n * 3 + 2]! += way.z * near;
+    }
+  }
+
   cut(row: number, end: End): boolean {
     const wire = this.#wires[row]!;
     if (wire.loose?.[end]) return false;
+    if (!wire.loose && this.strain(row) > 1) this.#recoil(wire, end);
     wire.loose ??= { a: false, b: false };
     wire.loose[end] = true;
     wire.left = LASTS;
@@ -175,7 +196,9 @@ export class Wires {
   }
 
   #slack(wire: Wire): void {
-    const { a, b, at, sag } = wire;
+    const { a, b, at, long } = wire;
+    const chord = a.distanceTo(b);
+    const sag = Math.sqrt((3 / 8) * chord * Math.max(0, long - chord));
     for (let n = 0; n <= BITS; n++) {
       const s = n / BITS;
       at[n * 3] = a.x + (b.x - a.x) * s;

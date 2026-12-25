@@ -119,7 +119,7 @@ function shaft(k: Kit, p: Paints): Piece {
 }
 
 function lines(k: Kit, p: Paints): Piece {
-  const led = k.paint({ color: 0xfff0d2, rough: 0.3, glow: 3 });
+  const led = k.paint({ color: 0xffffff, rough: 0.3, glow: 3, team: "lamp" });
   const box = (size: V3, at: V3, paint: number) => k.block(...size, paint, 0.03, 0).at(...at);
   return joined(
     crossarm(k, p, 12.05, 0.95, [-0.86, 0.3, 0.86]),
@@ -127,9 +127,9 @@ function lines(k: Kit, p: Paints): Piece {
     crossarm(k, p, 8.35, 0.42, [-0.36, 0.36]),
     box([0.7, 0.16, 0.16], [-0.62, 6.42, 0.2], p.dark),
     box([0.3, 0.42, 0.2], [0.02, 5.4, -0.26], p.steel),
-    pipe([0, 5.9, 0.1], [0, 6.35, 1.35], 0.032, p.steel, 5),
-    box([0.2, 0.1, 0.56], [0, 6.36, 1.6], p.steel),
-    box([0.15, 0.03, 0.46], [0, 6.3, 1.6], led),
+    pipe([0, 5.1, 0.12], [0, 5.52, 0.5], 0.032, p.steel, 5),
+    box([0.2, 0.1, 0.56], [0, 5.56, 0.68], p.steel),
+    box([0.15, 0.03, 0.46], [0, 5.5, 0.68], led),
     ...(k.fine
       ? [
           k.tube(
@@ -215,7 +215,7 @@ const draft: Draft = (k) => {
   const x = wide(12) + 0.04;
   [-0.86, 0.3, 0.86].forEach((z, n) => b.spot(`high${n}`, "top", [x, 12.31 - SNAP, z]));
   [-0.36, 0.36].forEach((z, n) => b.spot(`low${n}`, "top", [x, 8.61 - SNAP, z]));
-  b.spot("call0", "top", [0, 6.5 - SNAP, 0.2]);
+  b.spot("bulb", "top", [0, 5.48 - SNAP, 0.68]);
   return b;
 };
 

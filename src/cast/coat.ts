@@ -37,6 +37,8 @@ export interface Dyes {
   shift?: F2;
   backlit?: boolean;
   lit?: boolean;
+  power?: F1;
+  flood?: F3;
 }
 
 export interface Livery {
@@ -175,7 +177,8 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
   const soot = smoothstep(0.62, 0.34, cloud).mul(damage).mul(0.6);
   c = f3(mix(c, vec3(0.025, 0.022, 0.02), soot));
 
-  const lit = clamp(glow, 0, 1).mul(mix(mix(float(0.22), float(1), lamps), float(bright), is(3)));
+  const own = mix(float(0.22), float(1), lamps).mul(dyes.power ?? 1);
+  const lit = clamp(glow, 0, 1).mul(mix(own, float(bright), is(3)));
   m.colorNode = mix(c, vec3(0.02, 0.02, 0.02), clamp(glow, 0, 0.85));
   m.aoNode = ao;
   m.roughnessNode = clamp(
@@ -196,7 +199,11 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
     .mul(smoothstep(13, 2, length(positionWorld.sub(wound))));
   const shone = dyes.backlit ? mix(base, stuck.xyz, stuck.w.mul(labelled)) : base;
   const glowing = f3(shone.mul(lit).mul(glow).mul(2.4).add(struck));
-  m.emissiveNode = dyes.lit ? glowing.add(c.mul(spilled(f3(lamp), bright))) : glowing;
+  const given = [
+    ...(dyes.lit ? [spilled(f3(lamp), bright)] : []),
+    ...(dyes.flood ? [f3(dyes.flood.mul(ao).mul(ao))] : []),
+  ];
+  m.emissiveNode = given.reduce((all, light) => f3(all.add(c.mul(light))), glowing);
   return {
     material: m,
     first,

@@ -1,6 +1,8 @@
 import { apart, Blueprint, joined, mixed, moved, Piece } from "#/forge/index.ts";
 import type { Draft, Kit, P2, V3 } from "#/forge/index.ts";
 import type { Label } from "#/label/index.ts";
+import { floodlight } from "./gear/floods.ts";
+import type { FloodPaints } from "./gear/floods.ts";
 import { beacon, insulator } from "./gear/radio.ts";
 import { stripes } from "./gear/signs.ts";
 import { beam, cornersOf, FACES, Frame, gusset, pipe, RING, strap, strut } from "./gear/steel.ts";
@@ -32,23 +34,35 @@ interface Paints {
   clay: number;
   wire: number;
   lamp: number;
+  flash: number;
   team: number;
   shell: number;
+  flood: FloodPaints;
 }
 
 function paintsOf(k: Kit): Paints {
   const orange = k.paint({ color: 0xd8451a, rough: 0.5 });
   const white = k.paint({ color: 0xe9e5dc, rough: 0.52 });
+  const [steel, dark] = [
+    k.paint({ color: 0x8f9496, rough: 0.5, metal: 0.5 }),
+    k.paint({ color: 0x24272a, rough: 0.6 }),
+  ];
   return {
     band: (level) => (level % 2 ? white : orange),
-    steel: k.paint({ color: 0x8f9496, rough: 0.5, metal: 0.5 }),
-    dark: k.paint({ color: 0x24272a, rough: 0.6 }),
+    steel,
+    dark,
     concrete: k.paint({ color: 0xa8a49a, rough: 0.92 }),
     clay: k.paint({ color: 0x6d4a38, rough: 0.22 }),
     wire: k.paint({ color: 0x35383a, rough: 0.55, metal: 0.4 }),
-    lamp: k.paint({ color: 0xffffff, rough: 0.3, glow: 1.1, team: "lamp" }),
+    lamp: k.paint({ color: 0xffffff, rough: 0.3, glow: 0.8, team: "lamp" }),
+    flash: k.paint({ color: 0xffffff, rough: 0.3, glow: 1.5, team: "lamp" }),
     team: k.paint({ color: 0xffffff, rough: 0.45, team: "first" }),
     shell: k.paint({ color: 0xd9d8d0, rough: 0.45 }),
+    flood: {
+      shell: steel,
+      dark,
+      light: k.paint({ color: 0xffc78a, rough: 0.3, glow: 2.2 }),
+    },
   };
 }
 
@@ -169,13 +183,19 @@ function arms(k: Kit, f: Frame, p: Paints): void {
         insulator(k, near, east, 9, p.clay),
         insulator(k, far, west, 9, p.clay),
         k.cable(east, west, 2.4, 0.075, p.wire, 12),
-        beacon(k, 0.36, p.lamp, p.dark).at(0, y + 1.15, s * reach),
+        beacon(k, n === 1 ? 0.5 : 0.36, n === 1 ? p.flash : p.lamp, p.dark).at(
+          0,
+          y + 1.15,
+          s * reach,
+        ),
       );
       f.rides(name, [a, b, at(level + 1, c)], ...bits);
       f.plan
         .spot(`${name}e`, name, moved(east, a, -1))
         .spot(`${name}w`, name, moved(west, a, -1))
         .spot(`horn.${n}${s > 0 ? "r" : "l"}`, name, moved([0, y + 1.9, s * reach], a, -1));
+      if (n === 1)
+        f.plan.spot(`flash.${s > 0 ? "r" : "l"}`, name, moved([0, y + 1.7, s * reach], a, -1));
     }
   });
 }
@@ -266,6 +286,14 @@ function ground(k: Kit, b: Blueprint, p: Paints): void {
       box(k, [long * 0.8, 0.16, 0.12], [x, 0.7 + tall * 0.9, z + 0.78], p.lamp, 0),
       box(k, [long * 0.8, 0.16, 0.12], [x, 0.7 + tall * 0.9, z - 0.78], p.lamp, 0),
     );
+  RING.forEach(([x, z], c) => {
+    b.put(
+      "root",
+      floodlight(k, 1.05, 60, p.flood)
+        .turn(0, (Math.atan2(z, -x) * 180) / Math.PI, 0)
+        .at(x * 5.1, 1.48, z * 5.1),
+    ).spot(`flood.${c}`, "root", [x * 5.1, 1.6, z * 5.1]);
+  });
   b.put(
     "root",
     joined(
@@ -307,12 +335,13 @@ function crown(k: Kit, f: Frame, p: Paints): void {
   const cap = joined(
     box(k, [1.1, 0.2, 1.1], [0, y + 0.1, 0], p.steel),
     pipe([0, y, 0], [0, y + 1.6, 0], 0.09, p.steel),
-    beacon(k, 0.62, p.lamp, p.dark).at(0, y + 1, 0),
+    beacon(k, 0.62, p.flash, p.dark).at(0, y + 1, 0),
   );
   f.rides("peak", [at(TOP - 1, 0), at(TOP - 1, 1), at(TOP, 0)], cap);
   const [a, b] = [at(TOP - 1, 0), at(TOP, 0)];
   f.plan.spot("peake", "peak", [-a[0] + 0.5, b[1] - a[1], -a[2]]);
   f.plan.spot("peakw", "peak", [-a[0] - 0.5, b[1] - a[1], -a[2]]);
+  f.plan.spot("flash.top", "peak", [-a[0], b[1] - a[1] + 1.8, -a[2]]);
 }
 
 const draft: Draft = (k) => {

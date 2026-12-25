@@ -90,7 +90,7 @@ export class Reacts {
     effects.flash(at.x, at.y, at.z, 5 + power * 6);
     effects.puff({ x: at.x, y: at.y, z: at.z, size: 5 + power * 3, driftX: c * 6, driftZ: s * 6 });
     if (heavy) {
-      effects.shock(at.x, at.y, at.z, 10 + power * 6);
+      if (hero) effects.shock(at.x, at.y, at.z, 10 + power * 6);
       effects.thud(x, z, 1.5 + power);
     }
     if (hero) crowd.flinch(to, face, harm, at);

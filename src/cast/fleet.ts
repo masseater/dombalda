@@ -9,7 +9,10 @@ import {
   max,
   mix,
   normalLocal,
+  normalWorld,
+  positionGeometry,
   positionLocal,
+  positionWorld,
   texture,
   vec2,
   vec3,
@@ -48,6 +51,12 @@ export interface Own {
 
 export type Bend = (at: F3, facing: F3, own: Own) => { at: F3; facing: F3 };
 
+export interface Wiring {
+  flood: (at: F3, facing: F3, dark: F1) => F3;
+  power: (at: F3, dark: F1) => F1;
+  beat: (at: F3, dark: F1) => F1;
+}
+
 export interface FleetShape {
   most: number;
   near?: number;
@@ -58,6 +67,7 @@ export interface FleetShape {
   livery?: { friend: Livery; foe: Livery };
   veil?: boolean;
   bend?: Bend;
+  wiring?: Wiring;
 }
 
 export interface Tinge {
@@ -116,6 +126,7 @@ export class Fleet {
 
   #painted(decals: Model["decals"], wear: number, shape: FleetShape): Material {
     const { dyed = false, fat = 0, livery = LIVERY, veil = false, dust = 0.6, bend } = shape;
+    const { wiring } = shape;
     const sheet = texture(this.#sheet);
     const row = int(attribute("aRow", "uint") as unknown as F1);
     const cell = (at: F1 | number): F4 =>
@@ -124,6 +135,12 @@ export class Fleet {
     const { friend, foe } = livery;
     const sided = (key: "first" | "second" | "lamp"): F3 =>
       f3(mix(tinted(friend[key]), tinted(foe[key]), state.z));
+    const [own, dark] = [f3(positionGeometry), f1(dye.w)];
+    const wired = wiring && {
+      power: wiring.power(own, dark),
+      flood: wiring.flood(f3(positionWorld), f3(normalWorld), dark),
+      bright: f1(state.y.mul(wiring.beat(own, dark))),
+    };
     const coating = coat(decals, wear, friend, {
       first: dyed ? f3(dye.xyz) : sided("first"),
       second: sided("second"),
@@ -132,6 +149,7 @@ export class Fleet {
       bright: f1(state.y),
       shift: f2(vec2(state.w.mul(37), state.w.mul(91))),
       backlit: true,
+      ...wired,
     });
     const { material } = coating;
     coating.dust.value = dust;
@@ -189,6 +207,10 @@ export class Fleet {
     const { r, g, b } = new Color(color);
     this.#cells.set([r, g, b, crush, damage, bright, foe ? 1 : 0, seed], row * this.#wide * 4);
     this.#stale = true;
+  }
+
+  darken(row: number, share: number): void {
+    this.crush(row, share);
   }
 
   crush(row: number, by: number): void {

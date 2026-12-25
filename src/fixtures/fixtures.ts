@@ -4,8 +4,10 @@ import { openView } from "#/cast/index.ts";
 import type { Effects } from "#/effects/index.ts";
 import type { MobState, PostState, Side } from "#/rules/index.ts";
 import { Convoy } from "./convoy.ts";
+import type { Way } from "./collapse.ts";
 import type { Shot } from "./finale.ts";
 import { Grid } from "./grid.ts";
+import { Halos } from "./halos.ts";
 import type { Raze } from "./steelwork.ts";
 
 export class Fixtures {
@@ -13,15 +15,24 @@ export class Fixtures {
   readonly #grid: Grid;
   readonly #convoy: Convoy;
 
-  private constructor(grid: Grid, convoy: Convoy) {
+  readonly #halos: Halos;
+  readonly #feet: Way[] = [];
+  #shot: Shot | null = null;
+
+  private constructor(grid: Grid, convoy: Convoy, halos: Halos) {
     this.#grid = grid;
     this.#convoy = convoy;
-    this.object.add(...grid.objects, ...convoy.objects);
+    this.#halos = halos;
+    this.object.add(...grid.objects, ...convoy.objects, halos.batch.mesh);
   }
 
   static async open(effects: Effects, own: Side): Promise<Fixtures> {
-    const [grid, convoy] = await Promise.all([Grid.open(effects, own), Convoy.open(effects, own)]);
-    return new Fixtures(grid, convoy);
+    const halos = new Halos(160);
+    const [grid, convoy] = await Promise.all([
+      Grid.open(effects, own, halos),
+      Convoy.open(effects, own),
+    ]);
+    return new Fixtures(grid, convoy, halos);
   }
 
   posts(states: readonly PostState[]): void {
@@ -47,7 +58,9 @@ export class Fixtures {
 
   tread(x: number, z: number, radius: number): void {
     this.#grid.tear(x, z, radius, radius * 2.6);
+    this.#grid.stir(x, z, radius);
     this.#convoy.tread({ x, z, radius });
+    this.#feet.push({ x, z });
   }
 
   razed(): Raze[] {
@@ -55,15 +68,19 @@ export class Fixtures {
   }
 
   shot(): Shot | null {
-    return this.#grid.shot();
+    this.#shot = this.#grid.shot(this.#feet);
+    return this.#shot;
   }
 
   clear(eye: Vector3, subject: Vector3, wide: number): void {
-    openView(eye, subject, this.#grid.shot() ? 1e-3 : wide);
+    openView(eye, subject, this.#shot ? 1e-3 : wide);
   }
 
   step(secs: number, eye: Vector3): void {
+    this.#feet.length = 0;
+    this.#halos.batch.begin();
     this.#grid.step(secs, eye);
     this.#convoy.step(secs, eye);
+    this.#halos.batch.end();
   }
 }

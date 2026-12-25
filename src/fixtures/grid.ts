@@ -4,7 +4,11 @@ import { Fleet, loadModel } from "#/cast/index.ts";
 import type { Effects } from "#/effects/index.ts";
 import { diceOf, NOBODY, POST_IDS, POSTS_AT } from "#/rules/index.ts";
 import type { PostState, Side } from "#/rules/index.ts";
+import { Beams } from "./beams.ts";
+import type { Way } from "./collapse.ts";
 import type { Shot } from "./finale.ts";
+import { Night } from "./floods.ts";
+import type { Halos } from "./halos.ts";
 import { Steelwork } from "./steelwork.ts";
 import type { Raze } from "./steelwork.ts";
 import { Live } from "./live.ts";
@@ -26,6 +30,8 @@ const LINES = ["arm1.l", "arm0.l", "arm2.l", "arm2.r", "arm0.r", "arm1.r"] as co
 const PHASE: Span = { sag: 5.4, thick: 0.075 };
 const GUARD: Span = { sag: 3.4, thick: 0.045 };
 const DROP: Span = { sag: 0, thick: 0.06 };
+const HAZY = 46;
+const SNAPS = { least: 1.018, each: 0.006 } as const;
 
 const postsOn = (side: 1 | -1) =>
   POSTS_AT.map(({ x }, post) => ({ post, out: x * side }))
@@ -38,11 +44,21 @@ export class Grid {
   readonly #fleets: readonly Fleet[];
   readonly #works: readonly Steelwork[];
   readonly #live: Live;
+  readonly #night: Night;
+  readonly #halos: Halos;
+  readonly #beams = new Beams(32);
   readonly #links: Link[] = [];
   readonly #dice = diceOf(4177);
   readonly #at = new Vector3();
 
-  private constructor(towers: Fleet, pylons: Fleet, effects: Effects, own: Side) {
+  private constructor(
+    [towers, pylons]: readonly [Fleet, Fleet],
+    [night, halos]: readonly [Night, Halos],
+    effects: Effects,
+    own: Side,
+  ) {
+    this.#night = night;
+    this.#halos = halos;
     this.#live = new Live(new Wires(48), effects, this.#dice);
     this.#fleets = [towers, pylons];
     const rows = { tower: 0, pylon: 0 };
@@ -53,14 +69,18 @@ export class Grid {
     });
     for (const work of this.#works) work.step(0);
     for (const side of [1, -1] as const) this.#strung(side);
-    this.objects = [towers.object, pylons.object, this.#live.wires.mesh];
+    this.objects = [towers.object, pylons.object, this.#live.wires.mesh, this.#beams.batch.mesh];
   }
 
-  static async open(effects: Effects, own: Side): Promise<Grid> {
+  static async open(effects: Effects, own: Side, halos: Halos): Promise<Grid> {
     const [tower, pylon] = await Promise.all([loadModel("tower"), loadModel("pylon")]);
-    const towers = new Fleet(tower, { most: 2, near: 300, fat: 0.0004, veil: true });
-    const pylons = new Fleet(pylon, { most: 4, near: 220, fat: 0.0004, veil: true });
-    return new Grid(towers, pylons, effects, own);
+    const night = new Night();
+    const looks = { fat: 0.0004, veil: true } as const;
+    const fleets = [
+      new Fleet(tower, { ...looks, most: 2, near: 300, wiring: night.wiring("tower") }),
+      new Fleet(pylon, { ...looks, most: 4, near: 220, wiring: night.wiring("pylon") }),
+    ] as const;
+    return new Grid(fleets, [night, halos], effects, own);
   }
 
   #strung(side: 1 | -1): void {
@@ -128,23 +148,36 @@ export class Grid {
     this.#live.tear(x, z, radius, tall);
   }
 
+  stir(x: number, z: number, radius: number): void {
+    POSTS_AT.forEach((spot, n) => {
+      if (Math.hypot(spot.x - x, spot.z - z) < HAZY) this.#works[n]!.stir(radius * 0.012);
+    });
+  }
+
   razed(): Raze[] {
     return this.#works.flatMap((work) => work.razed());
   }
 
-  shot(): Shot | null {
-    return this.#works.map((work) => work.shot()).find((shot) => shot !== null) ?? null;
+  shot(feet: readonly Way[]): Shot | null {
+    return this.#works.map((work) => work.shot(feet)).find((shot) => shot !== null) ?? null;
   }
 
   step(secs: number, eye: Vector3): void {
-    for (const work of this.#works) work.step(secs);
+    this.#night.step(secs);
+    this.#beams.batch.begin();
+    for (const work of this.#works) {
+      work.step(secs);
+      work.draw(this.#halos, this.#beams, this.#night.flash);
+    }
+    this.#beams.batch.end();
     for (const { row, a, b } of this.#links)
       for (const [end, { post, spot }] of [["a", a] as const, ["b", b] as const]) {
         const work = this.#works[post]!;
         if (!work.moving) continue;
         const at = this.#spot({ post, spot }, this.#at);
         this.#live.wires.move(row, end, at);
-        if (work.torn(row)) this.#live.cut(row, end, at.clone());
+        const taut = this.#live.wires.strain(row) > SNAPS.least + (row % 5) * SNAPS.each;
+        if (work.fallen && (taut || work.torn(row))) this.#live.cut(row, end, at.clone());
       }
     this.#live.step(secs);
     for (const fleet of this.#fleets) fleet.view(eye);

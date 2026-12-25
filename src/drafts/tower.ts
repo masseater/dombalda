@@ -1,6 +1,8 @@
 import { apart, Blueprint, joined, mixed, moved, Piece } from "#/forge/index.ts";
 import type { Draft, Kit, P2, V3 } from "#/forge/index.ts";
 import type { Label } from "#/label/index.ts";
+import { floodBank, floodlight } from "./gear/floods.ts";
+import type { FloodPaints } from "./gear/floods.ts";
 import { aerial, batwing, beacon, dish, insulator } from "./gear/radio.ts";
 import { sign, stripes } from "./gear/signs.ts";
 import {
@@ -17,6 +19,7 @@ import {
   strap,
   strut,
 } from "./gear/steel.ts";
+import { gallery } from "./gear/windows.ts";
 
 const LEVELS = [
   [2.4, 18.5],
@@ -45,6 +48,7 @@ const MAST = [
 const WIRES = [-7.8, -4.7, -1.6, 1.6, 4.7, 7.8] as const;
 const HALL = 2;
 const DECK = 6;
+const FLASHES: readonly number[] = [63, 110, 150];
 
 const at = cornersOf(LEVELS);
 const wideAt = (y: number): number => {
@@ -62,27 +66,43 @@ interface Paints {
   shell: number;
   glass: number;
   warm: number;
+  room: number;
   lamp: number;
+  flash: number;
   panel: number;
   team: number;
+  facia: number;
   tile: number;
+  flood: FloodPaints;
 }
 
 function paintsOf(k: Kit): Paints {
   const orange = k.paint({ color: 0xd8451a, rough: 0.52 });
   const white = k.paint({ color: 0xe6e2d8, rough: 0.55 });
+  const [steel, dark] = [
+    k.paint({ color: 0x8f9496, rough: 0.5, metal: 0.5 }),
+    k.paint({ color: 0x24272a, rough: 0.6 }),
+  ];
   return {
     band: (y) => (BANDS.filter((high) => y >= high).length % 2 ? white : orange),
-    steel: k.paint({ color: 0x8f9496, rough: 0.5, metal: 0.5 }),
-    dark: k.paint({ color: 0x24272a, rough: 0.6 }),
+    steel,
+    dark,
     concrete: k.paint({ color: 0xa8a49a, rough: 0.92 }),
     shell: k.paint({ color: 0xdedcd4, rough: 0.5 }),
     glass: k.paint({ color: 0x1a2a30, rough: 0.08, metal: 0.2 }),
     warm: k.paint({ color: 0xffdfa8, rough: 0.4, glow: 0.7 }),
-    lamp: k.paint({ color: 0xffffff, rough: 0.3, glow: 1.1, team: "lamp" }),
-    panel: k.paint({ color: 0xffffff, rough: 0.35, glow: 0.75, team: "lamp" }),
+    room: k.paint({ color: 0xffffff, rough: 0.08, glow: 2.6 }),
+    lamp: k.paint({ color: 0xffffff, rough: 0.3, glow: 0.8, team: "lamp" }),
+    flash: k.paint({ color: 0xffffff, rough: 0.3, glow: 1.5, team: "lamp" }),
+    panel: k.paint({ color: 0xffffff, rough: 0.35, glow: 0.6, team: "lamp" }),
     team: k.paint({ color: 0xffffff, rough: 0.5, team: "first" }),
+    facia: k.paint({ color: 0xffffff, rough: 0.4, glow: 0.45, team: "first" }),
     tile: k.paint({ color: 0xb9a78d, rough: 0.7 }),
+    flood: {
+      shell: steel,
+      dark,
+      light: k.paint({ color: 0xffc78a, rough: 0.3, glow: 2.2 }),
+    },
   };
 }
 
@@ -133,6 +153,23 @@ function wall(low: Hoop, high: Hoop, n: number, paint: number): Piece {
 
 const walls = (low: Hoop, high: Hoop, paint: number): Piece =>
   joined(...Array.from({ length: 8 }, (_, n) => wall(low, high, n, paint)));
+
+function rooms(k: Kit, low: Hoop, high: Hoop, turn: number, paint: number): Piece {
+  const tall = Math.hypot(high.y - low.y, high.half - low.half);
+  return joined(
+    ...Array.from({ length: 8 }, (_, n) => {
+      const face = wall(low, high, n, paint);
+      const ends = [low, high].map((hoop) => apart(spotOn(hoop, n), spotOn(hoop, n + 1)));
+      const wide = Math.max(...ends);
+      const label = gallery(wide, tall, n % 2 ? turn + 2 : turn + (n % 4 ? 1 : 0));
+      const [low0, high0] = ends.map((own) => (wide - own) / 2 / wide) as [number, number];
+      face.label.fill(k.label(label) + 1);
+      const across = [1 - low0, low0, high0, 1 - high0];
+      across.forEach((u, i) => face.uv.splice(i * 2, 2, u, i < 2 ? 0 : 1));
+      return face;
+    }),
+  );
+}
 
 function lid({ half, cut, y }: Hoop, up: 1 | -1, paint: number, hole = 0): Piece {
   const p = new Piece();
@@ -310,11 +347,15 @@ function legs(k: Kit, f: Frame, p: Paints): void {
             ? column(k, a, b, { wide: 1.6 - i * 0.12, leg: 0.3, lace: 0.16, steps: 7, paint })
             : strut(k, a, b, [x, 0, z], { leg: 0.62 - (i - DECK) * 0.05, paint });
       const wide = i < HALL ? 2.7 : i < DECK ? 1.6 - i * 0.12 : 0.5;
+      const flashes = FLASHES.includes(b[1]);
+      const spot = moved(b, out, wide / 2 + 0.35);
       const lamp =
         i >= HALL && i !== DECK
-          ? beacon(k, 0.5, p.lamp, p.dark).at(...moved(b, out, wide / 2 + 0.35))
+          ? beacon(k, flashes ? 0.72 : 0.46, flashes ? p.flash : p.lamp, p.dark).at(...spot)
           : null;
       f.bar(`c${i}.${c}`, a, b, body, lamp);
+      if (flashes)
+        f.plan.spot(`flash.${i}${c}`, `c${i}.${c}`, moved(moved(spot, a, -1), [0, 0.7, 0]));
       if (!k.fine || i === 0) continue;
       const up: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
       const size = i <= HALL ? 3.2 : i < DECK ? 2.1 - i * 0.1 : 0.9;
@@ -475,7 +516,25 @@ function footings(k: Kit, b: Blueprint, p: Paints): void {
         })
       : [];
     b.put("root", joined(base, ...edges).at(px, 0, pz));
+    const [x, z] = RING[c]!;
+    [
+      { at: [x * 24.2, z * 18.8], turn: x > 0 ? 180 : 0 },
+      { at: [x * 18.8, z * 24.2], turn: z * 90 },
+    ].forEach(({ at: [u = 0, v = 0], turn }, n) => {
+      const bank = floodBank(k, 3, p.flood, p.concrete).turn(0, turn, 0).at(u, 0, v);
+      b.put("root", bank).spot(`flood.${c}${n}`, "root", [u, 1.7, v]);
+    });
   });
+}
+
+function uplights(k: Kit, p: Paints, half: number, y: number, size: number): Piece {
+  return joined(
+    ...RING.map(([x, z]) =>
+      floodlight(k, size, 62, p.flood)
+        .turn(0, (Math.atan2(z, -x) * 180) / Math.PI, 0)
+        .at(x * half, y + size * 0.72, z * half),
+    ),
+  );
 }
 
 function shaft(k: Kit, f: Frame, p: Paints): void {
@@ -512,13 +571,19 @@ function stairs(k: Kit, low: number, high: number, rail: number, tread: number):
   return all;
 }
 
+function uplit(f: Frame, joint: string, half: number, y: number, from: V3): void {
+  RING.forEach(([x, z], c) => {
+    f.plan.spot(`flood.${joint}${c}`, joint, moved([x * half, y, z * half], from, -1));
+  });
+}
+
 function hall(k: Kit, f: Frame, p: Paints): void {
   const [half, cut, y] = [14.6, 7.4, 38.9];
   const hoop = (up: number, by = 0): Hoop => ({ half: half + by, cut, y: y + up });
   const body = joined(
     slab(hoop(0, 0.4), 0.6, p.shell),
     walls(hoop(0.6), hoop(4.1), p.tile),
-    walls(hoop(4.1, -0.35), hoop(7.3, -0.35), p.glass),
+    rooms(k, hoop(4.1, -0.35), hoop(7.3, -0.35), 0, p.room),
     mullions(k, hoop(4.1, -0.3), hoop(7.3, -0.3), 1.5, p.shell),
     slab(hoop(3.95, 0.12), 0.3, p.shell),
     slab(hoop(7.3, 0.7), 0.6, p.shell),
@@ -549,6 +614,7 @@ function hall(k: Kit, f: Frame, p: Paints): void {
     tank(k, p).at(-7.8, y + 8.2, 7),
     box(k, [4.4, 2.6, 3.2], [-2, y + 9.2, 8], p.shell),
     box(k, [5, 0.7, 0.8], [3, y + 8.5, -8.4], p.steel, 0.02),
+    uplights(k, p, 10.2, y + 7.95, 1.5),
   );
   const long = 2 * (half - cut);
   const board = (turn: number) => {
@@ -578,6 +644,7 @@ function hall(k: Kit, f: Frame, p: Paints): void {
   const anchor = [at(3, 0), at(3, 1), at(2, 0)] as const;
   const clocks = [90, -90].map((turn) => clock(k, p, turn, [y + 7.9, half - 0.7]));
   f.rides("hall", anchor, body, under, roof, ...clocks);
+  uplit(f, "hall", 10.2, y + 9, anchor[0]);
   f.rides("board.0", anchor, board(90));
   f.rides("board.1", anchor, board(-90));
 }
@@ -745,9 +812,9 @@ function deck(k: Kit, f: Frame, p: Paints): void {
   };
   const body = joined(
     walls({ half: 7.2, cut: 2.6, y: 88 }, sill, p.shell),
-    walls(sill, brow, p.glass),
+    rooms(k, sill, brow, 3, p.room),
     mullions(k, sill, brow, 1.35, p.shell),
-    walls(hoop(10.7, 95.9), hoop(10.7, 98.6), p.glass),
+    rooms(k, hoop(10.7, 95.9), hoop(10.7, 98.6), 5, p.room),
     mullions(k, hoop(10.75, 95.9), hoop(10.75, 98.6), 1.35, p.shell),
     lid(hoop(11.6, 94), -1, p.dark),
     lid(hoop(11.7, 95.9), 1, p.dark),
@@ -768,6 +835,7 @@ function deck(k: Kit, f: Frame, p: Paints): void {
     box(k, [2, 1.8, 2], [8, 100.2, -5.6], p.steel),
     cooler(k, p).at(8, 99.3, 4.6),
     cooler(k, p).at(8, 99.3, 1.9),
+    uplights(k, p, 8.7, 99.34, 1.3),
     dish(k, 1.5, p.shell, p.steel).at(1, 102, 0).turn(0, -48, 0).at(7.4, 0, 8),
     dish(k, 1.1, p.shell, p.steel).at(1, 101.4, 0).turn(0, 130, 0).at(-8, 0, -7.4),
     ...[
@@ -778,6 +846,7 @@ function deck(k: Kit, f: Frame, p: Paints): void {
     ].map(([x = 0, z = 0], n) => pipe([x, 99.3, z], [x, 104 + (n % 3) * 1.6, z], 0.06, p.steel, 4)),
   );
   f.rides("deck", anchor, body, roof);
+  uplit(f, "deck", 8.7, 100.6, anchor[0]);
   for (let n = 0; n < 8; n++) {
     const low = hoop(11.65, 94.05);
     const wide = apart(spotOn(low, n), spotOn(low, n + 1));
@@ -790,7 +859,7 @@ function deck(k: Kit, f: Frame, p: Paints): void {
             { text: "展望台", at: [wide * 0.79, 0.94], size: 1.1, fill: "#f3efe4" },
           ]
         : [];
-    const face = sign(k, { wide, high: 1.8, fine: 40, marks }, p.team)
+    const face = sign(k, { wide, high: 1.8, fine: 40, marks }, p.facia)
       .turn(0, turn, 0)
       .at(mid[0], 94.95, mid[2]);
     const rim = [94.02, 95.88].map((y) =>
@@ -819,7 +888,7 @@ function crown(k: Kit, f: Frame, p: Paints): void {
       .turn(0, 164, 0),
     ...[0, 2].map((c) => {
       const [x, z] = RING[c]!;
-      return beacon(k, 0.42, p.lamp, p.dark).at(x * 3.4, y + 0.6, z * 3.4);
+      return beacon(k, 0.42, p.flash, p.dark).at(x * 3.4, y + 0.6, z * 3.4);
     }),
   );
   for (let i = 0; i < 4; i++) {
@@ -899,12 +968,13 @@ function crown(k: Kit, f: Frame, p: Paints): void {
         }
       if (i === 3)
         all.add(
-          beacon(k, 0.5, p.lamp, p.dark).at(0, high - 1.2, 0),
+          beacon(k, 0.8, p.flash, p.dark).at(0, high - 1.2, 0),
           pipe([0, high, 0], [0, high + 2.4, 0], 0.04, p.steel, 4),
         );
     }
     const anchor = [mastAt(i, 0), mastAt(i, 1), mastAt(i + 1, 0)] as const;
     f.rides(`m${i}`, anchor, all, i === 0 && top);
+    if (i === 3) f.plan.spot("flash.top", "m3", moved([0, high - 0.4, 0], anchor[0], -1));
     for (let c = 0; c < 4; c++) {
       f.ghost(mastAt(i, c), mastAt(i + 1, c));
       f.ghost(mastAt(i, c), mastAt(i + 1, c + 1));

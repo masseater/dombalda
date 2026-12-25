@@ -3,7 +3,7 @@ export { Cars } from "./cars.ts";
 export type { Heading } from "./cars.ts";
 export { coat, LIVERY } from "./coat.ts";
 export { Fleet } from "./fleet.ts";
-export type { Bend } from "./fleet.ts";
+export type { Bend, Wiring } from "./fleet.ts";
 export { Gallop } from "./gallop.ts";
 export type { Paces, Paw, Plant } from "./gallop.ts";
 export { Lash } from "./lash.ts";

@@ -2,7 +2,6 @@ import { Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import type { Fleet } from "#/cast/index.ts";
 import type { Effects } from "#/effects/index.ts";
 import { clamp, wrapTurn } from "#/math.ts";
-import { lamps } from "#/render/index.ts";
 import { lotsNear, nearestIn } from "#/rules/index.ts";
 import type { Dice, PostSpot } from "#/rules/index.ts";
 import { BUILDS, FRAILTY } from "./builds.ts";
@@ -11,6 +10,9 @@ import { Collapse, QUIET, weigh } from "./collapse.ts";
 import type { Way } from "./collapse.ts";
 import { finale } from "./finale.ts";
 import type { Shot } from "./finale.ts";
+import type { Beams } from "./beams.ts";
+import type { Halos } from "./halos.ts";
+import { Lights } from "./lights.ts";
 import { Surge } from "./surge.ts";
 import { HEAVY, SEA, Truss } from "./truss.ts";
 import type { Limb } from "./truss.ts";
@@ -52,7 +54,8 @@ const RING = [
 
 const ASLEEP = 13;
 const CRUSHES = { slack: 2, deck: 9, high: 60 } as const;
-const ASLANT = 0.72;
+const ASLANT = 0.46;
+const SWERVE = 0.22;
 const BILLOWS = [
   { up: 13, on: 0, size: 42, rise: 3 },
   { up: 24, on: 14, size: 40, rise: 7 },
@@ -87,9 +90,11 @@ export class Steelwork {
   #quick: Wave[] = [];
   #fall: Collapse | null = null;
   readonly #surge: Surge;
+  readonly #lights: Lights;
   readonly #razed = new Set<number>();
   #hits: Raze[] = [];
   #crashed = 0;
+  #down: number | null = null;
   #way: Way = { x: 1, z: 0 };
   #spare = { snaps: 0, strikes: 0 };
   #clock = 0;
@@ -118,6 +123,7 @@ export class Steelwork {
     this.#poses = fleet.head.joints.map(() => new Matrix4().makeTranslation(spot.x, 0, spot.z));
     this.#truss = this.#raised();
     this.#high = Math.max(...this.#truss.rest);
+    this.#lights = new Lights(fleet, row, spot, foe, dice);
     fleet.tint(row, { foe, damage: 0, bright: 1 });
     fleet.lay(row, 0, this.#poses[0]!);
     fleet.show(row, true);
@@ -147,7 +153,7 @@ export class Steelwork {
   }
 
   torn(turn: number): boolean {
-    return this.#fall !== null && this.#fall.age > 0.8 + (turn % 7) * 0.21;
+    return this.#fall !== null && this.#fall.age > 1.5 + (turn % 7) * 0.2;
   }
 
   get moving(): boolean {
@@ -179,6 +185,7 @@ export class Steelwork {
     this.#bend.fill(0);
     this.#bent.fill(0);
     this.#crashed = 0;
+    this.#down = null;
     this.#razed.clear();
   }
 
@@ -191,6 +198,7 @@ export class Steelwork {
     this.#quick[0]!.v += x * push * 4;
     this.#quick[1]!.v += z * push * 4;
     this.#busy = Math.max(this.#busy, 14);
+    this.stir(0.12 + by * 6);
   }
 
   #limb(name: string): Limb | undefined {
@@ -214,6 +222,10 @@ export class Steelwork {
     if (!quiet) return;
     this.#bent = [...this.#bend];
     this.#leant = this.#lean;
+  }
+
+  stir(by: number): void {
+    this.#lights.stir(by);
   }
 
   #groan(at: Vector3, power: number): void {
@@ -289,7 +301,7 @@ export class Steelwork {
     const along = Math.abs(Math.cos(face)) < 0.02 ? this.#out : Math.sign(Math.cos(face));
     const bent = this.#bend.findIndex((by) => by > 0);
     const lead = RING[bent < 0 ? 0 : bent]![1];
-    const turn = clamp(Math.sin(face) * 0.12, -0.1, 0.1) || lead * 0.03;
+    const turn = (Math.sin(face) < -0.1 ? -1 : Math.sin(face) > 0.1 ? 1 : lead) * SWERVE;
     return along > 0 ? turn : Math.PI - turn;
   }
 
@@ -301,21 +313,22 @@ export class Steelwork {
 
   #buckled(u: number, w: number): void {
     const [x, z] = [this.#spot.x + u, this.#spot.z + w];
-    const wide = this.#high * 0.06;
-    this.#groan(new Vector3(u, this.#build.knee, w), 4);
-    this.#effects.shock(x, 0, z, wide * 1.7);
-    this.#effects.puff({ x, y: 3, z, size: wide * 1.5 });
-    this.#effects.rubble({ x, y: 2, z, dirY: 0.8, spread: 1.2, speed: 30, count: 14, size: 1.3 });
-    this.#effects.sparks({ x, y: 4, z, dirY: 0.7, spread: 1.3, speed: 48, count: 34, size: 1.6 });
-    this.#effects.thud(x, z, 6);
+    const { effects, share } = { effects: this.#effects, share: this.#high / 210 };
+    const y = this.#build.knee;
+    effects.sparks({ x, y, z, dirY: 0.2, spread: 1.2, speed: 34, count: 22, size: 1.2 });
+    effects.sparks({ x, y: 3, z, dirY: 0.7, spread: 1.3, speed: 48, count: 34, size: 1.6 });
+    effects.rubble({ x, y: 2, z, dirY: 0.8, spread: 1.2, speed: 30, count: 14, size: 1.3 });
+    effects.puff({ x, y: 2, z, size: 4 + share * 9, secs: 1.6 });
+    effects.thud(x, z, 6);
+    this.stir(0.4);
   }
 
   settle(): void {
     this.topple(this.#out > 0 ? 0 : Math.PI);
     for (let n = 0; n < 220; n++) this.#fall!.step(0.05, QUIET);
     this.#busy = 0;
+    this.#down = ASLEEP;
     this.#poseAll();
-    this.#fleet.worn(this.#row, 0.8, 0);
   }
 
   place(name: string, into: Vector3): Vector3 {
@@ -341,17 +354,16 @@ export class Steelwork {
     this.#poseAll();
   }
 
+  draw(halos: Halos, beams: Beams, flash: number): void {
+    this.#lights.draw(halos, beams, flash);
+  }
+
   #shine(secs: number): void {
-    const dice = this.#dice;
-    const night = 0.34 + lamps.value * 0.66;
-    let bright = night * (0.86 + 0.14 * Math.sin(this.#clock * 2.6));
-    if (this.#hurt > 0.45 && dice.next() < (this.#hurt - 0.4) * 0.3) bright *= 0.25;
-    if (this.#fall) bright = this.#fall.age < 1.5 && dice.next() < 0.6 ? night : 0;
-    if (this.#charge > 0 && !this.#fall) {
-      bright *= 1.5;
-      if (dice.next() < secs * 9) this.#crackle();
-    }
-    this.#fleet.worn(this.#row, Math.min(0.85, this.#hurt * 0.8), bright);
+    const charged = this.#charge > 0 && !this.#fall;
+    if (charged && this.#dice.next() < secs * 9) this.#crackle();
+    if (this.#down !== null) this.#down += secs;
+    const age = this.#fall?.age ?? null;
+    this.#lights.step(secs, { hurt: this.#hurt, charged, age, down: this.#down }, this.#effects);
   }
 
   #crackle(): void {
@@ -509,9 +521,9 @@ export class Steelwork {
     return hits;
   }
 
-  shot(): Shot | null {
+  shot(feet: readonly Way[]): Shot | null {
     if (!this.#fall || this.#spot.post !== "tower" || this.#busy <= 0) return null;
-    return finale(this.#spot, this.#way, this.#fall.age);
+    return finale(this.#spot, this.#way, this.#fall.age, feet);
   }
 
   #raze({ age }: Collapse): void {
@@ -577,13 +589,14 @@ export class Steelwork {
   #fell(fall: Collapse): void {
     if (this.#crashed > 1) return;
     const { x, z } = this.#spot;
-    const share = this.#high / 210;
+    const share = Math.sqrt(this.#high / 210);
     const first = this.#crashed === 0;
     const reach = this.#high * 0.2;
     const spent = { x: this.#way.x * reach, z: this.#way.z * reach };
     const hit = first ? fall.landed : fall.lean > 1.3 ? spent : null;
     if (!hit) return;
     this.#crashed++;
+    this.#down ??= 0;
     const [u, w] = [x + hit.x, z + hit.z];
     this.#effects.thud(u, w, 10);
     this.#effects.shock(u, 0, w, this.#high * 0.16);
@@ -599,7 +612,7 @@ export class Steelwork {
         secs: 5.5,
       });
     if (first && share === 1) this.#surge.streets(u, w, 24, 80);
-    this.#surge.avenue(u, 12 + 10 * share, 125 * Math.sqrt(share));
+    this.#surge.avenue(u, 6 + 17 * share, 125 * share);
   }
 
   #poseAll(): void {
@@ -609,6 +622,7 @@ export class Steelwork {
       this.#pose(limb);
       this.#fleet.lay(this.#row, limb.bone, this.#poses[limb.bone]!);
     }
+    this.#lights.place((name, into) => this.place(name, into));
   }
 
   #pose(limb: Limb): void {

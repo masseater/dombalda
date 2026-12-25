@@ -53,9 +53,9 @@ export class Live {
 
   #burst({ x, y, z }: Vector3, share: number): void {
     const power = this.#power * share;
-    const count = Math.ceil(26 * power);
-    this.#effects.sparks({ x, y, z, dirY: 0.2, spread: 1.2, speed: 40, count, size: 1.4 });
-    this.#effects.flash(x, y, z, 10 * power);
+    const count = Math.ceil(13 * power);
+    this.#effects.sparks({ x, y, z, dirY: -0.35, spread: 0.7, speed: 26, count, size: 1.3 });
+    this.#effects.flash(x, y, z, 7 * power);
   }
 
   step(secs: number): void {
@@ -69,8 +69,8 @@ export class Live {
     for (const { row, from, gone } of this.#dashes) {
       const at = this.wires.along(row, from === "a" ? gone : 1 - gone, this.#at);
       const { x, y, z } = at;
-      const count = Math.ceil(9 * this.#power);
-      this.#effects.sparks({ x, y, z, dirY: -0.2, spread: 1, speed: 16, count, size: 1.3 });
+      const count = Math.ceil(3 * this.#power);
+      this.#effects.sparks({ x, y, z, dirY: -0.4, spread: 0.6, speed: 14, count, size: 1.2 });
       if (gone + secs / DASH >= 1) this.#burst(at, 0.7);
     }
   }
@@ -82,8 +82,8 @@ export class Live {
       const at = this.wires.tip(row, end, this.#at);
       if (at.y < -1) continue;
       const { x, y, z } = at;
-      const count = Math.ceil(14 * this.#power);
-      this.#effects.sparks({ x, y, z, dirY: 0.5, spread: 1, speed: 26, count, size: 1.1 });
+      const count = Math.ceil(7 * this.#power);
+      this.#effects.sparks({ x, y, z, dirY: 0.3, spread: 0.6, speed: 19, count, size: 1.1 });
       if (this.#dice.next() < 0.4) this.#effects.flash(x, y, z, 6 * this.#power);
     }
   }
