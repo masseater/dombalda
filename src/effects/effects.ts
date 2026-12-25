@@ -8,6 +8,7 @@ import type {
 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { lamps, type Quality, type V } from "#/render/index.ts";
+import { Blows, type Blow } from "./blows.ts";
 import { Bolts } from "./bolts.ts";
 import { CHUNK, Chunks, type Chunk } from "./chunks.ts";
 import { Clouds, type CloudLook } from "./clouds.ts";
@@ -68,10 +69,9 @@ const SHOWER = 1.6;
 const FLAME: V = [1, 0.52, 0.2];
 const WELD: V = [1, 0.8, 0.55];
 const ELECTRIC: V = [0.78, 0.93, 1];
-const GLARE: V = [8, 6, 3.8];
 const HEADLIGHT: V = [1, 0.84, 0.6];
 const BEAM = 1.8;
-const FLICKER = 0.06;
+const FLICKER = 0.07;
 const FEEL = 62;
 const TAPS: Record<Quality, number> = { low: 1, mid: 2, high: 4 };
 
@@ -88,6 +88,7 @@ export class Effects {
   readonly #ribbons: Ribbons;
   readonly #trails: Trails;
   readonly #bolts: Bolts;
+  readonly #blows: Blows;
   readonly #eye = new Vector3(0, 40, 0);
   #heavy: { x: number; z: number; left: number }[] = [];
   #secs = 1 / 60;
@@ -104,6 +105,7 @@ export class Effects {
     this.#chunks = new Chunks(900 * share, dice);
     this.#trails = new Trails();
     this.#bolts = new Bolts(dice);
+    this.#blows = new Blows(this.#glints, this.#lamps, this.#masses, dice);
     this.object.add(
       this.#scars.mesh,
       this.#ribbons.mesh,
@@ -216,13 +218,17 @@ export class Effects {
     this.sparks({ x, y, z, dirY: 0.4, spread: 1.2, speed: size * 3, count: 14 + size, size: 1 });
   }
 
+  impact(blow: Blow): void {
+    this.#blows.strike(blow, this.#eye);
+  }
+
   scar({ x, z, size, face, kind }: Scar): void {
     this.#scars.add(MARK[kind], x, z, size, face);
   }
 
   flash(x: number, y: number, z: number, size: number): void {
     this.#lamps.add([x, y, z], WELD, size * size * 4, 0.14);
-    this.#glints.glow([x, y, z], size * 0.45, GLARE, FLICKER);
+    this.#glints.flare({ at: [x, y, z], size: size * 0.6, secs: FLICKER, ahead: size * 0.5 });
   }
 
   shock(x: number, y: number, z: number, size: number): void {

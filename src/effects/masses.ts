@@ -5,7 +5,7 @@ import type { Dice } from "./dice.ts";
 import { BOOK } from "./plume.ts";
 import { MARK, type Scars } from "./scars.ts";
 
-export type Tone = "concrete" | "earth" | "smoke" | "steam";
+export type Tone = "concrete" | "earth" | "rust" | "smoke" | "steam";
 
 export interface Puff {
   x: number;
@@ -37,6 +37,7 @@ interface Matter {
 const MATTER: Record<Tone, Matter> = {
   concrete: { tint: lin(0xb9ae9c), secs: 3.2, thick: 0.95, lift: 0.5 },
   earth: { tint: lin(0x9a8469), secs: 2.2, thick: 0.8, lift: 0.3 },
+  rust: { tint: [0.15, 0.098, 0.066], secs: 1, thick: 0.72, lift: 0.8 },
   smoke: { tint: [0.055, 0.051, 0.048], secs: 4.2, thick: 0.95, lift: 3 },
   steam: { tint: [0.72, 0.75, 0.78], secs: 1.7, thick: 0.55, lift: 2.4 },
 };

@@ -20,6 +20,7 @@ export interface Players {
 }
 
 const CREW_IDS = 16;
+const BLOWS = { full: 260, light: 0.6, last: 1.5 } as const;
 const STOPS = { least: 34, base: 0.03, per: 2200, most: 0.12 } as const;
 
 export class Reacts {
@@ -79,20 +80,15 @@ export class Reacts {
     const { crowd, effects } = this.#with;
     this.#stopped(by, to, harm, heavy);
     const hero = this.#hero(to);
-    const tall = hero ? tallOf(hero) : 14;
-    const back = hero ? 5 * sizeOf(hero.mass) : 4;
+    const own = hero ?? this.#hero(by);
+    const tall = own ? tallOf(own) : 14;
+    const post = POSTS_AT[to - POST_IDS];
+    const back = post ? POST_BODY[post.post].radius * 0.8 : 5 * sizeOf(hero?.mass ?? 1000);
     const [c, s] = [Math.cos(face), Math.sin(face)];
     const at = this.#at.set(x - c * back, tall * 0.55, z - s * back);
-    const power = Math.min(2.5, harm / 70);
-    const way = { x: at.x, y: at.y, z: at.z, dirX: c, dirY: 0.5, dirZ: s };
-    effects.sparks({ ...way, spread: 0.9, speed: 46, count: 8 + power * 16, size: 1 });
-    effects.rubble({ ...way, spread: 1, speed: 26, count: 2 + power * 4, size: 0.7 + power * 0.3 });
-    effects.flash(at.x, at.y, at.z, 5 + power * 6);
-    effects.puff({ x: at.x, y: at.y, z: at.z, size: 5 + power * 3, driftX: c * 6, driftZ: s * 6 });
-    if (heavy) {
-      if (hero) effects.shock(at.x, at.y, at.z, 10 + power * 6);
-      effects.thud(x, z, 1.5 + power);
-    }
+    const power = Math.min(1.2, (harm / BLOWS.full) ** 0.8) * (heavy ? 1 : BLOWS.light);
+    effects.impact({ x: at.x, y: at.y, z: at.z, dirX: c, dirY: 0.2, dirZ: s, power, tall });
+    if (heavy) effects.thud(x, z, 1.6 + power * 2.4);
     if (hero) crowd.flinch(to, face, harm, at);
   }
 
@@ -154,34 +150,14 @@ export class Reacts {
 
   #fell({ to, by, x, z, face }: Told<"fall">): void {
     const { crowd, effects } = this.#with;
+    const hero = this.#hero(to);
     crowd.felled(to);
     const [dirX, dirZ] = by === NOBODY ? [0, 0] : [Math.cos(face), Math.sin(face)];
     effects.shock(x, 6, z, 34);
     effects.fire({ x, y: 10, z, size: 14, secs: 1.6 });
-    effects.rubble({
-      x,
-      y: 14,
-      z,
-      dirX,
-      dirY: 0.9,
-      dirZ,
-      spread: 1.3,
-      speed: 52,
-      count: 40,
-      size: 2,
-    });
-    effects.sparks({
-      x,
-      y: 14,
-      z,
-      dirX,
-      dirY: 1,
-      dirZ,
-      spread: 1.6,
-      speed: 70,
-      count: 70,
-      size: 1.4,
-    });
+    effects.rubble({ ...this.#burst(x, z, 1, 18), size: 1.1 });
+    const tall = hero ? tallOf(hero) : 27;
+    effects.impact({ x, y: 14, z, dirX, dirY: 0.4, dirZ, power: BLOWS.last, tall });
     effects.puff({ x, y: 6, z, size: 30, secs: 5 });
     effects.thud(x, z, 7);
   }

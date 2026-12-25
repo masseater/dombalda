@@ -304,7 +304,7 @@ export class Clouds {
     const body = f3(mix(f3(B.xyz).mul(shade), f3(air.haze), mist.mul(0.85)));
     m.maskNode = s.w.greaterThan(CLEAR);
     m.outputNode = vec4(body.add(burning(f1(heat.mul(C.z)))).mul(cover), cover) as unknown as F4;
-    m.mrtNode = mrt({ normal: vec4(vec3(0.5, 0.5, 1).mul(cover), cover) });
+    m.mrtNode = mrt({ normal: vec4(0), mark: vec4(0, 0, 0, cover) });
     this.#batch = batch;
     this.mesh = batch.mesh;
   }

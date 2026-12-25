@@ -113,7 +113,7 @@ export function createPipeline(
     gtao.scale.value = 1.25;
     if (gtao.samples) gtao.samples.value = quality === "high" ? 12 : 8;
     held.push(gtao);
-    const shade = mix(float(1), gtao.getTextureNode().r, facing.a);
+    const shade = mix(float(1), gtao.getTextureNode().r, color.a);
     lit = lit.mul(mix(vec3(0.36, 0.35, 0.37), vec3(1, 1, 1), shade)) as unknown as Node<"vec3">;
   }
   const stands = standing(marks, depth, camera);

@@ -34,6 +34,11 @@ const once =
     if (age === 0) play(effects);
   };
 
+const struck = (power: number): Trick =>
+  once((fx) => {
+    fx.impact({ x: 0, y: 15, z: 0, dirX: 1, dirY: 0.2, power, tall: 27 });
+  });
+
 const hand = {};
 const swing = (age: number): Vector3 =>
   new Vector3(Math.cos(age * 7 - 2) * 26, 6 + Math.sin(age * 5) * 5, Math.sin(age * 7 - 2) * 26);
@@ -90,14 +95,10 @@ const TRICKS: Record<string, Trick> = {
   arc: once((fx) => {
     fx.arc(new Vector3(-22, 34, -8), new Vector3(6, 14, 3), 1.6);
   }),
-  hit: once((fx) => {
-    const at = { x: 0, y: 15, z: 0, dirX: 1, dirY: 0.5 };
-    fx.sparks({ ...at, spread: 0.9, speed: 46, count: 30, size: 1 });
-    fx.rubble({ ...at, spread: 1, speed: 26, count: 8, size: 1.1 });
-    fx.flash(0, 15, 0, 13);
-    fx.puff({ x: 0, y: 15, z: 0, size: 9, driftX: 6 });
-    fx.shock(0, 15, 0, 18);
-  }),
+  jab: struck(0.14),
+  hit: struck(0.42),
+  ult: struck(1),
+  kill: struck(1.5),
   land: once((fx) => {
     fx.shock(0, 0, 0, 20);
     fx.scar({ x: 0, z: 0, size: 13, kind: "crater" });

@@ -74,7 +74,7 @@ export interface Hurled {
 
 const GRAVITY = 19;
 const SINK = 1.4;
-const LARGEST = 0.09;
+const LARGEST = 0.045;
 const SHARES = [0.15, 0.13, 0.08, 0.46, 0.18] as const;
 const LENGTHS = [2.2, 2.3, 2.6, 1.5, 1.4] as const;
 const FINE = 100;
@@ -269,7 +269,7 @@ export class Chunks {
     const counts = this.meshes.map(() => 0);
     for (const s of this.#list) {
       const [far, big] = [farFrom(eye, s), Math.max(...s.size)];
-      const shown = kept(far - big) * Math.min(1, (LARGEST * far) / big);
+      const shown = kept(far - big) * Math.min(1, (LARGEST * far) / (big * LENGTHS[s.kind]));
       if (shown < 0.02) continue;
       const n = counts[s.kind]!++;
       const gone = Math.max(0, s.age - s.stay) / SINK;
