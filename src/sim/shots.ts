@@ -1,4 +1,4 @@
-import { gap } from "#/math.ts";
+import { atan2, cos, gap, sin } from "#/math.ts";
 import { HERO_BODY, inside, MOB_BODY, POST_BODY, SOUP, TICK } from "#/rules/index.ts";
 import { afflict, hurtHero, hurtMob, hurtPost } from "./combat.ts";
 import { cue, reachable } from "./world.ts";
@@ -28,7 +28,7 @@ function chase(world: World, shot: Shot): boolean {
   if (!goal || (hero && !reachable(hero)) || (mob && mob.health <= 0)) return false;
   const far = gap(shot.atX, shot.atZ, goal.x, goal.z);
   const step = shot.speed * TICK;
-  shot.face = Math.atan2(goal.z - shot.atZ, goal.x - shot.atX);
+  shot.face = atan2(goal.z - shot.atZ, goal.x - shot.atX);
   if (far > step + 0.4) {
     shot.atX += (step * (goal.x - shot.atX)) / far;
     shot.atZ += (step * (goal.z - shot.atZ)) / far;
@@ -74,8 +74,8 @@ function strikeAlong(world: World, shot: Shot, by: Hero, toX: number, toZ: numbe
 function fly(world: World, shot: Shot): boolean {
   if (shot.homing) return chase(world, shot);
   const step = Math.min(shot.left, shot.speed * TICK);
-  const toX = shot.atX + Math.cos(shot.face) * step;
-  const toZ = shot.atZ + Math.sin(shot.face) * step;
+  const toX = shot.atX + cos(shot.face) * step;
+  const toZ = shot.atZ + sin(shot.face) * step;
   const by = world.heroes[shot.by]!;
   if (strikeAlong(world, shot, by, toX, toZ)) return false;
   for (const zone of world.zones)

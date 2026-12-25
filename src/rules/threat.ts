@@ -1,4 +1,4 @@
-import { gap, wrapTurn } from "#/math.ts";
+import { atan2, cos, gap, sin, wrapTurn } from "#/math.ts";
 import type { Area } from "./kit.ts";
 
 export function inside(
@@ -10,10 +10,10 @@ export function inside(
 ): boolean {
   const dx = x - at.x;
   const dz = z - at.z;
-  if (area.form === "disc") return dx * dx + dz * dz <= (area.size + radius) ** 2;
+  if (area.form === "disc") return gap(x, z, at.x, at.z) <= area.size + radius;
   if (area.form === "lane") {
-    const along = dx * Math.cos(at.face) + dz * Math.sin(at.face);
-    const across = dz * Math.cos(at.face) - dx * Math.sin(at.face);
+    const along = dx * cos(at.face) + dz * sin(at.face);
+    const across = dz * cos(at.face) - dx * sin(at.face);
     return (
       along >= -radius && along <= area.size + radius && Math.abs(across) <= area.wide + radius
     );
@@ -21,6 +21,6 @@ export function inside(
   const far = gap(x, z, at.x, at.z);
   if (far > area.size + radius) return false;
   if (far < radius + 0.6) return true;
-  const off = Math.abs(wrapTurn(Math.atan2(dz, dx) - at.face));
-  return off <= area.wide + Math.asin(Math.min(1, radius / far));
+  const off = Math.abs(wrapTurn(atan2(dz, dx) - at.face));
+  return off <= area.wide + atan2(radius, Math.sqrt(far * far - radius * radius));
 }

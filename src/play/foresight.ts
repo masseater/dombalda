@@ -1,4 +1,4 @@
-import { gap, mix, mixTurn } from "#/math.ts";
+import { atan2, cos, gap, mix, mixTurn, sin } from "#/math.ts";
 import { ahead, joined, presses, repeated } from "#/net/index.ts";
 import type { Frame } from "#/net/index.ts";
 import { doneOf, idle, MARK, ticks } from "#/rules/index.ts";
@@ -58,19 +58,19 @@ export class Foresight {
       rush: (_, face, far, secs) => {
         const body = this.#acting;
         body.rush = Math.max(1, ticks(secs));
-        body.rushX = (Math.cos(face) * far) / secs;
-        body.rushZ = (Math.sin(face) * far) / secs;
+        body.rushX = (cos(face) * far) / secs;
+        body.rushZ = (sin(face) * far) / secs;
         body.hopSpan = 0;
       },
       hop: (_, x, z, secs) => {
         const body = this.#acting;
         const span = Math.max(1, ticks(secs));
         const speed = gap(x, z, body.x, body.z) / (span / 30);
-        const face = Math.atan2(z - body.z, x - body.x);
+        const face = atan2(z - body.z, x - body.x);
         body.rush = span;
         body.hopSpan = span;
-        body.rushX = Math.cos(face) * speed;
-        body.rushZ = Math.sin(face) * speed;
+        body.rushX = cos(face) * speed;
+        body.rushZ = sin(face) * speed;
       },
       vanish: (_, secs) => {
         this.#dive = ticks(secs);

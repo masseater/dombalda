@@ -18,13 +18,14 @@ export class Soup {
     this.#radius = arena.radius;
     this.#size = (arena.radius * 2) / N;
     this.#inside = new Uint8Array(N * N);
+    const rim = arena.radius + this.#size;
     for (let at = 0; at < N * N; at++) {
       const x = this.#place(at % N);
       const z = this.#place(Math.floor(at / N));
       this.#cells[at] = stain
         ? ((stain.charCodeAt(at) - FIRST) / (SHADES - 1)) * 2 - 1
         : arena.start(x, z);
-      if (x * x + z * z <= (arena.radius + this.#size) ** 2) this.#inside[at] = 1;
+      if (x * x + z * z <= rim * rim) this.#inside[at] = 1;
       this.#count += this.#inside[at]!;
     }
   }
