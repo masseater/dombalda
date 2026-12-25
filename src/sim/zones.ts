@@ -10,8 +10,10 @@ function touch(world: World, zone: Zone, part: Pick<Zone["spec"], "blow" | "help
 }
 
 function stain(world: World, zone: Zone, strength: number): void {
-  if (zone.spec.paint && zone.side !== WILD)
-    world.field.paint(zone.side, zone.x, zone.z, zone.spec.paint, strength);
+  if (!zone.spec.paint || zone.side === WILD) return;
+  const won = world.field.paint(zone.side, zone.x, zone.z, zone.spec.paint, strength);
+  const by = world.heroes[zone.by];
+  if (by) by.painted += won;
 }
 
 function tend(world: World, zone: Zone): boolean {

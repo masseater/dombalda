@@ -1,11 +1,11 @@
 import { blankOwn, blankSnapshot, OPCODE, readFrame } from "#/net/index.ts";
-import type { Ask, Ear, Frame, Link, Parcel, RoomCard, Told } from "#/net/index.ts";
+import type { Ask, Frame, Link, Parcel, RoomCard, Told, Visitor } from "#/net/index.ts";
 import { INTENT, TICKS } from "#/rules/index.ts";
 import type { Intent } from "#/rules/index.ts";
 import { Reader, Writer } from "#/wire/index.ts";
 import type { Host } from "./host.ts";
 
-export class Guest implements Host, Ear {
+export class Guest implements Host, Visitor {
   readonly #clock: () => number;
   #link: Link | undefined;
   #card: RoomCard | undefined;
@@ -13,6 +13,7 @@ export class Guest implements Host, Ear {
   #delay = 0;
   #toRoom: (card: RoomCard) => void = () => {};
   #toFrame: (frame: Frame, at: number) => void = () => {};
+  #toLink: (linked: boolean) => void = () => {};
   #toGone: (why: string) => void = () => {};
 
   constructor(clock: () => number = () => performance.now()) {
@@ -28,15 +29,25 @@ export class Guest implements Host, Ear {
     this.#toFrame = hear;
   }
 
+  onLink(hear: (linked: boolean) => void): void {
+    this.#toLink = hear;
+  }
+
   onGone(hear: (why: string) => void): void {
     this.#toGone = hear;
   }
 
   join(link: Link): void {
     this.#link = link;
+    this.#toLink(true);
   }
 
-  leave(why = "接続が切れた"): void {
+  lose(): void {
+    this.#link = undefined;
+    this.#toLink(false);
+  }
+
+  leave(why: string): void {
     this.#link = undefined;
     this.#toGone(why);
   }

@@ -81,8 +81,8 @@ async function dressed(frame: Frame, side: Side, hud?: Hud): Promise<Stage> {
     document.fonts.load('16px "Yusei Magic"', "生煮食¥0123456789"),
     document.fonts.load('16px "Dela Gothic One"', "0123456789生煮食"),
   ]);
-  stage.dress(POT, side);
   stage.fit(frame.width, frame.height, frame.ratio);
+  await stage.dress(POT, side);
   hud?.fit(frame.width, frame.height, frame.ratio);
   return stage;
 }

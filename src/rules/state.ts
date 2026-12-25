@@ -160,6 +160,14 @@ export const OWN = record({
 });
 export type OwnState = TypeOf<typeof OWN>;
 
+export interface Tally {
+  dealt: number;
+  taken: number;
+  healed: number;
+  toPosts: number;
+  painted: number;
+}
+
 export interface Snapshot {
   tick: number;
   flow: FlowState;

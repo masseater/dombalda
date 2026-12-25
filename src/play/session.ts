@@ -43,13 +43,15 @@ export class Session {
   readonly host: Host;
   readonly you: number;
   readonly #watching: boolean;
-  readonly #timeline = new Timeline();
+  #timeline = new Timeline();
   readonly #foresight = new Foresight(POT);
   readonly #sample: () => Intent;
   #clock = -1;
   #seq = 0;
   #over = false;
   #own: OwnState | undefined;
+  #held = false;
+  #seen: Scene | undefined;
 
   constructor(host: Host, card: RoomCard, sample: () => Intent) {
     this.host = host;
@@ -68,7 +70,16 @@ export class Session {
     return { delay: this.#timeline.delay, ping: this.host.delay(), slip: this.#foresight.slip };
   }
 
+  hold(on: boolean): void {
+    if (this.#held && !on) this.#timeline = new Timeline();
+    this.#held = on;
+  }
+
   frame(now: number): Scene | undefined {
+    if (this.#held) {
+      this.#clock = now;
+      return this.#seen && { ...this.#seen, cues: [] };
+    }
     if (this.#clock < 0 || now - this.#clock > 400) this.#clock = now;
     while (!this.#watching && now - this.#clock >= STEP) {
       this.#clock += STEP;
@@ -78,13 +89,13 @@ export class Session {
       this.#foresight.advance(intent);
     }
     const moment = this.#timeline.at(now);
-    if (!moment) return undefined;
+    if (!moment) return this.#seen && { ...this.#seen, cues: [] };
     const mine = this.#watching ? undefined : this.#foresight.seen((now - this.#clock) / STEP);
     const seen = moment.heroes.find((hero) => hero.id === this.you);
     const cues = moment.cues.filter(
       (cue) => !(mine && (cue.kind === "act" || cue.kind === "release") && cue.by === this.you),
     );
-    return {
+    this.#seen = {
       arena: POT,
       tick: moment.tick,
       you: this.you,
@@ -100,5 +111,6 @@ export class Session {
       soup: moment.now.soup,
       cues: [...this.#foresight.drain(), ...cues],
     };
+    return this.#seen;
   }
 }

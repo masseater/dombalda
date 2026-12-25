@@ -39,7 +39,11 @@ export class Match {
     this.#session = new Session(host, card, () => this.#pilot.sample());
     this.#hud = new Hud(this.#pilot);
     this.root.append(this.#hud.root);
-    stage.dress(POT, side);
+    void stage.dress(POT, side);
+  }
+
+  update(card: RoomCard): void {
+    this.#session.hold(card.held);
   }
 
   fit(width: number, height: number, ratio: number): void {

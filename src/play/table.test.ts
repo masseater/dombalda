@@ -97,6 +97,8 @@ test("終わったあとに「もう一杯」で、同じ具のまま集まり�
   host.guest.ask({ kind: "ready" });
   beat(640);
   expect(host.seen.card!.stage).toBe("over");
+  expect(host.seen.card!.bill).toHaveLength(CREW * 2);
+  expect(host.seen.card!.bill.every((tally) => tally.painted > 0)).toBe(true);
   const { hero } = host.seen.card!.seats[0]!;
   host.guest.ask({ kind: "again" });
   expect(host.seen.card!.stage).toBe("gather");
@@ -104,4 +106,25 @@ test("終わったあとに「もう一杯」で、同じ具のまま集まり�
   host.guest.ask({ kind: "ready" });
   beat(2);
   expect(host.seen.card!.stage).toBe("play");
+});
+
+test("1人のときだけ試合を止められ、友だちが戻ると動き出す", () => {
+  const { beat, sit } = served();
+  const host = sit("a");
+  const friend = sit("b");
+  host.guest.ask({ kind: "ready" });
+  friend.guest.ask({ kind: "ready" });
+  beat(2);
+  host.guest.ask({ kind: "hold", on: true });
+  expect(host.seen.card!.held).toBe(false);
+  friend.guest.close();
+  host.guest.ask({ kind: "hold", on: true });
+  expect(host.seen.card!.held).toBe(true);
+  const { tick } = host.seen.frame!.snapshot;
+  beat(5);
+  expect(host.seen.frame!.snapshot.tick).toBe(tick);
+  sit("b");
+  expect(host.seen.card!.held).toBe(false);
+  beat(1);
+  expect(host.seen.frame!.snapshot.tick).toBe(tick + TICKS);
 });
