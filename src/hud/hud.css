@@ -1642,6 +1642,10 @@
   right: auto;
 }
 
+.hud[data-shape="low"] .link.lost {
+  top: calc(70 * var(--u) + var(--safe-top));
+}
+
 .hud[data-shape="low"] .rail {
   padding-top: calc(3 * var(--u) + var(--safe-top));
 }
