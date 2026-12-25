@@ -116,6 +116,7 @@ test("主から壊れた荷物が大量に届いても画面は落ちず、止�
     for (let left = 40; left > 0; left--) victim.guest.hear(broken(dice, dice.pick(heard)));
     victim.guest.hear(noise(dice, 100_000));
   });
+  friend.guest.ask({ kind: "name", name: "ねぎ好き" });
   beat(8);
   const [right, seen] = [friend.frame()!, victim.frame()!];
   expect(seen.tick).toBeCloseTo(right.tick, 0);
