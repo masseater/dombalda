@@ -3,6 +3,7 @@ import { befriend } from "#/effects/index.ts";
 import type { Aim } from "#/effects/index.ts";
 import { LAMP } from "#/gloss/index.ts";
 import type { Scene } from "#/play/index.ts";
+import { written } from "#/pot/index.ts";
 import { AKA } from "#/rules/index.ts";
 import type { Arena, HeroId, Side } from "#/rules/index.ts";
 import { Eye } from "./eye.ts";
@@ -36,6 +37,7 @@ export class Stage {
     await Promise.all([
       this.renderer.init(),
       document.fonts.load('112px "Dela Gothic One"', "紅白"),
+      written(),
     ]);
   }
 
@@ -44,13 +46,9 @@ export class Stage {
     const eye = new Eye(side);
     eye.tremor.share = this.#sway;
     this.#eye = eye;
-    this.#set = new Set(
-      arena,
-      () => eye.turn,
-      ({ x, z, power }) => {
-        eye.jolt(x, z, power);
-      },
-    );
+    this.#set = new Set(arena, eye, ({ x, z, power }) => {
+      eye.jolt(x, z, power);
+    });
     this.#lay();
     await this.renderer.compileAsync(this.#set.space, eye.camera);
   }

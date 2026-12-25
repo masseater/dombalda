@@ -10,6 +10,7 @@ import type { Scene } from "#/play/index.ts";
 import { Counter, Garnish, vessel } from "#/pot/index.ts";
 import { MARK, TICKS } from "#/rules/index.ts";
 import type { Arena } from "#/rules/index.ts";
+import type { Eye } from "./eye.ts";
 
 export class Set {
   readonly space = new Space();
@@ -20,12 +21,18 @@ export class Set {
   readonly #effects: Effects;
   readonly #before = new Map<string, { x: number; z: number }>();
 
-  constructor(arena: Arena, turn: () => number, jolt: (jolt: Jolt) => void) {
+  readonly #eye: Eye;
+
+  constructor(arena: Arena, eye: Eye, jolt: (jolt: Jolt) => void) {
+    this.#eye = eye;
     this.space.background = new Color(PALETTE.gloom);
     this.#broth = new Broth(arena);
-    this.#troupe = new Troupe(turn);
+    this.#troupe = new Troupe(
+      () => eye.turn,
+      () => eye.yaw,
+    );
     this.#garnish = new Garnish(arena);
-    this.#counter = new Counter(arena.radius, turn);
+    this.#counter = new Counter(arena.radius, eye.camera);
     this.#effects = new Effects((ripple) => {
       if (ripple.power > 0) this.#broth.splash(ripple.x, ripple.z, ripple.size, ripple.power);
       if (ripple.side !== undefined) this.#broth.pour(ripple.x, ripple.z, ripple.size, ripple.side);
@@ -65,7 +72,7 @@ export class Set {
       this.#stirrers(scene, secs),
       scene.flow.phase === "shime",
     );
-    this.#counter.draw();
+    this.#counter.draw(this.#eye.turn);
     this.#garnish.draw(
       scene.heroes.find((hero) => hero.id === scene.you),
       clock,

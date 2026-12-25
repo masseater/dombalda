@@ -20,7 +20,7 @@ const PITCH = (51 * Math.PI) / 180;
 const FOV = 32;
 const WIDE = 44;
 const TALL = 27;
-const HALL = 780;
+const HALL = 1100;
 const LEAP = 16;
 const LINGER = 1.1;
 const PUNCH = 0.34;
@@ -31,6 +31,7 @@ export class Eye {
   readonly #side: Side;
   readonly #at = new Vector3();
   #turn = 0;
+  #yaw = 0;
   #far = 46;
   #placed = false;
   #away = 0;
@@ -45,6 +46,10 @@ export class Eye {
 
   get turn(): number {
     return this.#turn;
+  }
+
+  get yaw(): number {
+    return this.#yaw;
   }
 
   fit(width: number, height: number): void {
@@ -126,8 +131,9 @@ export class Eye {
 
   #aim(at: Vector3, far: number, pitch: number, turn: number): void {
     const { camera, tremor } = this;
+    this.#yaw = turn;
     const near = Math.min(2, far * 0.14);
-    const deep = Math.max(HALL, far + HALL * 0.62);
+    const deep = Math.max(HALL, far + HALL * 0.8);
     if (camera.near !== near || camera.far !== deep) {
       camera.near = near;
       camera.far = deep;
