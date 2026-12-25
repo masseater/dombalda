@@ -82,8 +82,9 @@ export const LOOKS: Record<Hour, HourLook> = { day, dusk, night };
 
 const SUNSET = 258;
 const COURSE: readonly (readonly [number, HourLook])[] = [
-  [0, { ...day, sunDir: [-0.52, 0.56, 0.5] }],
-  [84, day],
+  [0, { ...day, sunDir: [0.42, 0.55, 0.7] }],
+  [40, { ...day, sunDir: [-0.1, 0.55, 0.82] }],
+  [100, day],
   [132, { ...dusk, sunDir: [-0.6, 0.32, 0.58] }],
   [222, { ...dusk, sunPower: 6, sunDir: [-0.64, 0.17, 0.62], haze: 0xffc892 }],
   [SUNSET, glow],

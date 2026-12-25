@@ -8,8 +8,8 @@ import type { Seen } from "./blend.ts";
 const OPENS = 0.86;
 const AGAIN = 1.8;
 const LANE = { from: 34, to: 27 } as const;
-const EYE = { from: 53, to: 42, up: 0.62, down: 0.2 } as const;
-const AIM = { from: 0.16, to: 0.52 } as const;
+const EYE = { from: 60, to: 42, up: 1.5, down: 0.2 } as const;
+const AIM = { from: 0.05, to: 0.52 } as const;
 const LENS = { wide: [50, 44], tall: [74, 66] } as const;
 
 function homeOf(heroes: readonly HeroState[], { id, side }: HeroState): { x: number; z: number } {

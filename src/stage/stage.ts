@@ -39,6 +39,7 @@ function standing(hero: Seen | undefined): Fighter | null {
 }
 
 const REACH = 230;
+const BARELY = 1e-3;
 const JUMP = 40;
 const FOOT = 9;
 const STING = { per: 170, fades: 3.2 } as const;
@@ -176,7 +177,7 @@ export class Stage {
     crowd.veil(all, eye, subject, shot ? null : prey, secs);
     this.chase.jolt(effects.shake, this.#clock);
     city.clear(eye, shot && !born ? [] : bodiesOf([own, prey === null ? undefined : all[prey]]));
-    fixtures.clear(eye, this.chase.subject, tallOf(own) * 0.55);
+    fixtures.clear(eye, this.chase.subject, born ? BARELY : tallOf(own) * 0.55);
     city.step(secs, this.chase.camera);
     fixtures.step(secs, eye);
     for (const { lot, face } of fixtures.razed())
