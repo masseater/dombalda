@@ -210,7 +210,28 @@ const menu: Make = (k, p) =>
     ),
   );
 
-const MAKES: Record<string, Make> = { vend, letter, bus, gate, cone, halt, menu };
+const SHELTER: Label = {
+  wide: 0.7,
+  high: 1,
+  fine: 80,
+  marks: [
+    { rect: [0, 0, 0.7, 1], fill: "#1f7a4d" },
+    { path: "M0.03 0.03 H0.67 V0.97 H0.03Z", line: "#f4f6f3", width: 0.018 },
+    { text: "避難所", at: [0.35, 0.2], size: 0.19, fill: "#f4f6f3", weight: 900 },
+    { path: "M0.1 0.47 L0.27 0.33 V0.42 H0.6 V0.52 H0.27 V0.61Z", fill: "#f4f6f3" },
+    { text: "汐見中学校", at: [0.35, 0.73], size: 0.115, fill: "#f4f6f3", weight: 900 },
+    { text: "400m", at: [0.35, 0.87], size: 0.11, fill: "#f4f6f3", letters: "latin" },
+  ],
+};
+
+const shelter: Make = (k, p) =>
+  joined(
+    pipe([0, 0, 0], [0, 2.5, 0], 0.03, p.steel, 5),
+    box(k, [0.7, 1, 0.03], [0, 1.95, 0.03], p.steel, 0),
+    sign(k, SHELTER, p.plain).at(0, 1.95, 0.05),
+  );
+
+const MAKES: Record<string, Make> = { shelter, vend, letter, bus, gate, cone, halt, menu };
 
 const draft: Draft = (k) => {
   const b = new Blueprint("curb", k);

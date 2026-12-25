@@ -52,6 +52,32 @@ const BOARDS = {
   ]),
 } as const;
 
+const ALERT: Label = {
+  wide: WIDE,
+  high: HIGH,
+  fine: 56,
+  marks: [
+    { rect: [0, 0, WIDE, HIGH], fill: "#060706" },
+    { text: "緊急", at: [0.95, 0.62], size: 0.62, fill: "#ff5a36", weight: 900, letters: "dot" },
+    {
+      text: "巨獣警報",
+      at: [2.95, 0.62],
+      size: 0.56,
+      fill: "#ffb43c",
+      weight: 900,
+      letters: "dot",
+    },
+    {
+      text: "全車 退避",
+      at: [2.2, 1.62],
+      size: 0.74,
+      fill: "#ffb43c",
+      weight: 900,
+      letters: "dot",
+    },
+  ],
+};
+
 function post(k: Kit, steel: number): Piece {
   const arm = (y: number, x: number): V3 => [x, y, 0];
   return joined(
@@ -89,6 +115,16 @@ const draft: Draft = (k) => {
       joined(k.block(WIDE, HIGH, 0.05, steel, 0, 0), sign(k, label, face).at(0, 0, 0.03)),
     );
   }
+  const led = k.paint({ color: 0xffffff, rough: 0.5, glow: 1.5 });
+  const dark = k.paint({ color: 0x1d2020, rough: 0.6 });
+  b.joint("alert", "top", [REACH, UP, 0.16]);
+  b.put(
+    "alert",
+    joined(
+      k.block(WIDE + 0.24, HIGH + 0.24, 0.34, dark, 0.02, 0),
+      sign(k, ALERT, led).at(0, 0, 0.175),
+    ),
+  );
   return b;
 };
 
