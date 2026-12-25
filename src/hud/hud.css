@@ -1309,11 +1309,16 @@
 }
 
 .hint {
+  --h: var(--u);
   position: absolute;
   top: 0;
   left: 0;
   display: none;
   will-change: transform;
+}
+
+.hud[data-shape="wide"] .hint {
+  --h: calc(1.45 * var(--u));
 }
 
 .hint.shown {
@@ -1326,17 +1331,17 @@
 
 .hint .flag {
   position: absolute;
-  bottom: calc(30 * var(--u));
-  left: calc(-1.5 * var(--u));
+  bottom: calc(30 * var(--h));
+  left: calc(-1.5 * var(--h));
   display: flex;
-  gap: calc(6 * var(--u));
+  gap: calc(6 * var(--h));
   align-items: center;
-  height: calc(36 * var(--u));
-  padding: 0 calc(20 * var(--u)) 0 calc(10 * var(--u));
-  font: calc(17 * var(--u)) / 1 var(--head);
+  height: calc(36 * var(--h));
+  padding: 0 calc(20 * var(--h)) 0 calc(10 * var(--h));
+  font: calc(17 * var(--h)) / 1 var(--head);
   white-space: nowrap;
   background: var(--yolk);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 12 * var(--u)) 50%, 100% 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12 * var(--h)) 50%, 100% 100%, 0 100%);
   transform-origin: 0 100%;
   animation: wave 1.2s steps(3) infinite alternate;
 }
@@ -1353,26 +1358,26 @@
 .hint .pick {
   position: absolute;
   bottom: 0;
-  left: calc(-1.5 * var(--u));
-  width: calc(3 * var(--u));
-  height: calc(66 * var(--u));
+  left: calc(-1.5 * var(--h));
+  width: calc(3 * var(--h));
+  height: calc(66 * var(--h));
   background: var(--brass);
   border-radius: 0 0 50% 50%;
 }
 
 .hint .sign {
-  font-size: calc(22 * var(--u));
+  font-size: calc(22 * var(--h));
 }
 
 .hint .cap {
-  font: calc(15 * var(--u)) / 1 var(--head);
+  font: calc(15 * var(--h)) / 1 var(--head);
 }
 
 .hint[data-from="edge"] .pick {
-  bottom: calc(-10 * var(--u));
-  left: calc(-10 * var(--u));
-  width: calc(20 * var(--u));
-  height: calc(20 * var(--u));
+  bottom: calc(-10 * var(--h));
+  left: calc(-10 * var(--h));
+  width: calc(20 * var(--h));
+  height: calc(20 * var(--h));
   background: var(--ink);
   border-radius: 0;
   clip-path: polygon(100% 50%, 0 0, 30% 50%, 0 100%);
@@ -1381,29 +1386,29 @@
 
 .hint:is([data-from="edge"], [data-from="base"]) .flag {
   left: var(--shift);
-  padding: 0 calc(14 * var(--u));
+  padding: 0 calc(14 * var(--h));
   clip-path: none;
   animation: none;
 }
 
 .hint[data-from="edge"] .flag {
-  bottom: calc(18 * var(--u));
+  bottom: calc(18 * var(--h));
 }
 
 .hint[data-from="edge"].below .flag {
-  top: calc(18 * var(--u));
+  top: calc(18 * var(--h));
   bottom: auto;
 }
 
 .hint[data-from="base"] .flag {
-  bottom: calc(14 * var(--u));
+  bottom: calc(14 * var(--h));
 }
 
 .hint:is([data-from="part"], [data-from="pot"]).flipped .flag {
-  right: calc(-1.5 * var(--u));
+  right: calc(-1.5 * var(--h));
   left: auto;
-  padding: 0 calc(10 * var(--u)) 0 calc(20 * var(--u));
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, calc(12 * var(--u)) 50%);
+  padding: 0 calc(10 * var(--h)) 0 calc(20 * var(--h));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, calc(12 * var(--h)) 50%);
   transform-origin: 100% 100%;
 }
 

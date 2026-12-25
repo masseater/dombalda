@@ -9,6 +9,7 @@ const EDGE = 0.86;
 const SPRING = 0.13;
 const CALM = 0.955;
 const BLOOM = 0.3;
+const RUSH = 2.3;
 
 export interface Stirrer {
   x: number;
@@ -19,10 +20,26 @@ export interface Stirrer {
   shade: number;
 }
 
+export interface Shade {
+  x: number;
+  z: number;
+  toX: number;
+  toZ: number;
+  wide: number;
+  dark: number;
+}
+
 interface Pour {
   x: number;
   z: number;
   size: number;
+  value: 1 | -1;
+  age: number;
+}
+
+interface Tide {
+  x: number;
+  z: number;
   value: 1 | -1;
   age: number;
 }
@@ -47,6 +64,7 @@ export class Waves {
   #flow = new Float32Array(N * N);
   #shade = new Float32Array(N * N);
   #pours: Pour[] = [];
+  #tide: Tide | undefined;
   #spare = 0;
   #soup: Uint8Array | undefined;
 
@@ -85,7 +103,7 @@ export class Waves {
   }
 
   follow(soup: Uint8Array): void {
-    if (soup === this.#soup) return;
+    if (soup === this.#soup || this.#tide) return;
     this.#soup = soup;
     const { radius } = this.#arena;
     const cells = Math.sqrt(soup.length);
@@ -122,16 +140,42 @@ export class Waves {
     this.#pours.push({ x, z, size, value: tint(side), age: 0 });
   }
 
-  #around(x: number, z: number, size: number, each: (at: number, near: number) => void): void {
-    const low = Math.max(1, Math.floor((x - size + this.span) / this.#cell));
-    const high = Math.min(N - 2, Math.ceil((x + size + this.span) / this.#cell));
-    const top = Math.max(1, Math.floor((z - size + this.span) / this.#cell));
-    const bottom = Math.min(N - 2, Math.ceil((z + size + this.span) / this.#cell));
+  flood(x: number, z: number, side: Side): void {
+    this.#tide ??= { x, z, value: tint(side), age: 0 };
+  }
+
+  #within(
+    [ax, bx]: readonly [number, number],
+    [az, bz]: readonly [number, number],
+    size: number,
+    each: (at: number, x: number, z: number) => void,
+  ): void {
+    const cell = (value: number) => (value + this.span) / this.#cell;
+    const low = Math.max(1, Math.floor(cell(Math.min(ax, bx) - size)));
+    const high = Math.min(N - 2, Math.ceil(cell(Math.max(ax, bx) + size)));
+    const top = Math.max(1, Math.floor(cell(Math.min(az, bz) - size)));
+    const bottom = Math.min(N - 2, Math.ceil(cell(Math.max(az, bz) + size)));
     for (let j = top; j <= bottom; j++)
-      for (let i = low; i <= high; i++) {
-        const near = 1 - Math.hypot(this.#place(i) - x, this.#place(j) - z) / size;
-        if (near > 0) each(j * N + i, near);
-      }
+      for (let i = low; i <= high; i++) each(j * N + i, this.#place(i), this.#place(j));
+  }
+
+  #around(x: number, z: number, size: number, each: (at: number, near: number) => void): void {
+    this.#within([x, x], [z, z], size, (at, cx, cz) => {
+      const near = 1 - Math.hypot(cx - x, cz - z) / size;
+      if (near > 0) each(at, near);
+    });
+  }
+
+  #shadow({ x, z, toX, toZ, wide, dark }: Shade): void {
+    const dx = toX - x;
+    const dz = toZ - z;
+    const long = dx * dx + dz * dz || 1;
+    this.#within([x, toX], [z, toZ], wide * 2, (at, cx, cz) => {
+      const share = clamp(((cx - x) * dx + (cz - z) * dz) / long, 0, 1);
+      const off = Math.hypot(cx - x - dx * share, cz - z - dz * share);
+      const near = clamp(1 - off / (wide * (1 + share)), 0, 1);
+      this.#shade[at]! *= 1 - dark * (1 - share * 0.75) * near * (2 - near);
+    });
   }
 
   #sample(field: Float32Array, x: number, z: number): number {
@@ -176,18 +220,38 @@ export class Waves {
       }
     this.#dye = next;
     this.#next = dye;
+    const { radius } = this.#arena;
+    const tide = this.#tide;
+    if (tide && tide.age < RUSH) {
+      tide.age += STEP;
+      const reach = radius * 2.1 * (tide.age / RUSH) ** 1.7;
+      this.#spread(tide, reach, (at) => {
+        goal[at] = tide.value;
+      });
+    }
     this.#pours = this.#pours.filter((pour) => {
       pour.age += STEP;
       const share = clamp(pour.age / BLOOM, 0, 1);
-      const reach = pour.size * (1 - (1 - share) ** 2);
-      this.#around(pour.x, pour.z, reach + this.#cell, (at, near) => {
-        const deep = clamp((near * (reach + this.#cell)) / this.#cell - 1, -1, 1);
-        const before = next[at]!;
-        const after = pour.value > 0 ? Math.max(before, deep) : Math.min(before, -deep);
-        next[at] = after;
-        flow[at] = clamp(flow[at]! + (after - before) * 0.9, -1, 1);
-      });
+      this.#spread(pour, pour.size * (1 - (1 - share) ** 2));
       return share < 1;
+    });
+  }
+
+  #spread(
+    { x, z, value }: { x: number; z: number; value: 1 | -1 },
+    reach: number,
+    each?: (at: number) => void,
+  ): void {
+    const dye = this.#dye;
+    const flow = this.#flow;
+    const size = reach + this.#cell;
+    this.#around(x, z, size, (at, near) => {
+      const deep = clamp((near * size) / this.#cell - 1, -1, 1);
+      const before = dye[at]!;
+      const after = value > 0 ? Math.max(before, deep) : Math.min(before, -deep);
+      dye[at] = after;
+      flow[at] = clamp(flow[at]! + (after - before) * 0.9, -1, 1);
+      each?.(at);
     });
   }
 
@@ -200,7 +264,12 @@ export class Waves {
       }
   }
 
-  update(secs: number, stirrers: readonly Stirrer[], power: number): boolean {
+  update(
+    secs: number,
+    stirrers: readonly Stirrer[],
+    shades: readonly Shade[],
+    power: number,
+  ): boolean {
     this.#spare = Math.min(this.#spare + secs, 0.12);
     if (this.#spare < STEP) return false;
     while (this.#spare >= STEP) {
@@ -216,6 +285,7 @@ export class Waves {
         this.#around(each.x, each.z + 0.35, each.size * 1.9, (at, near) => {
           this.#shade[at]! *= 1 - each.shade * Math.min(1, near * 1.7);
         });
+    for (const shade of shades) this.#shadow(shade);
     this.#pack();
     return true;
   }

@@ -1,31 +1,29 @@
 import { mkdirSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { alone, finale, follow, lead, Stand, start } from "#/pair/index.ts";
+import { alone, finale, follow, lead, refused, Stand, start } from "#/pair/index.ts";
+import type { Browser } from "#/pair/index.ts";
 
 const { values } = parseArgs({
   options: {
-    only: { type: "string", default: "alone,start,late" },
+    only: { type: "string", default: "alone,start,late,refused" },
     left: { type: "string", default: "80" },
     word: { type: "string" },
     part: { type: "string", default: "0" },
+    on: { type: "string", default: "chrome" },
+    built: { type: "boolean", default: false },
   },
 });
-const { word } = values;
+const { word, built } = values;
+const on = values.on as Browser;
 const plays: Record<string, (stand: Stand) => Promise<void>> = {
   alone,
   start,
   late: (stand) => finale(stand, Number(values.left)),
-  far: async (stand) => {
-    await Promise.all([lead(stand, "手元"), follow(stand, "手元")]);
-  },
+  refused,
 };
-const chosen = word
-  ? [(stand: Stand) => (values.part === "0" ? lead(stand, word) : follow(stand, word))]
-  : values.only.split(",").map((name) => plays[name]!);
 
-mkdirSync("out", { recursive: true });
-for (const play of chosen) {
-  const stand = await Stand.open(!word);
+async function perform(play: (stand: Stand) => Promise<void>): Promise<void> {
+  const stand = await Stand.open({ near: !word, built });
   try {
     await play(stand);
   } catch (error) {
@@ -35,4 +33,9 @@ for (const play of chosen) {
   }
   await stand.close();
 }
+
+mkdirSync("out", { recursive: true });
+if (word)
+  await perform((stand) => (values.part === "0" ? lead(stand, word) : follow(stand, word, on)));
+else for (const name of values.only.split(",")) await perform(plays[name]!);
 process.exit();

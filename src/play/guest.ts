@@ -15,6 +15,7 @@ export class Guest implements Host, Visitor {
   #link: Link | undefined;
   #card: RoomCard | undefined;
   #why: Gone | undefined;
+  #shown: { frame: Frame; at: number } | undefined;
   #unheard: Intent[] = [];
   #spoke = -QUIET;
   #delay = 0;
@@ -43,6 +44,7 @@ export class Guest implements Host, Visitor {
 
   onFrame(hear: (frame: Frame, at: number) => void): void {
     this.#toFrame = hear;
+    if (this.#shown) hear(this.#shown.frame, this.#shown.at);
   }
 
   onLink(hear: (linked: boolean) => void): void {
@@ -61,6 +63,7 @@ export class Guest implements Host, Visitor {
   join(link: Link): void {
     this.#link = link;
     this.#shelf.clear();
+    this.#shown = undefined;
     this.#unheard = [];
     this.#toLink(true);
   }
@@ -113,6 +116,7 @@ export class Guest implements Host, Visitor {
   #show(frame: Frame): void {
     const now = this.#clock();
     if (frame.newest) {
+      this.#shown = { frame, at: now };
       this.#measure(frame, now);
       const seq = frame.sheet.seq(frame.seat);
       const heard = this.#unheard.findIndex((intent) => ahead(intent.seq, seq) > 0);

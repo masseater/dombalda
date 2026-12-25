@@ -4,11 +4,18 @@ export type Bus = "music" | "effects";
 
 const OPEN = 20_000;
 const VEILED = 620;
-const CURVE = Float32Array.from({ length: 2049 }, (_, at) => {
-  const x = (at - 1024) / 1024;
-  const loud = Math.abs(x);
-  return Math.sign(x) * (loud < 0.7 ? loud : 0.7 + 0.185 * Math.tanh((loud - 0.7) / 0.185));
-});
+export const UNITY = 0.8;
+const MAKEUP = 1.32;
+const SAFE = 0.92;
+const TRIM: Record<Bus, number> = { music: 0.56, effects: 1 };
+const softened = (knee: number, room: number) =>
+  Float32Array.from({ length: 2049 }, (_, at) => {
+    const x = (at - 1024) / 1024;
+    const loud = Math.abs(x);
+    return Math.sign(x) * (loud < knee ? loud : knee + room * Math.tanh((loud - knee) / room));
+  });
+const SOFT = softened(0.64, 0.16);
+const LAST = softened(0.78, 0.06);
 
 export class Rig {
   readonly context: BaseAudioContext;
@@ -16,7 +23,8 @@ export class Rig {
   readonly front: GainNode;
   readonly back: GainNode;
   readonly #levels: Record<Bus, GainNode>;
-  readonly #veil: BiquadFilterNode;
+  readonly #veils: readonly BiquadFilterNode[];
+  readonly #ducks: readonly [score: GainNode, back: GainNode];
   #veiled = false;
 
   constructor(context: BaseAudioContext) {
@@ -25,8 +33,10 @@ export class Rig {
     this.score = gain();
     this.front = gain();
     this.back = gain();
-    this.#levels = { music: gain(), effects: gain() };
-    this.#veil = new BiquadFilterNode(context, { type: "lowpass", frequency: OPEN, Q: 0.4 });
+    this.#levels = { music: gain(TRIM.music), effects: gain(TRIM.effects) };
+    const veil = () => new BiquadFilterNode(context, { type: "lowpass", frequency: OPEN, Q: 0.4 });
+    this.#veils = [veil(), veil()];
+    this.#ducks = [gain(), gain()];
     const squash = new DynamicsCompressorNode(context, {
       threshold: -12,
       ratio: 3,
@@ -34,17 +44,24 @@ export class Rig {
       attack: 0.004,
       release: 0.16,
     });
-    const top = new WaveShaperNode(context, { curve: CURVE, oversample: "4x" });
-    this.score.connect(this.#veil).connect(this.#levels.music).connect(squash);
-    this.front.connect(this.#levels.effects);
-    this.back.connect(this.#levels.effects);
-    this.#levels.effects.connect(squash);
-    squash.connect(gain(0.8)).connect(top).connect(context.destination);
+    const soft = new WaveShaperNode(context, { curve: SOFT, oversample: "4x" });
+    const last = new WaveShaperNode(context, { curve: LAST });
+    const [scoreVeil, backVeil] = this.#veils as [BiquadFilterNode, BiquadFilterNode];
+    const [scoreDuck, backDuck] = this.#ducks;
+    this.score.connect(scoreVeil).connect(scoreDuck).connect(this.#levels.music).connect(squash);
+    this.back.connect(backVeil).connect(backDuck).connect(this.#levels.effects);
+    this.front.connect(this.#levels.effects).connect(squash);
+    squash
+      .connect(gain(MAKEUP))
+      .connect(soft)
+      .connect(last)
+      .connect(gain(SAFE))
+      .connect(context.destination);
   }
 
   level(bus: Bus, share: number): void {
     this.#levels[bus].gain.setTargetAtTime(
-      clamp(share, 0, 1) ** 1.6,
+      TRIM[bus] * (clamp(share, 0, 1) / UNITY) ** 1.6,
       this.context.currentTime,
       0.03,
     );
@@ -53,10 +70,19 @@ export class Rig {
   veil(on: boolean): void {
     if (on === this.#veiled) return;
     this.#veiled = on;
-    this.#veil.frequency.setTargetAtTime(
-      on ? VEILED : OPEN,
-      this.context.currentTime,
-      on ? 0.05 : 0.12,
-    );
+    for (const { frequency } of this.#veils)
+      frequency.setTargetAtTime(on ? VEILED : OPEN, this.context.currentTime, on ? 0.05 : 0.12);
+  }
+
+  yield(at: number, deep: number, secs: number): void {
+    const [score, back] = this.#ducks;
+    for (const [{ gain }, share] of [
+      [score, deep],
+      [back, deep * 0.75 + 0.25],
+    ] as const) {
+      gain.cancelScheduledValues(at);
+      gain.setTargetAtTime(share, at, 0.012);
+      gain.setTargetAtTime(1, at + secs, 0.18);
+    }
   }
 }

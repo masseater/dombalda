@@ -15,7 +15,7 @@ type Show = "front" | "gather" | "match" | "after";
 const BPM = 160;
 const FRONT = { groove: "front", bpm: 120, bars: 16 } as const;
 const LOOP = 4;
-const AHEAD = 0.22;
+const AHEAD = 0.45;
 const SHIME_RATE = 1.125;
 const BELL = 3;
 const HASHI_NEAR = 21;
@@ -57,6 +57,10 @@ export class Maestro {
     this.#rig = rig;
     this.#pantry = pantry;
     this.#deck = new Deck(rig, pantry);
+  }
+
+  get tune(): number {
+    return this.#rate;
   }
 
   get score(): string {
@@ -121,8 +125,7 @@ export class Maestro {
   }
 
   #cue(cue: Cue, scene: Scene, now: number): void {
-    const past = "ago" in cue ? cue.ago / TICKS : 0;
-    if (cue.kind === "hashi") this.#hashi(cue, scene, now - past);
+    if (cue.kind === "hashi") this.#hashi(cue, scene, now);
     else if (cue.kind === "ladle" && cue.stage === "aim" && now > this.#halted) {
       const at = this.#edge(2);
       this.#restart(at, at);

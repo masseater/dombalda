@@ -16,7 +16,13 @@ export interface Shot {
   up?: number;
 }
 
+export interface Sweep {
+  wide: number;
+  gaze: number;
+}
+
 const PITCH = (51 * Math.PI) / 180;
+const ABOVE = 0.86;
 const FOV = 32;
 const WIDE = 44;
 const TALL = 27;
@@ -33,11 +39,13 @@ export class Eye {
   #turn = 0;
   #yaw = 0;
   #far = 46;
+  #whole = 150;
   #placed = false;
   #away = 0;
   #punch = PUNCH;
   #width = 1;
   #height = 1;
+  readonly #seen = new Vector3();
   readonly #spare = new Vector3();
 
   constructor(side: Side) {
@@ -59,6 +67,7 @@ export class Eye {
     const upright = aspect < 0.9;
     const spread = 2 * Math.tan((FOV * Math.PI) / 360) * aspect;
     this.#far = upright ? Math.min(TALL / spread, 88) : Math.max(40, Math.min(58, WIDE / spread));
+    this.#whole = upright ? 200 : 150;
     this.#turn = (upright ? Math.PI / 2 : 0) + (tint(this.#side) > 0 ? 0 : Math.PI);
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
@@ -72,7 +81,7 @@ export class Eye {
     this.#punch = 0;
   }
 
-  follow(x: number, z: number, secs: number): void {
+  follow(x: number, z: number, secs: number, { wide, gaze }: Sweep): void {
     if (!this.#placed) {
       this.#at.set(x, 0, z);
       this.#placed = true;
@@ -86,7 +95,13 @@ export class Eye {
     this.#punch += secs;
     this.tremor.step(secs);
     const near = mix(1 - 0.07 * this.tremor.share, 1, ease(this.#punch / PUNCH));
-    this.#aim(this.#at, this.#far * near, PITCH, this.#turn);
+    const far = this.#far * near * (1 + gaze * 0.16);
+    this.#aim(
+      this.#seen.set(this.#at.x * (1 - wide), gaze * 8.5, this.#at.z * (1 - wide)),
+      far * (this.#whole / far) ** wide,
+      mix(PITCH - gaze * 0.34, ABOVE, wide),
+      this.#turn,
+    );
   }
 
   project(x: number, y: number, z: number): { x: number; y: number; seen: boolean } {
@@ -124,9 +139,9 @@ export class Eye {
       this.#width,
       this.#height,
     );
-    this.#at.set(shot.x, shot.y, shot.z);
+    this.#at.set(shot.x, 0, shot.z);
     this.tremor.step(secs);
-    this.#aim(this.#at, shot.far, shot.pitch, shot.turn);
+    this.#aim(this.#seen.set(shot.x, shot.y, shot.z), shot.far, shot.pitch, shot.turn);
   }
 
   #aim(at: Vector3, far: number, pitch: number, turn: number): void {

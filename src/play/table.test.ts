@@ -152,6 +152,18 @@ test("始まった瞬間に止めても最初の場面だけは届き、画面�
   expect(host.seen.world!.tick).toBe(1 + TICKS);
 });
 
+test("画面の支度が遅れて聞き始めても、止まっている試合のいまの場面がすぐ届く", () => {
+  const { beat, sit } = served();
+  const host = sit("a");
+  host.guest.ask({ kind: "ready" });
+  beat(1 / TICKS);
+  host.guest.ask({ kind: "hold", on: true });
+  beat(3);
+  let heard = 0;
+  host.guest.onFrame(({ sheet }) => (heard = sheet.tick));
+  expect(heard).toBe(1);
+});
+
 test("途中の試合を文字にして別の机で開くと、同じ場面から続き、戻った人が自分の具を動かせる", () => {
   const { beat, sit, save } = served();
   const host = sit("a");

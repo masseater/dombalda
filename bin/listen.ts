@@ -12,8 +12,8 @@ const { values } = parseArgs({
     you: { type: "string", default: "0" },
     from: { type: "string", default: "0" },
     secs: { type: "string", default: "60" },
-    music: { type: "string", default: "1" },
-    effects: { type: "string", default: "1" },
+    music: { type: "string", default: "0.8" },
+    effects: { type: "string", default: "0.8" },
     out: { type: "string", default: "out/heard" },
   },
 });

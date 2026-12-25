@@ -53,6 +53,7 @@ const WAITS: Record<Sight, number> = {
   meeting: 15_000,
   met: 40_000,
 };
+const LONGEST = 60_000;
 const FAILS: Record<Sight, Gone> = {
   calling: "relay",
   alone: "unknown",
@@ -84,6 +85,7 @@ export class Party {
   #others = -Infinity;
   #sight: Sight = "calling";
   #sighted = 0;
+  #sought = 0;
 
   private constructor(means: Means) {
     this.#means = means;
@@ -145,7 +147,7 @@ export class Party {
 
   #enter(code: string): void {
     this.#code = code;
-    this.#sighted = this.#means.clock();
+    this.#sighted = this.#sought = this.#means.clock();
     this.#crowd = this.#means.meet(code, {
       came: (peer) => {
         this.#came(peer);
@@ -359,7 +361,7 @@ export class Party {
     }
     const waited = now - this.#sighted;
     if (this.#save && waited > Math.min(ALONE_KEPT, WAITS[sight])) void this.#warm(true);
-    else if (waited > WAITS[sight]) this.#finish(FAILS[sight]);
+    else if (waited > WAITS[sight] || now - this.#sought > LONGEST) this.#finish(FAILS[sight]);
   }
 
   #inherit(now: number, lost: number): void {

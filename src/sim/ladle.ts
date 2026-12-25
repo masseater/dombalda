@@ -1,3 +1,4 @@
+import { gap } from "#/math.ts";
 import { LADLE_RULE, NOBODY, rival, ticks } from "#/rules/index.ts";
 import type { Side } from "#/rules/index.ts";
 import { hurtPost } from "./combat.ts";
@@ -22,11 +23,19 @@ function turnTo(world: World, stage: World["flow"]["ladle"]): void {
 }
 
 export function pourFor(world: World, side: Side): void {
+  const last = world.flow.phase === "shime";
   const goal = world.posts
     .filter(
-      (post) => post.side === rival(side) && post.hp > 0 && !post.shut && post.post !== "naruto",
+      (post) =>
+        post.side === rival(side) &&
+        post.hp > 0 &&
+        !post.shut &&
+        post.post !== "naruto" &&
+        (!last || post.post === "core"),
     )
-    .sort((a, b) => a.hp / a.hpMax - b.hp / b.hpMax)[0];
+    .sort(
+      (a, b) => a.hp / a.hpMax - b.hp / b.hpMax || gap(a.x, a.z, 0, 0) - gap(b.x, b.z, 0, 0),
+    )[0];
   if (!goal) return;
   const flow = world.flow;
   flow.ladleSide = side;

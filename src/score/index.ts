@@ -18,3 +18,5 @@ export {
   win,
 } from "./songs.ts";
 export { cueSheet, trailer, TRAILER_SECS } from "./trailer.ts";
+export { struck } from "./strike.ts";
+export type { Strike } from "./strike.ts";

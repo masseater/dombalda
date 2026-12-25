@@ -1,8 +1,8 @@
 import { Group } from "three/webgpu";
 import { clamp, mix, mixTurn, TAU } from "#/math.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
-import { ball, joined, mottle, placed, skin, tube, painted, CLOTH } from "#/mold/index.ts";
-import type { Cast, Coat } from "#/mold/index.ts";
+import { joined, kneaded, lathe, mottle, placed, skin, strand, tube, CLOTH } from "#/mold/index.ts";
+import type { Cast, Coat, Point } from "#/mold/index.ts";
 import { diceOf } from "#/rules/index.ts";
 import type { MobState } from "#/rules/index.ts";
 import { Flock, Stance } from "#/flock/index.ts";
@@ -112,28 +112,95 @@ function clampRing(edge: number): (r: number) => Coat {
   };
 }
 
-function akuCast(): Cast {
-  const dice = diceOf(41);
-  const bubble = (size: number) =>
-    ball(
-      size,
-      (_, v) => {
-        const paint = mixPaint(paintOf(0x9c8a63), paintOf(0xe9dfc2), v);
-        return painted(paint, 1.2);
-      },
-      14,
-    );
-  return joined(
-    Array.from({ length: 44 }, (_, at) => {
-      const share = at / 44;
-      const a = at * 2.4;
-      const r = Math.sqrt(1 - share) * 2.9;
-      return placed(bubble(dice.between(0.5, 1.15)), {
-        at: [Math.cos(a) * r, share * 3.1, Math.sin(a) * r],
-      });
-    }),
-  );
+const AKU_FRAMES = 3;
+const NO_DOME = { share: 0, out: 0 };
+
+interface Bubble {
+  at: Point;
+  size: number;
+  beat: number;
 }
+
+function bubbled(form: Cast, fine: number, seed: number): Cast[] {
+  const dice = diceOf(seed);
+  const spots = form.points.length / 3;
+  const place = (at: number): Point => [
+    form.points[at * 3]!,
+    form.points[at * 3 + 1]!,
+    form.points[at * 3 + 2]!,
+  ];
+  const gapTo = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const bubbles: Bubble[] = [];
+  for (let tries = 0; tries < fine * 9 && bubbles.length < fine; tries++) {
+    const at = place(Math.floor(dice.next() * spots));
+    const size = 0.28 + 0.62 * (1 - bubbles.length / fine) ** 2.6;
+    if (bubbles.every((each) => gapTo(each.at, at) > (each.size + size) * 0.62))
+      bubbles.push({ at, size, beat: dice.next() * TAU });
+  }
+  const near = Array.from({ length: spots }, (_, at) => {
+    const spot = place(at);
+    return bubbles
+      .map((bubble) => ({ bubble, far: gapTo(bubble.at, spot) }))
+      .filter(({ bubble, far }) => far < bubble.size * 1.5);
+  });
+  return Array.from({ length: AKU_FRAMES }, (_, frame) => {
+    const domes = near.map((list) =>
+      list.map(({ bubble, far }) => {
+        const swell = 1.24 + Math.sin(bubble.beat + (frame / AKU_FRAMES) * TAU) * 0.15;
+        const share = Math.max(0, 1 - (far / (bubble.size * swell)) ** 2);
+        return { share, out: share ** 0.8 * bubble.size };
+      }),
+    );
+    let next = 0;
+    const cast = kneaded(form, ([x, y, z], [nx, ny, nz]) => {
+      const out = Math.max(0, ...domes[next++]!.map((dome) => dome.out));
+      return [x + nx * out, y + ny * out, z + nz * out];
+    });
+    const raws = domes.flatMap((list) => {
+      const top = list.reduce((best, each) => (each.out > best.out ? each : best), NO_DOME).share;
+      const pale = mixPaint(paintOf(0xc4a972), paintOf(0xfbf3de), clamp(top * 1.6 - 0.5, 0, 1));
+      return [...mixPaint(paintOf(0x75592d), pale, clamp(top * 2.8, 0, 1)), 1.15];
+    });
+    const dones = raws.map((each, at) => (at % 4 === 3 ? 0 : each));
+    return { ...cast, raws, dones };
+  });
+}
+
+function akuForm(): Cast {
+  const bent = ([x, y, z]: Point): Point => [x + Math.max(0, y - 1) ** 1.7 * 0.24, y, z];
+  const body = lathe(
+    [
+      [3.5, -0.4],
+      [3.1, 0.16],
+      [2.35, 0.7],
+      [2, 1.6],
+      [1.95, 2.5],
+      [1.6, 3.4],
+      [0.9, 4],
+      [0, 4.2],
+    ],
+    () => WOOD,
+    108,
+    11,
+    (a, v) => 1 + Math.sin(a * 3 + 1) * 0.09 * (1 - v) + Math.sin(a * 5) * 0.05 * (1 - v),
+  );
+  const arm = (way: number) =>
+    strand(
+      [
+        [0.2, 2.5, way * 1.6],
+        [0.9, 2.9, way * 2.5],
+        [2, 2.4, way * 2.9],
+        [2.8, 1.3, way * 2.5],
+      ],
+      (v) => mix(0.85, 0.3, v),
+      () => WOOD,
+      34,
+      46,
+    );
+  return joined([kneaded(body, bent), arm(1), arm(-1)]);
+}
+
+const akuCasts = (): Cast[] => bubbled(akuForm(), 150, 41);
 
 interface Trace {
   x: number;
@@ -150,19 +217,20 @@ interface Trace {
 export class Mobs {
   readonly root = new Group();
   readonly #flocks = {
-    ball: new Flock(ballCast(), 96),
-    egg: new Flock(eggCast(), 40),
-    aku: new Flock(akuCast(), 1),
-  };
+    ball: [new Flock(ballCast(), 96)],
+    egg: [new Flock(eggCast(), 40)],
+    aku: akuCasts().map((cast) => new Flock(cast, 1)),
+  } as const;
+  readonly #all: readonly Flock[] = Object.values(this.#flocks).flat();
   readonly #traces = new Map<number, Trace>();
   readonly #stance = new Stance();
 
   constructor() {
-    this.root.add(...Object.values(this.#flocks).map((flock) => flock.mesh));
+    this.root.add(...this.#all.map((flock) => flock.mesh));
   }
 
   draw(mobs: readonly MobState[], clock: number, secs: number): void {
-    for (const flock of Object.values(this.#flocks)) flock.begin();
+    for (const flock of this.#all) flock.begin();
     for (const mob of mobs) {
       let trace = this.#traces.get(mob.id);
       if (!trace) {
@@ -202,14 +270,15 @@ export class Mobs {
       this.#stance.turn(-trace.face + Math.sin(clock * 1.6 + mob.id * 2.7) * 0.12);
       const squash = trace.flash * 0.16;
       this.#stance.size(1 + squash, 1 - squash, 1 + squash);
-      this.#flocks[mob.mob].add(
+      const frames = this.#flocks[mob.mob];
+      frames[Math.floor(clock * 5) % frames.length]!.add(
         this.#stance.matrix,
         mob.side,
         clamp((clock - trace.born) / 14, 0, 1),
         trace.flash,
       );
     }
-    for (const flock of Object.values(this.#flocks)) flock.end();
+    for (const flock of this.#all) flock.end();
     if (this.#traces.size > 160)
       for (const [id, trace] of this.#traces) if (clock - trace.seen > 2) this.#traces.delete(id);
   }

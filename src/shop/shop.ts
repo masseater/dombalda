@@ -24,12 +24,13 @@ import { Faces, see, tone } from "#/paper/index.ts";
 import { cook, resume, visit } from "#/party/index.ts";
 import type { Party } from "#/party/index.ts";
 import type { Host, Scene } from "#/play/index.ts";
-import { AKA, POT, SHIRO } from "#/rules/index.ts";
+import { AKA, HEROES, POT, SHIRO } from "#/rules/index.ts";
 import { Sound } from "#/sound/index.ts";
 import { Stage } from "#/stage/index.ts";
 import { Attract } from "./attract.ts";
 import { Awake } from "./awake.ts";
 import { keep, nameLeft, stampsLeft, tasteLeft, usualLeft } from "./kept.ts";
+import { Dolly } from "./dolly.ts";
 import { Noren } from "./noren.ts";
 import { Showcase } from "./showcase.ts";
 import { besides } from "./space.ts";
@@ -47,6 +48,7 @@ const FAREWELLS: Record<Gone, string> = {
 };
 const WAKING = ["pointerdown", "pointerup", "keydown", "click"] as const;
 const STAMPING = 1150;
+const DIVE = 1.8;
 
 interface Room {
   readonly root: HTMLElement;
@@ -69,7 +71,8 @@ export class Shop {
   readonly #faces: Faces;
   readonly #noren = new Noren();
   readonly #awake = new Awake();
-  readonly #showcase = new Showcase();
+  readonly #dolly = new Dolly();
+  readonly #showcase = new Showcase(this.#dolly);
   readonly #walk: Walk;
   readonly #rooms: Room[] = [];
   #taste = tasteLeft();
@@ -184,7 +187,7 @@ export class Shop {
   }
 
   #frame(now: number): void {
-    const secs = Math.min(0.1, (now - this.#before) / 1000);
+    const secs = Math.min(0.5, (now - this.#before) / 1000);
     this.#before = now;
     this.#walk.frame(now);
     if (this.#match) this.#match.frame(now);
@@ -239,7 +242,8 @@ export class Shop {
     await this.#noren.drop();
     if (errand !== this.#errand) return;
     this.#quit();
-    this.#attract = new Attract();
+    this.#dolly.cut();
+    this.#attract = new Attract(this.#dolly);
     this.#fit();
     await this.#stage.dress(POT, AKA);
     if (errand !== this.#errand) return;
@@ -275,7 +279,14 @@ export class Shop {
     this.#push(front);
     await this.#noren.light();
     this.#noren.lift("up");
+    this.#attract?.reveal();
     this.#sound.enter("front");
+    void this.#pose();
+  }
+
+  async #pose(): Promise<void> {
+    for (const side of [AKA, SHIRO] as const)
+      for (const hero of HEROES) await this.#stage.portrait(hero, side);
   }
 
   #overlay(make: (close: () => void) => Room): void {
@@ -373,9 +384,11 @@ export class Shop {
       this.#leaveMatch();
       await this.#stage.dress(POT, AKA);
       if (errand !== this.#errand) return;
+      this.#dolly.cut();
     }
     this.#clear();
     this.#attract = undefined;
+    this.#dolly.leave(DIVE);
     const gather = new Gather(
       {
         ask: (ask) => {

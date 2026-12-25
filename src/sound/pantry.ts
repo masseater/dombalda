@@ -2,6 +2,8 @@ import pressed from "./pressed.json" with { type: "json" };
 
 type DiscId = keyof typeof pressed.discs;
 export type GrooveId = keyof typeof pressed.grooves;
+export type DishId = keyof typeof pressed.menus.foley;
+export type TapId = keyof typeof pressed.menus.counter;
 
 export interface Groove {
   disc: DiscId;
@@ -17,7 +19,19 @@ export interface Disc {
   slip: number;
 }
 
+interface Spot {
+  at: number;
+  secs: number;
+}
+
+export interface Serving extends Spot {
+  buffer: AudioBuffer;
+}
+
 const GROOVES = pressed.grooves as Record<GrooveId, Groove>;
+const DISHES: Record<DishId, Spot> = pressed.menus.foley;
+const TAPS: Record<TapId, Spot> = pressed.menus.counter;
+const MENUS: readonly DiscId[] = ["counter", "foley"];
 const MARK = 0.05;
 const MARK_WITHIN = 0.14;
 const KEEP_SECS = 210;
@@ -49,7 +63,10 @@ export class Pantry {
   }
 
   want(id: GrooveId): Promise<void> {
-    const { disc } = GROOVES[id];
+    return this.stock(GROOVES[id].disc);
+  }
+
+  stock(disc: DiscId): Promise<void> {
     const known = this.#open.get(disc);
     if (known) {
       this.#open.delete(disc);
@@ -69,6 +86,19 @@ export class Pantry {
     const groove = GROOVES[id];
     const disc = this.#open.get(groove.disc);
     return disc && { groove, disc };
+  }
+
+  dish(id: DishId): Serving | undefined {
+    return this.#serving("foley", DISHES[id]);
+  }
+
+  tap(id: TapId): Serving | undefined {
+    return this.#serving("counter", TAPS[id]);
+  }
+
+  #serving(menu: DiscId, { at, secs }: Spot): Serving | undefined {
+    const disc = this.#open.get(menu);
+    return disc && { buffer: disc.buffer, at: at + disc.slip, secs };
   }
 
   has(id: GrooveId): boolean {
@@ -105,10 +135,10 @@ export class Pantry {
 
   #tidy(fresh: DiscId): void {
     let secs = 0;
-    for (const { buffer } of this.#open.values()) secs += buffer.duration;
+    for (const [disc, { buffer }] of this.#open) if (!MENUS.includes(disc)) secs += buffer.duration;
     for (const [disc, { buffer }] of this.#open) {
       if (secs <= KEEP_SECS) return;
-      if (disc === fresh || this.#kept.includes(disc)) continue;
+      if (disc === fresh || MENUS.includes(disc) || this.#kept.includes(disc)) continue;
       this.#open.delete(disc);
       secs -= buffer.duration;
     }

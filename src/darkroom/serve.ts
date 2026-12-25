@@ -11,7 +11,9 @@ window.faults = [];
 for (const kind of ["error", "unhandledrejection"])
   addEventListener(kind, (event) => {
     const { reason, error, message } = event;
-    faults.push(String((reason ?? error)?.stack ?? reason ?? message));
+    const cause = reason ?? error ?? message;
+    const stack = String(cause?.stack ?? "");
+    faults.push(stack.includes(String(cause)) ? stack : cause + " " + stack);
   });
 for (const kind of ["error", "warn"]) {
   const say = console[kind];
