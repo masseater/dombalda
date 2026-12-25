@@ -1237,8 +1237,9 @@
 }
 
 .fallen-photo {
+  --photo: calc(88 * var(--u));
   position: relative;
-  height: calc(88 * var(--u));
+  height: var(--photo);
   background: var(--slip);
   border: calc(1.5 * var(--u)) solid var(--ink);
 }
@@ -1258,7 +1259,7 @@
   display: grid;
   place-items: center;
   height: 100%;
-  font-size: calc(62 * var(--u));
+  font-size: calc(0.7 * var(--photo));
 }
 
 .fallen-bill {
@@ -1784,7 +1785,7 @@
 }
 
 .hud[data-shape="low"] .fallen-photo {
-  height: calc(54 * var(--u));
+  --photo: calc(54 * var(--u));
 }
 
 .hud[data-shape="low"] .fallen-bill {
@@ -1821,7 +1822,7 @@
 }
 
 .hud[data-shape="tall"] .fallen-photo {
-  height: calc(76 * var(--u));
+  --photo: calc(76 * var(--u));
 }
 
 .hud[data-shape="tall"] .fallen-left {
