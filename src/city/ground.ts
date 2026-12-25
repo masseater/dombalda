@@ -25,6 +25,7 @@ import { Mesh, MeshStandardNodeMaterial, PlaneGeometry } from "three/webgpu";
 import { either, f1, f2, f3, f4, lamps } from "#/render/index.ts";
 import type { F1, F2, F3, F4 } from "#/render/index.ts";
 import { EDGE, PLAZA, STREETS, WHEEL } from "#/rules/index.ts";
+import { lamplight } from "./lamplight.ts";
 import type { Openness } from "./openness.ts";
 import { rubbleAt } from "./rubble.ts";
 import { cover, dice1, grainOn, lines } from "./tsl.ts";
@@ -44,8 +45,6 @@ interface Tiles {
   seams: F1;
   tint: F1;
 }
-
-const POLES = 22;
 
 const inside = (at: F1, low: Num, high: Num, wide: F1): F1 => cover(at, low, high, wide);
 
@@ -118,7 +117,7 @@ export function groundMaterial(open: Openness): MeshStandardNodeMaterial {
   const p = f2(positionWorld.xz);
   const seen = open.seen(p);
   const bits = rubbleAt(p, f3(vec3(0.5, 0.485, 0.45)));
-  const laid = f1(smoothstep(0, 0.12, bits.high.add(seen.y.mul(seen.y).mul(1.2)).sub(1.02)));
+  const laid = f1(smoothstep(0, 0.12, bits.high.add(seen.y.mul(seen.y).mul(1.08)).sub(1.02)));
   m.colorNode = Fn(() => {
     const grain = grainOn(p);
     const [ax, az] = [f1(abs(p.x).toVar()), f1(abs(p.y).toVar())];
@@ -288,20 +287,11 @@ export function groundMaterial(open: Openness): MeshStandardNodeMaterial {
       .mul(step(az, ROAD.kerb));
     color = f3(mix(color, vec3(0.33, 0.32, 0.295).mul(dirt), gutter.mul(0.85)));
     const powder = smoothstep(0.02, 0.75, seen.y.mul(worn.x.mul(0.7).add(0.65)));
-    color = f3(mix(color, vec3(0.4, 0.38, 0.34).mul(worn.w.mul(0.35).add(0.75)), powder.mul(0.8)));
-    color = f3(mix(color, mix(bits.color, vec3(0.38, 0.36, 0.325), 0.3), laid));
+    color = f3(
+      mix(color, vec3(0.345, 0.325, 0.29).mul(worn.w.mul(0.35).add(0.75)), powder.mul(0.8)),
+    );
+    color = f3(mix(color, mix(bits.color, vec3(0.31, 0.295, 0.265), 0.35), laid));
     rough.assign(mix(mix(float(0.88), float(0.7), paintOn).sub(track.mul(0.08)), 0.95, laid));
-    const pool = (x: F1, z: F1): F1 => {
-      const off = x.mul(x).add(z.mul(z)).div(30).add(1);
-      return f1(float(1).div(off.mul(off)));
-    };
-    const alongX = f1(abs(mod(p.x.add(POLES / 2), POLES).sub(POLES / 2)));
-    const awayFromStreet = step(8, ac.add(step(ax, 33).mul(20)));
-    const main = pool(alongX, f1(az.sub(13.6))).mul(awayFromStreet);
-    const alongZ = f1(abs(mod(az.sub(4), 24).sub(12)));
-    const lesser = pool(f1(ac.sub(4.6)), alongZ)
-      .mul(step(27, az))
-      .mul(step(33, ax));
     const shopAt = f1(p.x.div(9.5).add(sign(p.y).mul(0.37)).toVar());
     const beside = f1(fract(shopAt));
     const windows = smoothstep(17.5, 26, az)
@@ -310,9 +300,12 @@ export function groundMaterial(open: Openness): MeshStandardNodeMaterial {
       .mul(dice1(floor(shopAt.add(90)), 5))
       .mul(town)
       .mul(crossing.oneMinus());
-    const warm = vec3(1, 0.72, 0.42).mul(main.mul(0.95).add(lesser.mul(0.6)));
-    const shopLight = vec3(1, 0.88, 0.7).mul(windows.mul(clamp(seen.y.mul(-4).add(1), 0, 1)));
-    glow.assign(color.mul(warm.add(shopLight.mul(0.5))).mul(lamps));
+    const shopLight = vec3(1, 0.88, 0.7)
+      .mul(windows.mul(clamp(seen.y.mul(-4).add(1), 0, 1)))
+      .mul(lamps.mul(0.9));
+    const flood = smoothstep(46, 12, p.length()).mul(lamps.mul(0.5));
+    const shone = lamplight(seen, f3(vec3(p.x, 0, p.y)), f3(vec3(0, 1, 0)));
+    glow.assign(color.mul(shone.add(shopLight).add(vec3(1, 0.9, 0.74).mul(flood))));
     return color;
   })();
   m.roughnessNode = rough;

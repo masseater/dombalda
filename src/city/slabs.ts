@@ -28,6 +28,7 @@ import { diceOf } from "#/rules/index.ts";
 import type { Lot } from "#/rules/index.ts";
 import { freshPaint } from "./facade.ts";
 import type { Facade } from "./facade.ts";
+import type { Lit } from "./lamplight.ts";
 import { FINISH_STEP } from "./panel.ts";
 import type { Panel, PanelTable } from "./panel.ts";
 import type { Group, Hole } from "./state.ts";
@@ -79,17 +80,17 @@ export class Slabs {
   constructor(
     panels: readonly Panel[],
     yards: readonly Yard[],
-    { table, facade }: { table: PanelTable; facade: Facade },
+    { table, facade, lit }: { table: PanelTable; facade: Facade; lit: Lit },
   ) {
     this.#panels = panels;
     this.#yards = yards;
     this.#texture.magFilter = this.#texture.minFilter = NearestFilter;
-    this.#sheet = new Sheet(new BoxGeometry(1, 1, 1), this.#material(table, facade), MOST);
+    this.#sheet = new Sheet(new BoxGeometry(1, 1, 1), this.#material(table, facade, lit), MOST);
     this.mesh = this.#sheet.mesh;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
   }
 
-  #material(table: PanelTable, facade: Facade) {
+  #material(table: PanelTable, facade: Facade, lit: Lit) {
     const slot = int(f1(attribute("aWho", "float"))).mul(ROWS);
     const read = (n: number): F4 =>
       f4(f4(textureLoad(this.#texture, ivec2(slot.add(n), 0))).toVar());
@@ -107,7 +108,7 @@ export class Slabs {
       panel.at,
     ].map((row) => flat(row)) as [F4, F4, F4, F4, F4, F4];
     const paint = freshPaint();
-    const m = painted(paint, () => {
+    const m = painted(paint, lit, () => {
       const kind = f1(floor(look.z.add(0.5)));
       facade(
         {

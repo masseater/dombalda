@@ -18,9 +18,11 @@ import type { MeshStandardNodeMaterial, Quaternion, Vector3 } from "three/webgpu
 import { coat, loadModel } from "#/cast/index.ts";
 import type { Model } from "#/cast/index.ts";
 import { f1, f3 } from "#/render/index.ts";
+import type { Lit } from "./lamplight.ts";
 import type { LotState } from "./state.ts";
 import { Table, who } from "./table.ts";
 import type { Row } from "./table.ts";
+import { frayed } from "./tear.ts";
 import type { Peep } from "./tear.ts";
 import { spun } from "./tsl.ts";
 
@@ -99,9 +101,13 @@ export interface PropMakers {
   table: Table;
   state: LotState;
   peep: Peep;
+  lit: Lit;
 }
 
-function propMaterial(model: Model, { table, state, peep }: PropMakers): MeshStandardNodeMaterial {
+function propMaterial(
+  model: Model,
+  { table, state, peep, lit }: PropMakers,
+): MeshStandardNodeMaterial {
   const livery = { first: 0xffffff, second: 0xdfe6e8, lamp: 0xffffff };
   const { material: m } = coat(model.decals, model.head.wear, livery);
   const { id, part } = who();
@@ -114,10 +120,15 @@ function propMaterial(model: Model, { table, state, peep }: PropMakers): MeshSta
   const team = attribute<"vec4">("aColor", "vec4").w.mul(4);
   const own = step(0.6, team).mul(step(team, 1.4));
   const painted = f3(m.colorNode);
+  const glowing = f3(m.emissiveNode);
+  const washed = f3(vec3(0).toVar());
   m.colorNode = Fn(() => {
-    Discard(peep.gone(f3(positionWorld)));
-    return painted.mul(mix(vec3(1), tint, own));
+    Discard(frayed(peep.kept(f3(positionWorld))));
+    const color = f3(painted.mul(mix(vec3(1), tint, own)).toVar());
+    washed.assign(color.mul(lit(f3(positionWorld), f3(normalize(facing)))));
+    return color;
   })();
+  m.emissiveNode = glowing.add(washed);
   m.positionNode = posed.at;
   m.normalNode = normalize(cameraViewMatrix.mul(vec4(facing, 0)).xyz);
   return m;

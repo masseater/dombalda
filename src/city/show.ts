@@ -2,11 +2,15 @@ import { Group } from "three/webgpu";
 import type { Object3D, Texture, Vector3 } from "three/webgpu";
 import { CASTERS } from "#/cast/index.ts";
 import { LOTS } from "#/rules/index.ts";
+import type { Lot } from "#/rules/index.ts";
 import { boxMaterial, boxShape, boxTable } from "./boxes.ts";
 import { facade } from "./facade.ts";
 import type { Falls } from "./falls.ts";
+import { Flames } from "./flames.ts";
 import { Light } from "./light.ts";
+import { litBy } from "./lamplight.ts";
 import { openMounds } from "./mounds.ts";
+import { burning } from "./openness.ts";
 import type { Openness } from "./openness.ts";
 import { PanelTable } from "./panel.ts";
 import { openProps, propTable } from "./props.ts";
@@ -70,6 +74,7 @@ export class Show {
   readonly #walls: Record<keyof Lists, Sheet>;
   readonly #boxes: Record<"whole" | "torn", Sheet>;
   readonly #mounds: { fine: Sheet; rough: Sheet };
+  readonly #flames = new Flames();
   readonly #casts = new Map<PropName, Cast>();
 
   private constructor(means: Means, cuts: Map<PropName, Cut>) {
@@ -79,8 +84,10 @@ export class Show {
     this.#state = state;
     this.#falls = falls;
     this.#reach = REACH[means.light ? "light" : "full"];
-    const walls = { table: new PanelTable(town.panels), facade: facade(new Light()), state, peep };
-    const boxes = { table: boxTable(town.boxes), art: means.signs, state, peep };
+    const lit = litBy(open);
+    const own = { state, peep, lit };
+    const walls = { table: new PanelTable(town.panels), facade: facade(new Light()), ...own };
+    const boxes = { table: boxTable(town.boxes), art: means.signs, ...own };
     const torn = wallMaterial(walls, true);
     this.#walls = {
       whole: new Sheet(panelShape(), wallMaterial(walls, false), town.panels.length),
@@ -98,7 +105,8 @@ export class Show {
     }
     this.#mounds = openMounds(town.mounds, open);
     this.slabs = new Slabs(town.panels, means.yards, walls);
-    this.object.add(this.#mounds.fine.mesh, this.#mounds.rough.mesh, this.slabs.mesh);
+    const heaps = [this.#mounds.fine.mesh, this.#mounds.rough.mesh];
+    this.object.add(...heaps, this.slabs.mesh, this.#flames.mesh);
     for (const [name, { fine, rough, material, reach }] of cuts) {
       const most = town.props.filter((prop) => prop.name === name).length;
       const [a, b, c] = [fine, rough, rough].map((shape) => new Sheet(shape, material, most)) as [
@@ -115,13 +123,15 @@ export class Show {
   }
 
   static async open(means: Means): Promise<Show> {
-    const { town, state, peep } = means;
-    return new Show(means, await openProps({ table: propTable(town.props), state, peep }));
+    const { town, state, peep, open } = means;
+    const lit = litBy(open);
+    return new Show(means, await openProps({ table: propTable(town.props), state, peep, lit }));
   }
 
   gather(eye: Vector3, cut: ReadonlySet<number>): void {
     const [walls, boxes] = [fresh(), fresh()];
     const mounds: Record<"fine" | "rough", number[]> = { fine: [], rough: [] };
+    const alight: Lot[] = [];
     const props = new Map<PropName, Record<"fine" | "rough" | "shade", number[]>>();
     for (const name of this.#casts.keys()) props.set(name, { fine: [], rough: [], shade: [] });
     const order = LOTS.map((lot) => ({
@@ -145,13 +155,16 @@ export class Show {
         put(walls.torn, own.rooms, true);
         put(boxes.torn, own.goods, false);
       }
+      if (down) for (const { id: item } of own.wrecks) boxes.whole.push(item);
       if (down && LOTS[id]!.kind !== "rail")
         mounds[far < this.#reach.mound ? "fine" : "rough"].push(id);
+      if (down && burning(LOTS[id]!)) alight.push(LOTS[id]!);
       this.#place(id, far, props);
     }
     for (const way of ["whole", "torn", "stub"] as const) this.#walls[way].show(walls[way]);
     for (const way of ["whole", "torn"] as const) this.#boxes[way].show(boxes[way]);
     for (const level of ["fine", "rough"] as const) this.#mounds[level].show(mounds[level]);
+    this.#flames.show(alight);
     for (const [name, cast] of this.#casts)
       for (const level of ["fine", "rough", "shade"] as const)
         cast[level].show(props.get(name)![level]);

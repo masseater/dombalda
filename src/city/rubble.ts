@@ -100,10 +100,10 @@ export function rubbleAt(at: F2, tint: F3): Rubble {
   const over = f1(step(a.w, b.w.mul(1.08).sub(0.1)).toVar());
   const ink = f4(mix(a, b, over).toVar());
   const lean = mix(c.xy.mul(2).sub(1), vec2(d.y.mul(2).sub(1), d.x.mul(-2).add(1)), over);
-  const grey = vec3(0.43, 0.41, 0.37);
-  const stone = mix(grey, mix(grey, tint, 0.65), ink.y);
+  const grey = vec3(0.355, 0.34, 0.31);
+  const stone = mix(grey, mix(grey, tint, 0.5), ink.y);
   const shade = f1(mix(c.z, d.z, over).toVar());
-  const deep = smoothstep(0.24, 0.78, shade).mul(0.62).add(0.38);
+  const deep = smoothstep(0.24, 0.8, shade).mul(0.72).add(0.28);
   const color = mix(stone, vec3(0.27, 0.14, 0.095), ink.z).mul(ink.x.mul(1.1).add(0.12));
   return {
     color: f3(color.mul(deep)),

@@ -92,7 +92,7 @@ export class Falls {
     const { low, high } = item;
     if (way === "flatten") {
       if (!down) return WHOLE;
-      if (!roofed(item, lot.h)) return NONE;
+      if (!roofed(item, lot.h) || (!wall && (item.id * 7) % 10 > 3)) return NONE;
       const [x, z] = this.#ridges[id] ?? [0, 0];
       return (item.x - lot.x) * x + (item.z - lot.z) * z >= 0 ? UPPER : LOWER;
     }

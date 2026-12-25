@@ -9,10 +9,15 @@ const CELL = 2;
 const WIDE = Math.ceil((EDGE.x * 2) / CELL) + 8;
 const DEEP = Math.ceil((EDGE.z * 2) / CELL) + 8;
 const STEPS = [1, 2, 3.5, 6, 10, 16, 25] as const;
+const [LITTER, FIRE, POWER] = [1, 2, 3] as const;
+const WARMTH = 27;
+const POOL = 14;
 const WAYS = Array.from({ length: 10 }, (_, n) => {
   const turn = ((n + 0.35) / 10) * Math.PI * 2;
   return [Math.cos(turn), Math.sin(turn)] as const;
 });
+
+export const burning = ({ id, kind }: Lot): boolean => kind !== "rail" && id % 6 === 2;
 
 const columnOf = (x: number): number => (x + (WIDE * CELL) / 2) / CELL;
 const rowOf = (z: number): number => (z + (DEEP * CELL) / 2) / CELL;
@@ -24,6 +29,12 @@ export class Openness {
 
   constructor() {
     this.texture.magFilter = this.texture.minFilter = LinearFilter;
+    this.#blank();
+  }
+
+  #blank(): void {
+    this.#data.fill(0);
+    for (let at = POWER; at < this.#data.length; at += 4) this.#data[at] = 255;
   }
 
   raise({ x, z, w, d }: Lot, high: number): void {
@@ -39,7 +50,7 @@ export class Openness {
 
   reset(high: (lot: Lot) => number, down: (lot: Lot) => boolean): void {
     this.heights.fill(0);
-    this.#data.fill(0);
+    this.#blank();
     for (const lot of LOTS) {
       this.raise(lot, high(lot));
       if (down(lot)) this.#litter(lot);
@@ -60,7 +71,12 @@ export class Openness {
     );
   }
 
-  strew(x: number, z: number, w: number, d: number, reach: number, most: number): void {
+  #brush(
+    { x, z, w, d }: Pick<Lot, "x" | "z" | "w" | "d">,
+    reach: number,
+    tone: (off: number, old: number) => number,
+    channel: number,
+  ): void {
     const [i0, i1] = [columnOf(x - w / 2 - reach), columnOf(x + w / 2 + reach)].map(Math.floor);
     const [k0, k1] = [rowOf(z - d / 2 - reach), rowOf(z + d / 2 + reach)].map(Math.floor);
     for (let k = Math.max(0, k0!); k <= Math.min(DEEP - 1, k1!); k++)
@@ -71,14 +87,35 @@ export class Openness {
           Math.max(0, Math.abs(px) - w / 2),
           Math.max(0, Math.abs(pz) - d / 2),
         );
-        const at = (k * WIDE + i) * 4 + 1;
-        this.#data[at] = Math.max(this.#data[at]!, most * Math.max(0, 1 - off / reach) * 255);
+        const at = (k * WIDE + i) * 4 + channel;
+        this.#data[at] = tone(Math.max(0, 1 - off / reach), this.#data[at]!);
       }
     this.texture.needsUpdate = true;
   }
 
-  #litter({ x, z, w, d, h }: Lot): void {
+  strew(x: number, z: number, w: number, d: number, reach: number, most: number): void {
+    this.#brush({ x, z, w, d }, reach, (near, old) => Math.max(old, most * near * 255), LITTER);
+  }
+
+  dim(x: number, z: number): void {
+    this.#brush(
+      { x, z, w: 4, d: 4 },
+      POOL,
+      (near, old) => old * (1 - Math.min(1, near * 2.2)),
+      POWER,
+    );
+  }
+
+  #litter(lot: Lot): void {
+    const { x, z, w, d, h } = lot;
     this.strew(x, z, w, d, 4 + Math.min(8, h * 0.14), 0.9);
+    if (burning(lot))
+      this.#brush(
+        { x, z, w: 3, d: 3 },
+        WARMTH,
+        (near, old) => Math.max(old, near ** 3 * 255),
+        FIRE,
+      );
   }
 
   #open(i0: number, i1: number, k0: number, k1: number): void {
@@ -98,7 +135,6 @@ export class Openness {
             open += 1 / (1 + steep * steep);
           }
         this.#data[(k * WIDE + i) * 4] = (open / WAYS.length) * 255;
-        this.#data[(k * WIDE + i) * 4 + 3] = 255;
       }
     this.texture.needsUpdate = true;
   }

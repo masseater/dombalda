@@ -402,7 +402,7 @@ export function innards(
   const slab: Skin = {
     style: "flat",
     finish: "floor",
-    wall: office ? 0x6d7175 : 0x97795a,
+    wall: office ? 0x7d786e : 0x97795a,
     thick: 0.28,
     inner: true,
   };
@@ -414,15 +414,19 @@ export function innards(
     wall: office ? 0xc9c8c0 : 0xcfc3ab,
     thick: 0.16,
     inner: true,
-    story: 3.4,
   };
   const { u, o } = inside;
   const mid = (o[0] + o[1]) / 2 - (o[1] - o[0]) * 0.08;
-  site.wall(site.flank({ u, o: [o[0], mid], y: volume.y }, 0), [0, top], plaster);
+  const [foot, first] = [levels[0]!, levels.length > 2 ? levels[1]! : top];
+  const parted = (flank: Flank): void => {
+    site.wall(flank, [foot, first], { ...plaster, story: first - foot });
+    site.wall(flank, [first, top], { ...plaster, story: (top - first) / (levels.length - 2) });
+  };
+  parted(site.flank({ u, o: [o[0], mid], y: volume.y }, 0));
   const cuts = Math.max(1, Math.round((u[1] - u[0]) / 7));
   for (let n = 1; n <= cuts; n++) {
     const at = u[0] + ((u[1] - u[0]) * (n - 0.4)) / cuts;
-    site.wall(site.flank({ u: [u[0], at], o, y: volume.y }, 1), [0, top], plaster);
+    parted(site.flank({ u: [u[0], at], o, y: volume.y }, 1));
   }
   const front = site.flank(inside, 0);
   const colors = office

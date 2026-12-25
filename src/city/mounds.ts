@@ -11,6 +11,7 @@ import {
   positionWorld,
   sin,
   smoothstep,
+  time,
   varying,
   vec2,
   vec3,
@@ -21,6 +22,8 @@ import type { BufferGeometry } from "three/webgpu";
 import { f1, f2, f3 } from "#/render/index.ts";
 import type { F1, F2 } from "#/render/index.ts";
 import type { Lot, LotKind } from "#/rules/index.ts";
+import { lamplight } from "./lamplight.ts";
+import { burning } from "./openness.ts";
 import type { Openness } from "./openness.ts";
 import { rubbleAt } from "./rubble.ts";
 import { Sheet, Table, who } from "./table.ts";
@@ -100,11 +103,19 @@ export function moundMaterial(table: Table, open: Openness): MeshStandardNodeMat
     const lay = smoothstep(-SPILL, 0.9, edge);
     Discard(chips.high.lessThan(lay.oneMinus().mul(1.15).sub(0.12)));
     const powder = flatGrain(f2(p.mul(0.09)), 1).x;
-    return mix(chips.color, vec3(0.42, 0.4, 0.36), powder.mul(0.4));
+    return mix(chips.color, vec3(0.35, 0.33, 0.295), powder.mul(0.4));
   })();
   m.roughnessNode = f1(vec3(0.95).x);
-  m.aoNode = f1(chips.ao.mul(open.seen(p).x));
+  const fire = f3(flat(vec3(place.xy, more.y)));
+  const beat = flatGrain(f2(vec2(time.mul(0.13).add(fire.x), fire.y).mul(0.37))).x;
+  const core = f1(p.sub(fire.xy).length().toVar());
+  const ember = smoothstep(0.62, 0.3, chips.ao).mul(smoothstep(5.5, 1, core));
   const normal = normalize(up.add(vec3(chips.normal.x, 0, chips.normal.z).mul(1.1)));
+  const seen = open.seen(p);
+  m.emissiveNode = vec3(1, 0.3, 0.055)
+    .mul(ember.mul(beat.mul(3).add(2)).mul(fire.z))
+    .add(chips.color.mul(lamplight(seen, f3(positionWorld), f3(normal))));
+  m.aoNode = f1(chips.ao.mul(seen.x));
   m.normalNode = normalize(cameraViewMatrix.mul(vec4(normal, 0)).xyz);
   return m;
 }
@@ -117,7 +128,7 @@ export const moundTable = (mounds: readonly Mound[]): Table =>
       return [
         [lot.x, lot.z, lot.w, lot.d],
         [color.r, color.g, color.b, HIGH[lot.kind]],
-        [seedOf(lot), 0, 0, 0],
+        [seedOf(lot), burning(lot) ? 1 : 0, 0, 0],
       ];
     }),
     3,

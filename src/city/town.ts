@@ -1,3 +1,4 @@
+import { Euler, Quaternion } from "three/webgpu";
 import { LOTS } from "#/rules/index.ts";
 import type { LotKind } from "#/rules/index.ts";
 import { depart, high, office, pencil, shop } from "./blocks.ts";
@@ -8,6 +9,7 @@ import type { Prop } from "./props.ts";
 import { shore } from "./shore.ts";
 import { moundAt } from "./mounds.ts";
 import type { Mound } from "./mounds.ts";
+import { ART } from "./signs.ts";
 import { Site } from "./site.ts";
 import { depot, gas, rail } from "./works.ts";
 
@@ -34,6 +36,7 @@ export interface Town {
 }
 
 const HEAPS = ["heapA", "heapB", "heapC", "heapD"] as const;
+const [TILT, LEAN] = [new Quaternion(), new Euler()];
 const PLOT = 130;
 const BURIED = 0.45;
 const CORNERS = [
@@ -61,6 +64,38 @@ function heaped(site: Site, low: boolean): void {
   }
 }
 
+const LYING = [
+  ["face", 4.2, 1.9],
+  ["sleeve", 1.2, 5],
+  ["top", 5.4, 2.7],
+  ["banner", 1.1, 5.2],
+] as const;
+
+function toppledSigns(site: Site): void {
+  const { dice, lot, wide, deep } = site;
+  const count = lot.kind === "shop" || lot.kind === "pencil" ? 1 + Math.round(dice.next()) : 1;
+  for (let n = 0; n < count; n++) {
+    const [kind, w, h] = dice.pick(LYING);
+    const at = site.spot(dice.between(-0.42, 0.42) * wide, 0, dice.between(0.2, 0.46) * deep);
+    at.y = moundAt(lot, at.x, at.z) + dice.between(0.35, 1.1);
+    const turn = site.turned(dice.between(-0.9, 0.9));
+    LEAN.set(dice.between(-1.25, -0.35), 0, dice.between(-0.4, 0.4));
+    site.boxes.push({
+      lot: lot.id,
+      at,
+      turn: turn.multiply(TILT.setFromEuler(LEAN)),
+      size: [w, h, 0.28],
+      look: "sign",
+      color: 0x77756d,
+      seed: Math.floor(dice.next() * 900) + 1,
+      art: dice.pick(ART[kind]),
+      lit: 1.3,
+      flaw: dice.next() < 0.6 ? 1 : 0,
+      ruin: true,
+    });
+  }
+}
+
 function ruins(site: Site): void {
   const { dice, lot, whole } = site;
   if (lot.kind === "rail") return;
@@ -75,6 +110,7 @@ function ruins(site: Site): void {
         site.prop("stump", at, { turn: dice.between(0, 6), size: dice.between(0.8, 1.3) });
       }
   for (const prop of site.props.slice(from)) prop.ruin = true;
+  if (!low && lot.kind !== "gas") toppledSigns(site);
 }
 
 export function built(): Town {

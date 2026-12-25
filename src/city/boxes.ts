@@ -17,6 +17,7 @@ import {
   smoothstep,
   step,
   texture,
+  time,
   varying,
   vec2,
   vec3,
@@ -32,11 +33,12 @@ import type {
 import { either, either3, f1, f2, f3, f4, lamps } from "#/render/index.ts";
 import type { F1, F4 } from "#/render/index.ts";
 import { freshPaint } from "./facade.ts";
+import type { Lit } from "./lamplight.ts";
 import type { Art } from "./signs.ts";
 import type { LotState } from "./state.ts";
 import { Table, who } from "./table.ts";
 import type { Row } from "./table.ts";
-import { bitten, ragged } from "./tear.ts";
+import { bitten, shattered, shed } from "./tear.ts";
 import type { Peep } from "./tear.ts";
 import { grainOn, lines, spun } from "./tsl.ts";
 import { flat, painted } from "./walls.ts";
@@ -72,8 +74,10 @@ export interface Box {
   seed: number;
   art?: Art;
   lit?: number;
+  flaw?: number;
   shade?: number;
   inner?: boolean;
+  ruin?: boolean;
 }
 
 const color = new Color();
@@ -85,7 +89,7 @@ const rowOf = ({ at, turn, size, look, seed, art = [0, 0, 0, 0], ...box }: Box):
     [size[0], size[1], size[2], LOOKS.indexOf(look)],
     [color.r, color.g, color.b, seed],
     [art[0], art[1], art[2], art[3]],
-    [box.shade ?? 0.9, box.lit ?? 0, 0, 0],
+    [box.shade ?? 0.9, box.lit ?? 0, box.flaw ?? 0, 0],
   ];
 };
 
@@ -99,10 +103,11 @@ export interface BoxMakers {
   art: Texture;
   state: LotState;
   peep: Peep;
+  lit: Lit;
 }
 
 export function boxMaterial(
-  { table, art, state, peep }: BoxMakers,
+  { table, art, state, peep, lit }: BoxMakers,
   torn: boolean,
 ): MeshStandardNodeMaterial {
   const { id, part } = who();
@@ -128,9 +133,9 @@ export function boxMaterial(
     F4,
     F4,
   ];
-  const lot = f1(flat(place.w));
+  const [lot, laid] = [f1(flat(place.w)), f4(flat(turn))];
   const paint = freshPaint();
-  const m = painted(paint, () => {
+  const m = painted(paint, lit, () => {
     const isTop = facing.y.abs().greaterThan(0.5);
     const isEnd = facing.x.abs().greaterThan(0.5);
     const at = f2(select(isTop, local.xz, select(isEnd, local.zy, local.xy)).toVar());
@@ -155,10 +160,16 @@ export function boxMaterial(
     const rim = f1(smoothstep(0.05, 0, edge).mul(smoothstep(0.08, 0.02, fine)));
 
     if (torn) {
-      Discard(peep.gone(f3(positionWorld)));
-      const rough = ragged(f2(homeAt.xz.add(homeAt.y)));
-      const bite = bitten(state, lot, homeAt, f3(vec3(0)), rough, 0);
-      Discard(bite.front.lessThan(0.15) as unknown as Parameters<typeof Discard>[0]);
+      const shard = shattered(f2(at.add(ink.w)));
+      const to = shard.heart;
+      const off = f3(
+        select(isTop, vec3(to.x, 0, to.y), select(isEnd, vec3(0, to.y, to.x), vec3(to, 0))),
+      );
+      const inward = f3(spun(laid, off));
+      const luck = f1(shard.own.x.sub(0.5));
+      Discard(shed(peep.kept(f3(positionWorld.add(inward)), luck), shard));
+      const front = bitten(state, lot, f3(homeAt.add(inward)), 0).add(luck.mul(1.2));
+      Discard(front.lessThan(0.15) as unknown as Parameters<typeof Discard>[0]);
     }
 
     const streak = f1(
@@ -222,7 +233,9 @@ export function boxMaterial(
       paint.color.assign(mix(ink.xyz, drawn.mul(worn).mul(0.86), face));
       paint.color.assign(mix(paint.color, paint.color.mul(vec3(0.5, 0.46, 0.41)), streak.mul(0.3)));
       paint.rough.assign(0.42);
-      paint.glow.assign(drawn.mul(face).mul(lamps).mul(more.y));
+      const spell = hash(floor(time.mul(11)).add(ink.w.mul(17)));
+      const flicker = mix(float(1), step(0.35, spell).mul(spell), more.z);
+      paint.glow.assign(drawn.mul(face).mul(lamps).mul(more.y).mul(flicker).mul(1.7));
     });
     If(is("slab"), () => {
       const under = f1(either(facing.y.lessThan(-0.5), 1, 0));

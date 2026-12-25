@@ -20,6 +20,7 @@ export interface Yard {
   goods: Item[];
   props: Item[];
   ruins: Item[];
+  wrecks: Item[];
 }
 
 const up = new Vector3();
@@ -51,11 +52,15 @@ export function yards({ panels, boxes, props }: Town): Yard[] {
     goods: [],
     props: [],
     ruins: [],
+    wrecks: [],
   }));
   panels.forEach((panel, id) =>
     all[panel.lot]![panel.inner ? "rooms" : "walls"].push(ofPanel(panel, id)),
   );
-  boxes.forEach((box, id) => all[box.lot]![box.inner ? "goods" : "boxes"].push(ofBox(box, id)));
+  boxes.forEach((box, id) => {
+    const place = box.ruin ? "wrecks" : box.inner ? "goods" : "boxes";
+    all[box.lot]![place].push(ofBox(box, id));
+  });
   props.forEach(({ lot, at, size, ruin }, id) => {
     const { x, y, z } = at;
     all[lot]![ruin ? "ruins" : "props"].push({ id, x, z, low: y, high: y + size, bulk: size });

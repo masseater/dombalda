@@ -8,7 +8,7 @@ import { beyond } from "./beyond.ts";
 import { Falls } from "./falls.ts";
 import type { Echo } from "./falls.ts";
 import { streets } from "./ground.ts";
-import { Openness } from "./openness.ts";
+import { Openness, burning } from "./openness.ts";
 import { Show } from "./show.ts";
 import { openSigns } from "./signs.ts";
 import { LotState } from "./state.ts";
@@ -20,6 +20,7 @@ import { ridges, yards } from "./yard.ts";
 const NEAR = 5;
 const RUIN = 1.6;
 const OUT = 60;
+const SMOLDER = 0.45;
 
 const struckAt = ({ x, z, w, d }: Lot, px: number, pz: number, c: number, s: number) => {
   const from = { x: px - c * OUT - x, z: pz - s * OUT - z };
@@ -51,6 +52,7 @@ export class City {
   #left = new Uint8Array(LOTS.length).fill(255);
   #cut: ReadonlySet<number> = new Set();
   #stale = true;
+  #told = 0;
 
   private constructor(effects: Effects, { state, peep, falls, show, open }: Parts) {
     this.#open = open;
@@ -73,6 +75,7 @@ export class City {
     const grounds = yards(town);
     const struck: Echo["struck"] = (x, z, y, size, except) => {
       open.strew(x, z, size, size, size * 1.6, 0.62);
+      open.dim(x, z);
       const lot = LOTS.find(
         (each) =>
           each.id !== except &&
@@ -162,7 +165,26 @@ export class City {
     this.#cut = cut;
   }
 
+  #smolder(secs: number, eye: Vector3): void {
+    this.#told += secs;
+    if (this.#told < SMOLDER) return;
+    this.#told = 0;
+    const near = LOTS.filter(
+      (lot) => this.#left[lot.id] === 0 && Math.hypot(lot.x - eye.x, lot.z - eye.z) < 190,
+    );
+    if (!near.length) return;
+    const lot = this.#dice.pick(near);
+    const at = { x: lot.x + this.#dice.between(-5, 5), z: lot.z + this.#dice.between(-5, 5) };
+    if (burning(lot))
+      this.#effects.puff({ ...at, y: 5, size: 5, driftY: 4, secs: 5, tone: "smoke" });
+    else {
+      const spit = { dirY: 1, spread: 0.9, speed: 13, count: 9, size: 1 };
+      this.#effects.sparks({ ...at, y: 2.6, ...spit });
+    }
+  }
+
   step(secs: number, eye: Vector3): void {
+    this.#smolder(secs, eye);
     if (this.#falls.step(secs)) this.#stale = true;
     this.#show.slabs.step(secs);
     if (!this.#stale && eye.distanceTo(this.#seenFrom) < NEAR) return;

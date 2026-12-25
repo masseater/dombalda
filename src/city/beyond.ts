@@ -4,11 +4,15 @@ import {
   clamp,
   dot,
   float,
+  floor,
+  min,
   mix,
   normalize,
   positionWorld,
   reflect,
+  sign,
   smoothstep,
+  step,
   texture,
   time,
   vec2,
@@ -24,10 +28,37 @@ import {
   MeshStandardNodeMaterial,
   PlaneGeometry,
 } from "three/webgpu";
-import { air, f1, f2, f3, f4, grainTexture, power } from "#/render/index.ts";
+import { air, either, f1, f2, f3, f4, grainTexture, lamps, power } from "#/render/index.ts";
+import type { F2, F3 } from "#/render/index.ts";
 import { diceOf } from "#/rules/index.ts";
+import { dice1 } from "./tsl.ts";
 
 const LEVEL = -2.6;
+const [ACROSS, BESIDE] = [-640, 620];
+
+function harbor(from: F2, way: F3): F3 {
+  const [far, wide] = [
+    either(way.z.lessThan(-0.02), from.y.sub(ACROSS).div(way.z.negate()), 1e5),
+    either(way.x.abs().greaterThan(0.02), sign(way.x).mul(BESIDE).sub(from.x).div(way.x), 1e5),
+  ];
+  const reach = f1(min(far, wide).toVar());
+  const hit = f2(from.add(way.xz.mul(reach)));
+  const column = f1(
+    floor(either(far.lessThan(wide), hit.x, hit.y).div(6.5))
+      .add(700)
+      .toVar(),
+  );
+  const high = f1(way.y.mul(reach));
+  const top = dice1(column, 3).mul(dice1(column, 4)).mul(70).add(5);
+  const hue = mix(vec3(1, 0.68, 0.36), vec3(0.92, 0.95, 0.88), step(0.55, dice1(column, 6)));
+  return f3(
+    hue
+      .mul(step(0.4, dice1(column, 5)))
+      .mul(smoothstep(top, 0, high))
+      .mul(step(reach, 1600))
+      .mul(lamps),
+  );
+}
 
 function sea(): Mesh {
   const m = new MeshBasicNodeMaterial();
@@ -52,7 +83,8 @@ function sea(): Mesh {
       f3(air.sky).mul(2.2),
     );
     const glint = power(clamp(dot(up, f3(air.sun)), 0, 1), 260).mul(5);
-    return f3(mix(deep, air.over(up).mul(0.9), shine).add(f3(air.light).mul(glint)));
+    const city = harbor(p, up).mul(shine).mul(1.5);
+    return f3(mix(deep, air.over(up).mul(0.9), shine).add(f3(air.light).mul(glint)).add(city));
   })();
   const mesh = new Mesh(new PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), m);
   mesh.position.y = LEVEL;

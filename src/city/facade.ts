@@ -2,7 +2,6 @@ import {
   abs,
   clamp,
   dot,
-  exp,
   float,
   floor,
   max,
@@ -39,6 +38,7 @@ export interface Skin {
   shade: F1;
   turn: F4;
   homeY: F1;
+  broken?: F1;
 }
 
 export interface Paint {
@@ -64,7 +64,7 @@ export const freshPaint = (): Paint => ({
 const about = (kind: F1, value: number): F1 =>
   f1(step(value - 0.5, kind).mul(step(kind, value + 0.5)));
 
-export type Facade = (skin: Skin, paint: Paint) => { way: F3; fine: F1 };
+export type Facade = (skin: Skin, paint: Paint) => F1;
 
 export function facade(light: Light): Facade {
   const { look: lookAt, finish: finishAt } = looks();
@@ -191,11 +191,22 @@ export function facade(light: Light): Facade {
 
     const kind = f1(look.glass.y);
     const isOpen = about(kind, GLASS.open);
+    const smashed = f1(
+      skin.broken
+        ? step(dice1(spot.x.mul(5).add(pane), spot.y, seed.add(77)), skin.broken).toVar()
+        : float(0),
+    );
+    const wholly = float(1).sub(smashed);
     const isClear = f1(about(kind, GLASS.clear).toVar());
     const isFrosted = about(kind, GLASS.frosted);
     const isShutter = about(kind, GLASS.shutter);
     const isLouver = about(kind, GLASS.louver);
-    const lit = f1(step(own, look.metal.w).toVar());
+    const afar = f1(smoothstep(170, 800, cameraPosition.distance(positionWorld)).toVar());
+    const lit = f1(
+      step(own, look.metal.w.mul(1.3).add(0.04).add(afar.mul(0.1)))
+        .mul(wholly)
+        .toVar(),
+    );
     const seen = room({
       kind: f1(look.glass.z),
       at: g,
@@ -203,7 +214,7 @@ export function facade(light: Light): Facade {
       cell,
       spot,
       seed,
-      lit,
+      lit: f1(lit.mul(1.7)),
       day: light.day,
     });
 
@@ -215,7 +226,11 @@ export function facade(light: Light): Facade {
     const sideVeil = step(drawn.mul(0.9).sub(0.25), abs(g.x.sub(mid)).div(half));
     const blindVeil = step(mix(rect.w, rect.z, drawn), g.y);
     const veil = f1(
-      mix(blindVeil, sideVeil, isHome).mul(step(veilDice, look.glass.w)).mul(isClear).toVar(),
+      mix(blindVeil, sideVeil, isHome)
+        .mul(step(veilDice, look.glass.w))
+        .mul(isClear)
+        .mul(wholly)
+        .toVar(),
     );
     const folds = sin(g.x.mul(41).add(own.mul(9)))
       .mul(0.13)
@@ -246,6 +261,7 @@ export function facade(light: Light): Facade {
     const fresnel = f1(
       mix(look.tint.w, float(1), power(float(1).sub(facing), 5))
         .mul(isClear)
+        .mul(wholly)
         .toVar(),
     );
     const mirror = light.mirrored(f3(positionWorld), f3(spun(turn, bounce)));
@@ -279,18 +295,20 @@ export function facade(light: Light): Facade {
         .mul(mix(look.tint.xyz, vec3(1), isOpen))
         .mul(float(1).sub(veil))
         .mul(max(isClear, isOpen))
+        .mul(smashed.mul(-0.6).add(1))
         .mul(float(1).sub(fresnel)),
     );
-    const lampOn = f1(lit.mul(lamps));
+    const beacon = f1(afar.mul(lamps).mul(5).add(1).toVar());
+    const lampOn = f1(lit.mul(lamps).mul(beacon).mul(1.5).toVar());
     const clothGlow = f3(
       cloth
         .mul(vec3(1, 0.8, 0.52))
         .mul(veil)
         .mul(lampOn)
-        .mul(0.75),
+        .mul(0.85),
     );
     const milkGlow = f3(vec3(0.95, 0.96, 0.86).mul(isFrosted).mul(lampOn).mul(0.8));
-    const glassGlow = f3(inside.add(mirror.mul(fresnel)).add(clothGlow).add(milkGlow));
+    const glassGlow = f3(inside.mul(beacon).add(mirror.mul(fresnel)).add(clothGlow).add(milkGlow));
 
     const reveal = f3(wall.mul(either(g.y.lessThan(rect.z), 0.95, 0.62)));
     const sashOn = sash.mul(through);
@@ -329,13 +347,13 @@ export function facade(light: Light): Facade {
     );
 
     paint.color.assign(mix(wall, windowColor, m));
-    const street = smoothstep(11, 0, skin.homeY)
+    const street = smoothstep(15, 0, skin.homeY)
       .mul(step(skin.shade, 0.5))
       .mul(lamps)
       .mul(cloud.y.mul(0.5).add(0.5));
     const washed = wall
       .mul(vec3(1, 0.72, 0.42))
-      .mul(street.mul(0.2))
+      .mul(street.mul(0.42))
       .mul(float(1).sub(m));
     paint.glow.assign(glassGlow.mul(paneOn).mul(m).add(washed));
     paint.normal.assign(spun(turn, f3(normalize(mixedN))));
@@ -357,6 +375,6 @@ export function facade(light: Light): Facade {
     paint.metal.assign(mix(coat.body.y, max(sashOn.mul(0.5), paneOn.mul(isShutter.mul(0.35))), m));
     paint.ao.assign(crease.mul(alley));
     paint.sun.assign(f1(shaded).mul(mix(float(1), mix(float(0.2), sunOnGlass, through), m)));
-    return { way, fine: f1(exp(least.mul(-3))) };
+    return f1(mask.mul(max(isClear, max(isFrosted, isOpen))));
   };
 }

@@ -10,6 +10,8 @@ const WALLS = [
 ] as const;
 const STYLES = ["bands", "punch", "curtain", "ribbon", "broad", "fins", "dark"] as const;
 const GROUND = 1.2;
+const BULB: Dress = { look: "lamp", color: 0xf2f4e6, lit: 9 };
+const SODIUM: Dress = { look: "lamp", color: 0xffb45e, lit: 7 };
 
 const lotAt = (x: number, z: number, w: number, d: number, h: number): Lot => ({
   id: NOWHERE,
@@ -130,6 +132,10 @@ function bridge(): Site {
     }
     for (let u = -half + 14; u < half; u += 14)
       site.beam(at(u, low, o), at(u, line(u), o), [0.3, 0.3], steel);
+    for (let u = -half - 180; u <= half + 180; u += 15) {
+      site.beam(at(u, line(u) + 1.2, o), at(u + 1.5, line(u) + 1.2, o), [1.5, 1.5], BULB);
+      site.beam(at(u, low + 7, o), at(u + 1.5, low + 7, o), [1.5, 1.2], SODIUM);
+    }
   }
   return site;
 }
