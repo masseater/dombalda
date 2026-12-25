@@ -5,11 +5,11 @@ import type { Kit } from "./kit.ts";
 export const DONENESS = {
   fresh: 0,
   spent: 0,
-  warm: 40,
+  warm: 30,
   prime: 80,
   over: 100,
   most: 130,
-  linger: 1,
+  linger: 0.6,
   might: { raw: 1, warm: 1.08, prime: 1.22, over: 1.1 },
   frail: 1.25,
   haste: 0.08,
@@ -50,9 +50,9 @@ export const HERO_BODY = {
   regen: 0.008,
   bagRegen: 0.03,
   coreRegen: 0.16,
-  respawn: 5,
-  respawnUp: 1.1,
-  respawnShime: 5,
+  respawn: 6,
+  respawnUp: 1.4,
+  respawnShime: 4,
 } as const;
 
 export const LEVELS = {
@@ -61,7 +61,7 @@ export const LEVELS = {
   more: 42,
   near: 16,
   shared: 0.65,
-  chase: 0,
+  chase: 0.15,
   ball: 17,
   egg: 40,
   aku: 150,
@@ -103,7 +103,7 @@ export const MOB_BODY = {
     sight: 7,
     reach: 1.6,
     harm: 14,
-    postHarm: 26,
+    postHarm: 16,
     every: 0.95,
     windup: 0.3,
   },
@@ -115,12 +115,12 @@ export const MOB_BODY = {
     sight: 9,
     reach: 8,
     harm: 30,
-    postHarm: 100,
+    postHarm: 70,
     every: 1.7,
     windup: 0.45,
   },
   aku: {
-    hp: 3600,
+    hp: 4400,
     hpUp: 110,
     radius: 2.6,
     pace: 5,
@@ -141,21 +141,21 @@ export const AKU_RULE = {
 } as const;
 
 export const LADLE_RULE = {
-  aim: 3.2,
-  pour: 3,
+  aim: 7.5,
+  pour: 4.5,
   every: 0.3,
   size: 7.5,
   paint: 11,
   harm: 42,
-  post: 125,
+  post: 120,
 } as const;
 
 export const POST_BODY = {
-  bag: { hp: 2300, radius: 1.8, reach: 11, harm: 92, every: 1.15, grow: 0.3, growMost: 4 },
-  core: { hp: 2600, radius: 2.8, reach: 10.5, harm: 110, every: 1.1, grow: 0.3, growMost: 4 },
-  naruto: { hp: 1000, radius: 1.9, reach: 0, harm: 0, every: 1, grow: 0, growMost: 0 },
+  bag: { hp: 3200, radius: 1.8, reach: 11, harm: 92, every: 1.15, grow: 0.3, growMost: 4 },
+  core: { hp: 3200, radius: 2.8, reach: 10.5, harm: 110, every: 1.1, grow: 0.3, growMost: 4 },
+  naruto: { hp: 1400, radius: 1.9, reach: 0, harm: 0, every: 1, grow: 0, growMost: 0 },
   speed: 19,
-  hero: 0.75,
+  hero: 0.62,
   alone: 0.3,
   escort: 14,
   tender: 0.5,
