@@ -18,6 +18,7 @@ const { values } = parseArgs({
     size: { type: "string", default: "1280x720" },
     ratio: { type: "string", default: "1" },
     touch: { type: "boolean", default: false },
+    webgl: { type: "boolean", default: false },
     do: { type: "string", default: "wait:4000,shot:front" },
   },
 });
@@ -31,7 +32,7 @@ setTimeout(
   },
   Number(values.limit) * 1000,
 ).unref();
-const served = values.url ? undefined : await servePublished();
+const served = values.url ? undefined : await servePublished(values.webgl);
 const visitor = await {
   chrome: async () => await chromeVisitor(look),
   webkit: async () => await webkitVisitor(look),

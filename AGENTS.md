@@ -68,7 +68,7 @@
 - `vp run verify` は型、書式、使われないコード、部品の向き。`vp run ci` は試験。PR を開く前に 1 回ずつ通す。
 - `vp dev` で動かし、http://localhost:5173/dombalda/ を開く。
 - `node bin/shoot.ts --ticks 420,1500 --out out` は、同じ種の試合の静止画を撮る。`--ticks 900-960:6 --sheet 5x3` で、動きを一覧の 1 枚にする。`--trial ebi:ult` は、その具の技 1 つを本物の計算で動かして撮る。`all` なら全員、技を書かなければ全部の技。
-- `node bin/visit.ts --size 390x844 --touch --do "wait:4000,text:なべ合戦,wait:3000,shot:gather"` は、公開する形に組み立てた物を、書いた順に操作して静止画を撮る。`--url` を付けると、公開中のページを開く。macOS では、`--on safari` で Safari、`--on iphone` で iPhone のシミュレーターの Safari を操作する。
+- `node bin/visit.ts --size 390x844 --touch --do "wait:4000,text:なべ合戦,wait:3000,shot:gather"` は、公開する形に組み立てた物を、書いた順に操作して静止画を撮る。`--url` を付けると、公開中のページを開く。macOS では、`--on safari` で Safari、`--on iphone` で iPhone のシミュレーターの Safari を操作する。`--webgl` は、WebGPU のない端末のまね。
 - `node bin/play.ts --size 960x540 --out out/play` は、公開する形の画面の前に席を取り、ゲームの時間を止めて待つ。別の窓から `--do "down:d,wait:800,shot:01,up:d"` を送った分だけ時間が進むので、画像を見て次の 1 手を決めながら、試合を最後まで遊べる。遅い機械でも、中の時間は 1 秒 20 枚で進む。指は `finger:0:120x600`（置く、動かす）と `finger:0:up`、同時に座るときは `--seat 2`、終わりは `--do leave`。
 - `node bin/gauge.ts --secs 20` は、試合の続きを画面の更新を待たずに描き、1 枚にかかる時間、描く回数、三角形の数を測る。`--webgl` で WebGL2、`--throttle 4` で遅い端末のまね。
 - `node bin/reel.ts --only hero --size 640x360 --fps 24` は、予告編の場面（`src/reel/storyboard.ts`）を動画に書き出す。`--still 4` で 4 枚おきの静止画だけにし、全場面がそろったら `--song 曲.wav` でつなぐ。`--only cover --still 1 --fps 100 --size 1200x630 --ratio 2` は、リンクを貼ったときに出る絵を撮る。半分に縮めて `public/cover.jpg` に置く。

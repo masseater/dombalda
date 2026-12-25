@@ -23,18 +23,13 @@ for (const kind of ["error", "warn"]) {
   };
 }`;
 
-const shared = {
-  root,
-  logLevel: "error",
-  plugins: [
-    {
-      name: "witness",
-      transformIndexHtml: () => [
-        { tag: "script", children: WITNESS, injectTo: "head-prepend" as const },
-      ],
-    },
-  ],
-} as const;
+const ONLY_WEBGL = 'Object.defineProperty(navigator, "gpu", { value: undefined });';
+
+const slipped = (name: string, children: string) => ({
+  name,
+  transformIndexHtml: () => [{ tag: "script", children, injectTo: "head-prepend" as const }],
+});
+const shared = { root, logLevel: "error" } as const;
 const near = { port: 0, host: "127.0.0.1" };
 
 export interface Served {
@@ -51,7 +46,7 @@ export async function serve(): Promise<Served> {
   if (running) return { url: running, close: async () => {} };
   const server = await createServer({
     ...shared,
-    plugins: [...shared.plugins],
+    plugins: [slipped("witness", WITNESS)],
     server: { ...near, hmr: false, watch: null },
   });
   await server.listen();
@@ -63,9 +58,10 @@ export async function serve(): Promise<Served> {
   };
 }
 
-export async function servePublished(): Promise<Served> {
+export async function servePublished(webgl = false): Promise<Served> {
   const outDir = await mkdtemp(join(tmpdir(), "dombalda-"));
-  await build({ ...shared, plugins: [...shared.plugins], build: { outDir, emptyOutDir: true } });
+  const plugins = [slipped("witness", WITNESS), ...(webgl ? [slipped("webgl", ONLY_WEBGL)] : [])];
+  await build({ ...shared, plugins, build: { outDir, emptyOutDir: true } });
   const server = await preview({ root, logLevel: "error", preview: near, build: { outDir } });
   return {
     url: urlOf(server.httpServer.address(), server.config.base),
