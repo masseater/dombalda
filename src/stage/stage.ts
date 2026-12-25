@@ -144,7 +144,8 @@ export class Stage {
     const foe = prey === null ? undefined : all[prey];
     const { x, z, lift, face } = own;
     const at = { x, y: lift, z, face, high: tallOf(own) };
-    this.chase.follow(at, foe && foe.out === 0 ? foe : null, secs);
+    const target = foe?.out === 0 ? { x: foe.x, z: foe.z, high: tallOf(foe) } : null;
+    this.chase.follow(at, target, secs);
     this.chase.jolt(this.#players.effects.shake, this.#clock);
   }
 

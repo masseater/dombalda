@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
-import { chase, clamp, mixTurn, wrapTurn } from "#/math.ts";
+import { clamp, mixTurn, wrapTurn } from "#/math.ts";
 
 export interface Subject {
   x: number;
@@ -9,7 +9,13 @@ export interface Subject {
   high: number;
 }
 
-export interface Framing {
+export interface Prey {
+  x: number;
+  z: number;
+  high: number;
+}
+
+interface Framing {
   back: number;
   up: number;
   side: number;
@@ -27,22 +33,50 @@ export interface Orbit {
   wide: number;
 }
 
-export const NEAR: Framing = {
-  back: 2.35,
-  up: 1.28,
-  side: -0.62,
-  ahead: 1.75,
-  aimUp: 0.56,
-  aimSide: 0.34,
-  wide: 54,
+interface Lens {
+  roam: Framing;
+  fight: Framing;
+  swing: readonly [near: number, far: number];
+  heed: number;
+}
+
+const WIDE: Lens = {
+  roam: { back: 2.3, up: 1.18, side: 0.5, ahead: 2.2, aimUp: 0.62, aimSide: 0.28, wide: 54 },
+  fight: { back: 2.25, up: 1.12, side: 0.2, ahead: 0.5, aimUp: 0.5, aimSide: 0.1, wide: 52 },
+  swing: [0.72, 0.3],
+  heed: 0.42,
 };
 
+const TALL: Lens = {
+  roam: { back: 2.7, up: 1.9, side: 0.16, ahead: 1.5, aimUp: 0.5, aimSide: 0.06, wide: 66 },
+  fight: { back: 2.7, up: 1.95, side: 0.1, ahead: 0.4, aimUp: 0.45, aimSide: 0, wide: 66 },
+  swing: [0.42, 0.16],
+  heed: 0.4,
+};
+
+const PLAIN = 27;
+const GROWS = 0.55;
+
+const blend = (a: Framing, b: Framing, share: number): Framing => ({
+  back: a.back + (b.back - a.back) * share,
+  up: a.up + (b.up - a.up) * share,
+  side: a.side + (b.side - a.side) * share,
+  ahead: a.ahead + (b.ahead - a.ahead) * share,
+  aimUp: a.aimUp + (b.aimUp - a.aimUp) * share,
+  aimSide: a.aimSide + (b.aimSide - a.aimSide) * share,
+  wide: a.wide + (b.wide - a.wide) * share,
+});
+
 export class Chase {
-  readonly camera = new PerspectiveCamera(NEAR.wide, 16 / 9, 1, 5000);
+  readonly camera = new PerspectiveCamera(WIDE.roam.wide, 16 / 9, 1, 5000);
   readonly subject = new Vector3();
   orbit: Orbit | null = null;
   #turn = 0;
-  #high = 27;
+  #high = PLAIN;
+  #fight = 0;
+  #hand = -1;
+  #lean = 1;
+  readonly #prey = new Vector3();
   readonly #at = new Vector3();
   readonly #to = new Vector3();
   #ready = false;
@@ -56,18 +90,19 @@ export class Chase {
     this.#ready = false;
   }
 
-  follow(subject: Subject, prey: { x: number; z: number } | null, secs: number, look = NEAR): void {
+  follow(subject: Subject, prey: Prey | null, secs: number): void {
     if (this.orbit) {
       this.#around(subject, this.orbit);
       return;
     }
-    const want = prey ? Math.atan2(prey.z - subject.z, prey.x - subject.x) : subject.face;
-    const slack = this.#ready ? 1 - Math.exp(-(prey ? 5 : 2.2) * secs) : 1;
-    const turned = Math.abs(wrapTurn(want - this.#turn));
-    this.#turn = mixTurn(this.#turn, want, slack * clamp(turned * 1.6, 0.25, 1));
-    this.#high = this.#ready ? chase(this.#high, subject.high, 2, secs) : subject.high;
-    const [dx, dz] = [Math.cos(this.#turn), Math.sin(this.#turn)];
+    const lens = this.camera.aspect < 1 ? TALL : WIDE;
+    const ready = this.#ready;
+    const ease = (pace: number) => (ready ? 1 - Math.exp(-pace * secs) : 1);
+    this.#high += (PLAIN * (subject.high / PLAIN) ** GROWS - this.#high) * ease(2);
+    this.#steer(subject, prey, lens, ease);
     const h = this.#high;
+    const [dx, dz] = [Math.cos(this.#turn), Math.sin(this.#turn)];
+    const look = blend(lens.roam, lens.fight, this.#fight);
     const lift = subject.y * 0.55;
     const place = (along: number, side: number, up: number, into: Vector3) =>
       into.set(
@@ -75,21 +110,43 @@ export class Chase {
         up * h + lift,
         subject.z + (dz * along + dx * side) * h,
       );
-    const eye = place(-look.back, look.side, look.up, new Vector3());
-    const aim = place(look.ahead, look.aimSide, look.aimUp, new Vector3());
-    if (!this.#ready) {
-      this.#at.copy(eye);
-      this.#to.copy(aim);
-      this.#ready = true;
-    }
-    this.#at.lerp(eye, 1 - Math.exp(-9 * secs));
-    this.#to.lerp(aim, 1 - Math.exp(-11 * secs));
-    const tall = this.camera.aspect < 1;
-    this.camera.fov = tall ? look.wide + 16 : look.wide;
+    const apart = Math.hypot(this.#prey.x - subject.x, this.#prey.z - subject.z);
+    const back = look.back + this.#fight * clamp((apart - 20) / h, 0, 2.4) * 0.3;
+    this.#lean += ((prey ? -this.#hand : 1) - this.#lean) * ease(2.4);
+    const eye = place(-back, look.side * this.#lean, look.up, new Vector3());
+    const aim = place(look.ahead, look.aimSide * this.#lean, look.aimUp, new Vector3());
+    const heed = lens.heed * this.#fight;
+    aim.x += (this.#prey.x - subject.x) * heed;
+    aim.z += (this.#prey.z - subject.z) * heed;
+    this.#at.lerp(eye, ease(9));
+    this.#to.lerp(aim, ease(11));
+    this.#ready = true;
+    this.camera.fov = look.wide;
     this.camera.position.copy(this.#at);
     this.camera.lookAt(this.#to);
     this.camera.updateProjectionMatrix();
     this.subject.set(subject.x, subject.y + h * 0.5, subject.z);
+  }
+
+  #steer(subject: Subject, prey: Prey | null, lens: Lens, ease: (pace: number) => number): void {
+    if (prey) {
+      if (this.#fight < 0.05) this.#prey.set(prey.x, 0, prey.z);
+      this.#prey.x += (prey.x - this.#prey.x) * ease(7);
+      this.#prey.z += (prey.z - this.#prey.z) * ease(7);
+    }
+    this.#fight += ((prey ? 1 : 0) - this.#fight) * ease(prey ? 3.2 : 1.6);
+    let want = subject.face;
+    if (prey) {
+      const line = Math.atan2(prey.z - subject.z, prey.x - subject.x);
+      const off = wrapTurn(this.#turn - line);
+      if (this.#ready && Math.abs(off) > 0.12) this.#hand = off > 0 ? 1 : -1;
+      const apart = Math.hypot(prey.x - subject.x, prey.z - subject.z);
+      const [near, far] = lens.swing;
+      want = line + this.#hand * (near + (far - near) * clamp((apart - 18) / 70, 0, 1));
+    }
+    const gap = Math.abs(wrapTurn(want - this.#turn));
+    const pace = (prey ? 3.4 : 2.2) * clamp(gap * 1.6, 0.25, 1);
+    this.#turn = mixTurn(this.#turn, want, ease(pace));
   }
 
   #around({ x, y, z, high }: Subject, { turn, tilt, far, aim, wide }: Orbit): void {
