@@ -1,4 +1,4 @@
-import { clamp, gap } from "#/math.ts";
+import { atan2, clamp, cos, gap, sin } from "#/math.ts";
 import {
   doneOf,
   DONENESS,
@@ -90,7 +90,7 @@ export function strikeArea(
     if (foe.side === side || !reachable(foe)) continue;
     if (!inside(area, at, foe.x, foe.z, HERO_BODY.radius)) continue;
     struck += 1;
-    const face = area.form === "disc" ? Math.atan2(foe.z - at.z, foe.x - at.x) : at.face;
+    const face = area.form === "disc" ? atan2(foe.z - at.z, foe.x - at.x) : at.face;
     hurtHero(world, foe, felt.harm * power, by, from, felt.heavy ?? false, act);
     afflict(foe, felt, by, face, act);
   }
@@ -209,8 +209,8 @@ export function verbsOf(world: World): BodyVerbs {
     rush: (by, face, far, secs) => {
       const hero = own(by);
       hero.rush = Math.max(1, ticks(secs));
-      hero.rushX = (Math.cos(face) * far) / secs;
-      hero.rushZ = (Math.sin(face) * far) / secs;
+      hero.rushX = (cos(face) * far) / secs;
+      hero.rushZ = (sin(face) * far) / secs;
       hero.hopSpan = 0;
     },
     hop: (by, x, z, secs) => {
@@ -218,11 +218,11 @@ export function verbsOf(world: World): BodyVerbs {
       const span = Math.max(1, ticks(secs));
       const far = gap(x, z, hero.x, hero.z);
       const speed = far / (span / 30);
-      const face = Math.atan2(z - hero.z, x - hero.x);
+      const face = atan2(z - hero.z, x - hero.x);
       hero.rush = span;
       hero.hopSpan = span;
-      hero.rushX = Math.cos(face) * speed;
-      hero.rushZ = Math.sin(face) * speed;
+      hero.rushX = cos(face) * speed;
+      hero.rushZ = sin(face) * speed;
     },
     carry: (by, area, to) => {
       for (const foe of world.heroes) {
