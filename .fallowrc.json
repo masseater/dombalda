@@ -89,6 +89,10 @@
         "allow": ["math", "module/render", "module/label", "module/parcel"]
       },
       {
+        "from": "module/smoke",
+        "allow": []
+      },
+      {
         "from": "module/effects",
         "allow": ["math", "module/render", "module/sky"]
       },
