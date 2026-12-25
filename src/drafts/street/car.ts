@@ -32,6 +32,7 @@ export interface CarShape {
   light: number;
   doors: readonly number[];
   slide?: boolean;
+  belt?: number;
 }
 
 export function carPaints(k: Kit): CarPaints {
@@ -69,7 +70,7 @@ function shell(k: Kit, shape: CarShape, paint: number): Piece {
   const low = (x: number): number => {
     const near = Math.min(...axles.map((at) => Math.abs(x - at)));
     if (!k.fine || near >= arch - 1e-4) return sill;
-    return tyre + Math.sqrt(arch * arch - near * near);
+    return Math.max(sill, tyre + Math.sqrt(arch * arch - near * near));
   };
   const ring = (x: number): V3[] => {
     const [top, base] = [highAt(deck, x), low(x)];
@@ -95,6 +96,18 @@ function shell(k: Kit, shape: CarShape, paint: number): Piece {
   };
   return k.loft(spots.map(ring), paint, { smooth: 32 });
 }
+
+const upper = (k: Kit, shape: CarShape, belt: number, paint: number): Piece =>
+  shell(
+    k,
+    {
+      ...shape,
+      sill: belt,
+      wide: shape.wide + 0.014,
+      deck: shape.deck.filter(([, y]) => y > belt).map(([x, y]): P2 => [x, y + 0.008]),
+    },
+    paint,
+  );
 
 function cabin(k: Kit, shape: CarShape, p: CarPaints): Piece {
   const { foot, roof, tight, posts, tail } = shape;
@@ -279,6 +292,7 @@ export function car(k: Kit, shape: CarShape, p: CarPaints, plate: Label): Piece 
   const thick = 0.19;
   return joined(
     k.fine ? k.stamp(body, seams(shape)) : body,
+    shape.belt ? upper(k, shape, shape.belt, p.roof) : null,
     cabin(k, shape, p),
     trimmed(k, shape, p, plate),
     ...axles.flatMap((x) =>
@@ -288,6 +302,35 @@ export function car(k: Kit, shape: CarShape, p: CarPaints, plate: Label): Piece 
     ),
   );
 }
+
+export const SALOON: CarShape = {
+  wide: 1.78,
+  sill: 0.19,
+  tyre: 0.32,
+  axles: [1.4, -1.36],
+  deck: [
+    [2.32, 0.5],
+    [2.28, 0.68],
+    [2.02, 0.79],
+    [1.05, 0.93],
+    [-1.55, 0.98],
+    [-2.24, 0.99],
+    [-2.33, 0.72],
+  ],
+  foot: [
+    [1.06, 0.92],
+    [-1.78, 0.98],
+  ],
+  roof: [
+    [0.22, 1.42],
+    [-0.94, 1.42],
+  ],
+  tight: 0.16,
+  posts: [0.5],
+  tail: 0.1,
+  light: 0.64,
+  doors: [0.78, -0.26, -1.16],
+};
 
 export function parked(id: string, k: Kit, wear = 0.02): Blueprint {
   const b = new Blueprint(id, k);
