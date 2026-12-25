@@ -1,5 +1,6 @@
 import { Blueprint } from "#/forge/index.ts";
 import type { Draft, Piece, V3 } from "#/forge/index.ts";
+import { wreckingBall } from "./gear/wrecker/ball.ts";
 import {
   HEAD,
   HOIST,
@@ -13,7 +14,6 @@ import {
   tailThree,
   tailTwo,
   telescope,
-  wreckingBall,
 } from "./gear/wrecker/booms.ts";
 import { crawler, WHEELS } from "./gear/wrecker/crawler.ts";
 import {
@@ -62,7 +62,7 @@ const tailAt = (n: number): V3 => [...TAIL[n]!, 0];
 
 const draft: Draft = (k) => {
   const b = new Blueprint("kaitai", k);
-  b.wear = 0.62;
+  b.wear = 0.5;
   b.hollow = true;
   const p = paintsOf(k);
   const at = (bone: string) => b.joints.find((joint) => joint.name === bone)!.at;

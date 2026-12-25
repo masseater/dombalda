@@ -317,12 +317,14 @@ class Kaitai implements Motion {
   ]);
   readonly #paws: readonly Paw[];
   readonly #look = new Vector3();
+  readonly #sight = new Vector3();
   readonly #near = new Vector3();
   readonly #pits = [new Vector3(), new Vector3()] as const;
   #secs = 0;
   #face: number | undefined;
   #turn = 0;
   #scan = 0;
+  #hunts = 1;
   #leak = 3;
   #slack = 0;
   #smoke = 0;
@@ -426,7 +428,7 @@ class Kaitai implements Motion {
     const heavy = clamp(0.45 + speed / 60, 0.45, 1.3) * size;
     this.#sink.kick(-4.5 * heavy);
     this.#ups.forEach((spring, i) => {
-      spring.kick(-0.28 * heavy * (1 + i * 0.4));
+      spring.kick(-0.1 * heavy * (1 + i * 0.4));
     });
     this.#effects.puff({
       x: at.x,
@@ -545,14 +547,16 @@ class Kaitai implements Motion {
     this.#scan -= secs;
     const { prey } = stance;
     if (this.#scan <= 0) {
-      this.#scan = 0.5 + this.#dice() * 1.5;
+      const seen = (this.#hunts *= -1) > 0;
+      this.#scan = (seen ? 1.4 : 0.8) + this.#dice();
       this.#look.set(
-        (this.#dice() - 0.5) * 1.1,
-        (this.#dice() - 0.45) * 0.36,
-        (this.#dice() - 0.5) * 0.5,
+        (seen ? 0.62 : -0.5) * (1 + this.#dice() * 0.5),
+        (this.#dice() - 0.45) * 0.36 * free,
+        (this.#dice() - 0.5) * 0.5 * free,
       );
     }
-    const goal = this.#near.copy(this.#look).multiplyScalar(free);
+    this.#sight.lerp(this.#look, 1 - Math.exp(-3.4 * secs));
+    const goal = this.#near.copy(this.#sight);
     if (prey) {
       const at = inward(stance, prey, new Vector3());
       goal.x = clamp(Math.atan2(at.z, Math.max(4, at.x)), -0.7, 0.7) * 0.8;
@@ -917,7 +921,8 @@ class Kaitai implements Motion {
     const { size } = stance;
     const hook = bones.chain!.getWorldPosition(new Vector3());
     const long = 4.95 * size;
-    const at = this.#ball.step(hook, { long, round: 2.1 * size, pull: 240, drag: 2.7 }, secs);
+    const heft = this.#head.scene === "calm" ? { pull: 430, drag: 3.6 } : { pull: 240, drag: 2.7 };
+    const at = this.#ball.step(hook, { long, round: 2.1 * size, ...heft }, secs);
     const way = new Vector3().subVectors(at, hook);
     const far = Math.max(way.length(), 0.5);
     way.applyQuaternion(object.quaternion.clone().invert()).normalize();
@@ -986,6 +991,8 @@ class Kaitai implements Motion {
       if (this.#head.hits(0.2)) this.#clanks(spot("jaw"), 9);
     } else if (scene === "a") {
       if (this.#head.hits(0.32)) this.#clanks(spot("jaw"), 22);
+    } else if (scene === "b") {
+      if (this.#head.within(0.34, 1.5) && this.#head.every(0.05)) this.#grinds(size);
     } else if (scene === "ult") {
       if (this.#head.hits(0.3))
         for (const name of ["fistR", "fistL"]) this.#stamps(stance, spot(name), 7 * size);
@@ -997,6 +1004,24 @@ class Kaitai implements Motion {
       if (this.#head.hits(0.92)) this.#stamps(stance, spot("chest"), 18 * size);
       if (this.#head.hits(1.16)) this.#stamps(stance, spot("jaw"), 11 * size);
     }
+  }
+
+  #grinds(size: number): void {
+    const { x, y, z } = this.#rig.bones.torso!.getWorldPosition(new Vector3());
+    const turn = this.#dice() * TAU;
+    const [dirX, dirZ] = [Math.cos(turn), Math.sin(turn)];
+    this.#effects.sparks({
+      x: x + dirX * 3.6 * size,
+      y,
+      z: z + dirZ * 3.6 * size,
+      dirX,
+      dirY: 0.1,
+      dirZ,
+      spread: 0.45,
+      speed: 30,
+      count: 5,
+      size: 1.1,
+    });
   }
 
   #clanks({ x, y, z }: Vector3, count: number): void {

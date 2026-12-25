@@ -13,6 +13,7 @@ export function paintsOf(k: Kit) {
     fang: k.paint({ color: 0xd9d5c9, rough: 0.34, metal: 0.55 }),
     worn: k.paint({ color: 0x9d978c, rough: 0.36, metal: 0.86 }),
     cast: k.paint({ color: 0x5f5b55, rough: 0.5, metal: 0.66 }),
+    forged: k.paint({ color: 0x6e6862, rough: 0.6, metal: 0.44 }),
     chrome: k.paint({ color: 0xe6e9ec, rough: 0.1, metal: 1 }),
     pipe: k.paint({ color: 0x9ea2a5, rough: 0.42, metal: 0.66 }),
     rubber: k.paint({ color: 0x17181a, rough: 0.82 }),
