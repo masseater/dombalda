@@ -12,8 +12,8 @@ import { Eye } from "./eye.ts";
 import type { Shot, Sweep } from "./eye.ts";
 import { Finale } from "./finale.ts";
 import { Pace } from "./pace.ts";
-import { portrait } from "./portrait.ts";
 import { Set } from "./set.ts";
+import { Studio } from "./studio.ts";
 
 export type Grade = "auto" | "fine" | "light";
 
@@ -37,11 +37,12 @@ export class Stage {
   #sway = 1;
   #gaze = 0;
   #finale: Finale | undefined;
-  readonly #portraits = new Map<string, Promise<string>>();
+  readonly #studio: Studio;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGPURenderer({ canvas, antialias: true });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
+    this.#studio = new Studio(this.renderer);
   }
 
   get eye(): Eye {
@@ -181,10 +182,7 @@ export class Stage {
     if (this.#set) this.renderer.render(this.#set.space, this.#eye.camera);
   }
 
-  portrait(hero: HeroId, side: Side, done = 74): Promise<string> {
-    const key = [hero, side, done].join();
-    const kept = this.#portraits.get(key) ?? portrait(this.renderer, hero, side, done);
-    this.#portraits.set(key, kept);
-    return kept;
+  portrait(hero: HeroId, side: Side): Promise<string> {
+    return this.#studio.portrait(hero, side);
   }
 }
