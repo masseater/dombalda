@@ -25,6 +25,7 @@ const UNNOTED: Note = { round: 0, echo: 0, kept: 0xff, missed: 0, settled: 0xff,
 const HEAD = struct({ seat: u8, tick: u32, at: u32, back: u8 });
 
 export interface Frame {
+  readonly epoch: number;
   readonly sheet: Sheet;
   readonly seat: number;
   readonly newest: boolean;
@@ -94,6 +95,7 @@ export class Feed {
 
 export class Shelf {
   #ring = new Ring();
+  #epoch = 0;
   #round = 0;
   #refused = 0;
 
@@ -107,6 +109,7 @@ export class Shelf {
 
   clear(): void {
     this.#ring = new Ring();
+    this.#epoch += 1;
     this.#refused = 0;
   }
 
@@ -128,6 +131,7 @@ export class Shelf {
     const { newest } = ring;
     const sheet = ring.slot(tick);
     const base = back === 0 ? blank : back < SPAN ? ring.held(tick - back) : undefined;
+    if (ring.held(tick)) this.#refused = 0;
     if (!base || tick === 0 || sheet.tick === tick || tick <= newest - SPAN) return undefined;
     sheet.tick = 0;
     sheet.read(from, base, seat, ring.held(newest) ?? blank);
@@ -143,6 +147,6 @@ export class Shelf {
     if (tick > newest) ring.newest = tick;
     this.#ring = ring;
     this.#round = note.round;
-    return { sheet, seat, newest: tick > newest, note };
+    return { epoch: this.#epoch, sheet, seat, newest: tick > newest, note };
   }
 }

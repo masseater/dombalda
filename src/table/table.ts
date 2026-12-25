@@ -107,7 +107,7 @@ export class Table {
     }));
   }
 
-  static resume(text: string, clock: () => number): Table | undefined {
+  static resume(text: string, clock: () => number, held = false): Table | undefined {
     const kept = reread(text) as Kept;
     if (kept.edition !== EDITION) return undefined;
     const table = new Table({ seed: kept.roll, temper: kept.temper }, clock);
@@ -126,6 +126,7 @@ export class Table {
       table.#ticked = kept.world.tick;
       table.#began = table.#now - table.#ticked * STEP;
       for (const feed of table.#feeds) feed.put(table.#bout.world, table.#now);
+      table.#held = held && kept.stage === "play";
     }
     return table;
   }
@@ -374,6 +375,7 @@ export class Table {
     }
     if (this.#held) {
       this.#began = now - this.#ticked * STEP;
+      this.#remind();
       return;
     }
     const due = Math.floor((now - this.#began) / STEP + 1e-6);

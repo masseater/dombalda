@@ -5,13 +5,15 @@ import { Guest } from "./guest.ts";
 import type { Host } from "./host.ts";
 import type { Dish, Order, Start } from "./kitchen.ts";
 
+const LAST = 500;
+
 export interface Stove {
   take(order: Order): void;
   onDish(serve: (dish: Dish) => void): void;
   stop(): void;
 }
 
-function apart(): Stove {
+export function apart(): Stove {
   const worker = new Worker(new URL("./kitchen.worker.ts", import.meta.url), { type: "module" });
   return {
     take: (order) => {
@@ -38,14 +40,18 @@ function looped(seat: (link: Link) => Ear, guest: Guest): Guest {
 }
 
 export class House {
-  readonly host: Guest;
   readonly #stove: Stove;
   readonly #links = new Map<number, Link>();
   #lines = 0;
+  #done: () => void = () => {};
 
-  constructor(start: Start, token: string, guest = new Guest(), stove = apart()) {
+  constructor(start: Start, token: string, guest: Guest, stove: Stove) {
     this.#stove = stove;
     stove.onDish((dish) => {
+      if (dish.kind === "done") {
+        this.#done();
+        return;
+      }
       const link = this.#links.get(dish.line);
       if (dish.kind === "close") {
         this.#links.delete(dish.line);
@@ -53,7 +59,7 @@ export class House {
       } else link?.[dish.kind](dish.parcel);
     });
     stove.take(start);
-    this.host = looped((link) => this.sit(token, link), guest);
+    looped((link) => this.sit(token, link), guest);
   }
 
   sit(token: string, link: Link): Ear {
@@ -71,9 +77,16 @@ export class House {
     };
   }
 
+  async finish(): Promise<void> {
+    await new Promise<void>((resolve) => {
+      this.#done = resolve;
+      setTimeout(resolve, LAST);
+      this.#stove.take({ kind: "last" });
+    });
+  }
+
   close(): void {
     this.#stove.stop();
-    for (const link of this.#links.values()) link.close();
   }
 }
 

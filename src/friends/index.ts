@@ -1,2 +1,3 @@
-export { CODE, openDoor, visit } from "./friends.ts";
-export type { Door } from "./friends.ts";
+export { CODE, codeOf, genuine } from "./code.ts";
+export { meet } from "./crowd.ts";
+export type { Crowd, Meeting, Peer, Sight } from "./crowd.ts";

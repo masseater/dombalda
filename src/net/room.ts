@@ -1,19 +1,18 @@
 import { CREW, HEROES, SIDES, TALLY, TEMPERS } from "#/rules/index.ts";
-import {
-  choice,
-  flag,
-  list,
-  readable,
-  struct,
-  text,
-  u32,
-  u8,
-  union,
-  Writer,
-} from "#/wire/index.ts";
+import { choice, flag, list, struct, text, u8, union, Writer } from "#/wire/index.ts";
 import type { Codec, TypeOf } from "#/wire/index.ts";
 
-export const OPCODE = { knock: 1, gone: 2, room: 3, ask: 4, order: 5, frame: 6, save: 7 } as const;
+export const OPCODE = {
+  knock: 1,
+  gone: 2,
+  room: 3,
+  ask: 4,
+  order: 5,
+  frame: 6,
+  save: 7,
+  claim: 8,
+  talk: 9,
+} as const;
 
 export const GONE = [
   "typo",
@@ -26,9 +25,6 @@ export const GONE = [
   "version",
 ] as const;
 export type Gone = (typeof GONE)[number];
-
-const KNOCK = struct({ edition: u32, token: text(36) });
-export type Knock = TypeOf<typeof KNOCK>;
 
 const NAME = text(12);
 
@@ -87,19 +83,6 @@ export function saveIn(pressed: Parcel): Parcel {
 
 export function goneFor(why: Gone): Parcel {
   return Uint8Array.of(OPCODE.gone, GONE.indexOf(why));
-}
-
-export function knockWith(knock: Knock): Parcel {
-  return parcelOf(OPCODE.knock, KNOCK, knock);
-}
-
-export function knockIn(parcel: Parcel): Knock | undefined {
-  return readable(parcel, (from) => {
-    if (from.uint(1) !== OPCODE.knock) return undefined;
-    const knock = KNOCK.read(from);
-    from.bytes(from.left);
-    return knock;
-  });
 }
 
 export interface Link {

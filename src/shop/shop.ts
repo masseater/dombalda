@@ -1,5 +1,4 @@
-import { CODE, openDoor, visit } from "#/friends/index.ts";
-import type { Door } from "#/friends/index.ts";
+import { CODE } from "#/friends/index.ts";
 import { Match } from "#/match/index.ts";
 import {
   Closed,
@@ -22,14 +21,15 @@ import {
 import type { Bill, Taste, Usual } from "#/menus/index.ts";
 import type { Gone, RoomCard } from "#/net/index.ts";
 import { Faces, see, tone } from "#/paper/index.ts";
-import { Guest, House } from "#/play/index.ts";
+import { cook, resume, visit } from "#/party/index.ts";
+import type { Party } from "#/party/index.ts";
 import type { Host, Scene } from "#/play/index.ts";
 import { AKA, POT, SHIRO } from "#/rules/index.ts";
 import { Sound } from "#/sound/index.ts";
 import { Stage } from "#/stage/index.ts";
 import { Attract } from "./attract.ts";
 import { Awake } from "./awake.ts";
-import { keep, nameLeft, stampsLeft, tasteLeft, tokenLeft, usualLeft } from "./kept.ts";
+import { keep, nameLeft, stampsLeft, tasteLeft, usualLeft } from "./kept.ts";
 import { Noren } from "./noren.ts";
 import { Showcase } from "./showcase.ts";
 import { besides } from "./space.ts";
@@ -77,9 +77,7 @@ export class Shop {
   #attract: Attract | undefined;
   #gathering: Gather | undefined;
   #match: Match | undefined;
-  #house: House | undefined;
-  #door: Promise<Door> | undefined;
-  #host: Host | undefined;
+  #party: Party | undefined;
   #card: RoomCard | undefined;
   #reading = false;
   #hurry = false;
@@ -126,6 +124,8 @@ export class Shop {
       this.#shut("この端末では鍋を描けない。新しい Chrome か Safari で開く");
       return;
     }
+    const code = location.hash.slice(1).toUpperCase();
+    const kept = resume(code);
     await this.#stage.open();
     this.#stage.renderer.onDeviceLost = () => {
       this.#shut("画面を描けなくなった", {
@@ -136,10 +136,13 @@ export class Shop {
       });
     };
     this.#serve(this.#taste);
-    const code = location.hash.slice(1).toUpperCase();
     await this.#stage.renderer.setAnimationLoop(() => {
       this.#frame(performance.now());
     });
+    if (kept) {
+      this.#follow(kept);
+      return;
+    }
     await this.#front();
     if (CODE.pattern.test(code)) this.#visit(code);
   }
@@ -225,12 +228,8 @@ export class Shop {
   #quit(): void {
     this.#clear();
     this.#leaveMatch();
-    this.#host?.close();
-    this.#house?.close();
-    void this.#door?.then((door) => {
-      door.close();
-    });
-    this.#host = this.#card = this.#house = this.#door = undefined;
+    this.#party?.leave();
+    this.#party = this.#card = undefined;
     this.#hurry = false;
     history.replaceState(null, "", location.pathname + location.search);
   }
@@ -290,31 +289,28 @@ export class Shop {
 
   #cook(hurry: boolean): void {
     const usual: Usual = usualLeft() ?? { hero: "ebi", temper: "easy", side: AKA };
-    this.#host?.close();
-    const plan = { seed: Math.floor(Math.random() * 1e9), temper: usual.temper };
-    const house = new House({ kind: "cook", plan }, tokenLeft());
-    if (usual.side === SHIRO) house.host.ask({ kind: "side" });
-    house.host.ask({ kind: "hero", hero: usual.hero });
-    this.#house = house;
+    this.#party?.leave();
+    const party = cook(usual.temper);
+    if (usual.side === SHIRO) party.host.ask({ kind: "side" });
+    party.host.ask({ kind: "hero", hero: usual.hero });
     this.#hurry = hurry;
-    this.#follow(house.host);
+    this.#follow(party);
   }
 
   #visit(code: string): void {
-    this.#host?.close();
-    history.replaceState(null, "", "#" + code);
-    const guest = new Guest();
-    this.#follow(guest);
-    void visit(code, tokenLeft(), guest);
+    this.#party?.leave();
+    this.#follow(visit(code));
     const front = this.#rooms[0];
     if (front instanceof Front) front.say("鍋を探している");
   }
 
-  #follow(host: Host): void {
-    this.#host = host;
+  #follow(party: Party): void {
+    const { host, code } = party;
+    this.#party = party;
     this.#card = undefined;
+    if (code) history.replaceState(null, "", "#" + code);
     const mine = (act: () => void) => {
-      if (this.#host === host) act();
+      if (this.#party === party) act();
     };
     host.onGone((why) => {
       mine(() => void this.#front(FAREWELLS[why]));
@@ -334,10 +330,11 @@ export class Shop {
     this.#card = card;
     if (!before && nameLeft()) host.ask({ kind: "name", name: nameLeft() });
     if (before && companyOf(card) > companyOf(before)) this.#welcome();
+    if (before?.held && !card.held && this.#rooms.at(-1) instanceof Rest) this.#resume();
     if (card.stage === "gather") {
       if (!this.#reading) this.#gather(host, card);
     } else if (this.#match) this.#match.update(card);
-    else if (card.stage === "play") void this.#begin(host);
+    else void this.#begin(host);
   }
 
   #welcome(): void {
@@ -390,11 +387,9 @@ export class Shop {
         leave: () => {
           void this.#front();
         },
-        invite:
-          this.#house &&
-          (() => {
-            this.#invite();
-          }),
+        invite: () => {
+          this.#invite();
+        },
         show: (hero, slot) => {
           this.#showcase.show(hero, slot);
         },
@@ -419,28 +414,17 @@ export class Shop {
       (close) =>
         new Invite(
           {
-            open: () => this.#openDoor(),
+            open: () => this.#party!.invite(),
             link: (code) => location.origin + location.pathname + "#" + code,
             close,
             rename: (name) => {
               keep("name", name);
-              this.#host?.ask({ kind: "name", name });
+              this.#party?.host.ask({ kind: "name", name });
             },
           },
           nameLeft(),
         ),
     );
-  }
-
-  async #openDoor(): Promise<string> {
-    const house = this.#house!;
-    this.#door ??= openDoor((token, link) => house.sit(token, link));
-    try {
-      return (await this.#door).code;
-    } catch (error) {
-      this.#door = undefined;
-      throw error;
-    }
   }
 
   async #begin(host: Host): Promise<void> {
@@ -475,25 +459,24 @@ export class Shop {
     this.#noren.lift("away");
     this.#sound.enter("match");
     this.#awake.keep(true);
+    if (this.#card!.held) this.#rest();
   }
 
   #rest(): void {
     if (!this.#match || this.#reading || this.#rooms.length > 0) return;
-    const hosting = this.#house !== undefined && companyOf(this.#card) > 1;
-    this.#host!.ask({ kind: "hold", on: true });
+    const shared = companyOf(this.#card) > 1;
+    this.#party!.host.ask({ kind: "hold", on: true });
     this.#match.still(true);
     const resume = () => {
       this.#resume();
     };
     const rest = new Rest("ひと休み", this.#form(), {
       resume,
-      invite:
-        this.#house &&
-        (() => {
-          this.#invite();
-        }),
+      invite: () => {
+        this.#invite();
+      },
       leave: {
-        warning: hosting ? "友だちの試合も終わる" : "試合を捨てる",
+        warning: shared ? "友だちの試合は続く" : "試合を捨てる",
         press: () => {
           void this.#front();
         },
@@ -505,7 +488,7 @@ export class Shop {
   #resume(): void {
     this.#clear();
     this.#match?.still(false);
-    this.#host?.ask({ kind: "hold", on: false });
+    this.#party?.host.ask({ kind: "hold", on: false });
   }
 
   #bill(host: Host, scene: Scene, shares: readonly number[]): void {
