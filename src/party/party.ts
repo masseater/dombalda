@@ -47,7 +47,12 @@ const ASKED = 500;
 const NEXT_HEIR = 3000;
 const LOST = 25_000;
 const ALONE_KEPT = 5000;
-const WAITS: Record<Sight, number> = { calling: 8000, alone: 12_000, meeting: 15_000, met: 8000 };
+const WAITS: Record<Sight, number> = {
+  calling: 8000,
+  alone: 40_000,
+  meeting: 15_000,
+  met: 40_000,
+};
 const FAILS: Record<Sight, Gone> = {
   calling: "relay",
   alone: "unknown",

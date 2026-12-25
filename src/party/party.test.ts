@@ -1,13 +1,19 @@
-import { afterEach, expect, test } from "vite-plus/test";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 import { codeOf } from "#/friends/index.ts";
 import type { Crowd, Meeting, Peer, Sight } from "#/friends/index.ts";
 import { claimWith } from "#/net/index.ts";
 import type { Gone } from "#/net/index.ts";
 import { Kitchen, Session } from "#/play/index.ts";
 import type { Scene } from "#/play/index.ts";
-import { idle, TICKS } from "#/rules/index.ts";
+import { diceOf, idle, TICKS } from "#/rules/index.ts";
 import { Party } from "./party.ts";
 import type { Kept, Means } from "./party.ts";
+
+vi.mock(import("#/wire/index.ts"), async (original) => ({
+  ...(await original()),
+  deflated: async (text) => await Promise.resolve(new TextEncoder().encode(text)),
+  inflated: async (bytes) => await Promise.resolve(new TextDecoder().decode(bytes)),
+}));
 
 const STEP = 1000 / TICKS;
 const LAG = 60;
@@ -429,6 +435,46 @@ test("線が切れて2つに分かれた試合は、つながり直すと1つに
   expect(Math.abs(friend.tick - host.tick)).toBeLessThan(4);
 });
 
+test("主が席を外している間に来た友だちは待ち、主が戻るとそのまま入る", async () => {
+  const town = new Town();
+  const host = new Player(town, "host").cook();
+  const inviting = host.party.invite();
+  await town.pass(0.2);
+  const code = await inviting;
+  town.asleep.add(host);
+  const friend = new Player(town, "friend").visit(code);
+  await town.pass(25);
+  expect(friend.why).toBeUndefined();
+  town.asleep.delete(host);
+  await town.until(() => friend.manned.length === 2);
+  expect(friend.manned).toEqual([0, 1]);
+});
+
+test("友だちの線から壊れた荷物が続けて届いても、試合は止まらない", async () => {
+  const { town, code, host, friends } = await gathered(1);
+  const [friend] = friends as [Player];
+  const dice = diceOf(3);
+  const peers: Peer[] = [];
+  town.meet(code, { came: (peer) => peers.push(peer), told: () => {}, went: () => {} });
+  await town.pass(0.3);
+  expect(peers).toHaveLength(2);
+  const { tick } = host;
+  for (let round = 0; round < 60; round++) {
+    for (const peer of peers)
+      for (let left = 8; left > 0; left--) {
+        const size = Math.floor(dice.next() * dice.next() * 200);
+        const parcel = Uint8Array.from({ length: size }, () => Math.floor(dice.next() * 256));
+        if (size > 0) parcel[0] = Math.floor(dice.next() * 12);
+        peer.send(parcel);
+      }
+    await town.pass(0.05);
+  }
+  expect(host.why).toBeUndefined();
+  expect(friend.manned).toEqual([0, 1]);
+  expect(host.tick).toBeGreaterThan(tick + 2.5 * TICKS);
+  expect(Math.abs(host.tick - friend.tick)).toBeLessThan(4);
+});
+
 test("入れないときは、理由を分けて伝える", async () => {
   const { town, code } = await gathered(2);
   const refused = async (word: string, secs: number, sight?: Sight) => {
@@ -441,7 +487,7 @@ test("入れないときは、理由を分けて伝える", async () => {
   const other = codeOf(Uint8Array.of(1, 2, 3, 4));
   expect(await refused("AAAAC", 0.2)).toBe("typo");
   expect(await refused(code, 1)).toBe("full");
-  expect(await refused(other, 13)).toBe("unknown");
+  expect(await refused(other, 41)).toBe("unknown");
   expect(await refused(other, 9, "calling")).toBe("relay");
   expect(await refused(other, 16, "meeting")).toBe("blocked");
   const old = codeOf(Uint8Array.of(4, 3, 2, 1));
