@@ -8,6 +8,7 @@ import { opening, shore } from "./opening.ts";
 import { parade } from "./parade.ts";
 import { onset } from "./score.ts";
 import type { Score } from "./score.ts";
+import { tryouts } from "./tryout.ts";
 
 const FACTS = ["3 対 3 のなべ合戦", "友だちと 3 人まで", "ブラウザですぐ開店"];
 
@@ -51,5 +52,12 @@ function curtain(score: Score): Cut {
 }
 
 export function storyboard(score: Score): Cut[] {
-  return [...opening(score), ...parade(score), ...calls(score), ...battle(score), curtain(score)];
+  return [
+    ...opening(score),
+    ...parade(score),
+    ...calls(score),
+    ...battle(score),
+    curtain(score),
+    ...tryouts(),
+  ];
 }
