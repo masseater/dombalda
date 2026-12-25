@@ -1,5 +1,7 @@
+import { CatmullRomCurve3, Vector3 } from "three";
 import type { Label } from "#/label/index.ts";
 import type { Team } from "#/parcel/index.ts";
+import { hull } from "./hull.ts";
 import { joined, Piece } from "./piece.ts";
 import type { V3 } from "./piece.ts";
 import { block, corrugated, lathe, loft, prism, tube } from "./solids.ts";
@@ -121,6 +123,26 @@ export class Kit {
     { smooth = 40, caps = true, closed = true } = {},
   ): Piece {
     return loft(sections, paint, { smooth, caps, closed });
+  }
+
+  hull(
+    sections: readonly (readonly V3[])[],
+    paint: number,
+    { bevel = 0.08, wear = 0.22, smooth = 26 } = {},
+  ): Piece {
+    const shape = this.fine ? { bevel, wear, smooth } : { bevel: 0, wear: 0, smooth };
+    return hull(sections, paint, shape);
+  }
+
+  hose(through: readonly V3[], radius: number, paint: number, bends = 12): Piece {
+    const curve = new CatmullRomCurve3(
+      through.map((spot) => new Vector3(...spot)),
+      false,
+      "centripetal",
+    );
+    const steps = this.fine ? bends : Math.max(2, Math.ceil(bends / 3));
+    const path = curve.getSpacedPoints(steps).map(({ x, y, z }): V3 => [x, y, z]);
+    return tube(path, radius, paint, { sides: this.fine ? 7 : 3, caps: true });
   }
 
   bar(from: V3, to: V3, wide: number, high: number, paint: number): Piece {

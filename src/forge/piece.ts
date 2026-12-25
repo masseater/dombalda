@@ -4,6 +4,7 @@ export type V3 = readonly [number, number, number];
 export type Axis = "x" | "y" | "z";
 
 const RIGHT = Math.PI / 180;
+const SPECK = 1e-16;
 const KEYS = ["pos", "nor", "uv", "label", "paint", "ridge", "tone", "bone"] as const;
 const spot = new Vector3();
 const onto = new Matrix4();
@@ -45,9 +46,9 @@ export class Piece {
     const [p, q, r] = [this.spot(a), this.spot(b), this.spot(c)];
     const [ux, uy, uz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
     const [vx, vy, vz] = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
-    const facing =
-      (uy * vz - uz * vy) * out[0] + (uz * vx - ux * vz) * out[1] + (ux * vy - uy * vx) * out[2];
-    if (facing >= 0) this.idx.push(a, b, c);
+    const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    if (x * x + y * y + z * z < SPECK) return this;
+    if (x * out[0] + y * out[1] + z * out[2] >= 0) this.idx.push(a, b, c);
     else this.idx.push(a, c, b);
     return this;
   }
