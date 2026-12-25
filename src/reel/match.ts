@@ -38,6 +38,11 @@ export function still(world: Snapshot): Snapshot {
   };
 }
 
+export interface Own {
+  seat: number;
+  sample: () => Intent;
+}
+
 const FROM = 15;
 
 function driven(slot: Slot | Drive, tick: number, far: number, step: number): Intent[] {
@@ -67,13 +72,17 @@ export class Match {
     this.was = this.now = still(bout.world);
   }
 
-  static of({ seed, heroes, temper = "keen" }: Card): Match {
-    const seats = heroes.flatMap((team, side) =>
-      team.map((hero) => ({ side: side as Side, hero, human: false })),
-    );
+  static of({ seed, heroes, temper = "keen" }: Card, own?: Own): Match {
+    const seats = heroes
+      .flatMap((team, side) => team.map((hero) => ({ side: side as Side, hero })))
+      .map((seat, n) => ({ ...seat, human: n === own?.seat }));
     const minds = seats.map((_, n) => new Brain(seed * 31 + n, temper));
     return new Match(new Bout({ seed, seats }), (world, tick) =>
-      minds.map((mind, n) => mind.think(world, world.heroes[n]!, tick & 0xffff)),
+      minds.map((mind, n) =>
+        n === own?.seat
+          ? { ...own.sample(), seq: tick & 0xffff }
+          : mind.think(world, world.heroes[n]!, tick & 0xffff),
+      ),
     );
   }
 

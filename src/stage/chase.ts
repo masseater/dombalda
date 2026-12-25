@@ -54,6 +54,8 @@ const TALL: Lens = {
   heed: 0.4,
 };
 
+const TILTS = [-0.5, 0.75] as const;
+const LOWEST = 0.22;
 const PLAIN = 27;
 const GROWS = 0.55;
 
@@ -76,6 +78,9 @@ export class Chase {
   #fight = 0;
   #hand = -1;
   #lean = 1;
+  #tilt = 0;
+  #held = 0;
+  #own = 0;
   readonly #prey = new Vector3();
   readonly #at = new Vector3();
   readonly #to = new Vector3();
@@ -94,6 +99,12 @@ export class Chase {
     this.#ready = false;
   }
 
+  swing(turn: number, tilt: number, hold: number): void {
+    this.#turn = wrapTurn(this.#turn + turn);
+    this.#tilt = clamp(this.#tilt + tilt, ...TILTS);
+    this.#held = hold;
+  }
+
   follow(subject: Subject, prey: Prey | null, secs: number): void {
     if (this.orbit) {
       this.#around(subject, this.orbit);
@@ -103,7 +114,11 @@ export class Chase {
     const ready = this.#ready;
     const ease = (pace: number) => (ready ? 1 - Math.exp(-pace * secs) : 1);
     this.#high += (PLAIN * (subject.high / PLAIN) ** GROWS - this.#high) * ease(2);
-    this.#steer(subject, prey, lens, ease);
+    this.#held = Math.max(0, this.#held - secs);
+    const held = this.#held > 0;
+    this.#own += ((held ? 1 : 0) - this.#own) * ease(held ? 8 : 1.5);
+    if (!held) this.#tilt += -this.#tilt * ease(0.8);
+    this.#steer(subject, prey, lens, ease, held);
     const h = this.#high;
     const [dx, dz] = [Math.cos(this.#turn), Math.sin(this.#turn)];
     const look = blend(lens.roam, lens.fight, this.#fight);
@@ -117,9 +132,11 @@ export class Chase {
     const apart = Math.hypot(this.#prey.x - subject.x, this.#prey.z - subject.z);
     const back = look.back + this.#fight * clamp((apart - 20) / h, 0, 2.4) * 0.3;
     this.#lean += ((prey ? -this.#hand : 1) - this.#lean) * ease(2.4);
-    const eye = place(-back, look.side * this.#lean, look.up, new Vector3());
-    const aim = place(look.ahead, look.aimSide * this.#lean, look.aimUp, new Vector3());
-    const heed = lens.heed * this.#fight;
+    const eyeUp = Math.max(LOWEST, look.up + this.#tilt * 1.7);
+    const aimUp = look.aimUp - this.#tilt * 1.2;
+    const eye = place(-back, look.side * this.#lean, eyeUp, new Vector3());
+    const aim = place(look.ahead, look.aimSide * this.#lean, aimUp, new Vector3());
+    const heed = lens.heed * this.#fight * (1 - this.#own);
     aim.x += (this.#prey.x - subject.x) * heed;
     aim.z += (this.#prey.z - subject.z) * heed;
     this.#at.lerp(eye, ease(9));
@@ -132,7 +149,13 @@ export class Chase {
     this.subject.set(subject.x, subject.y + h * 0.5, subject.z);
   }
 
-  #steer(subject: Subject, prey: Prey | null, lens: Lens, ease: (pace: number) => number): void {
+  #steer(
+    subject: Subject,
+    prey: Prey | null,
+    lens: Lens,
+    ease: (pace: number) => number,
+    held: boolean,
+  ): void {
     if (prey) {
       if (this.#fight < 0.05) this.#prey.set(prey.x, 0, prey.z);
       this.#prey.x += (prey.x - this.#prey.x) * ease(7);
@@ -148,6 +171,7 @@ export class Chase {
       const [near, far] = lens.swing;
       want = line + this.#hand * (near + (far - near) * clamp((apart - 18) / 70, 0, 1));
     }
+    if (held) return;
     const gap = Math.abs(wrapTurn(want - this.#turn));
     const pace = (prey ? 3.4 : 2.2) * clamp(gap * 1.6, 0.25, 1);
     this.#turn = mixTurn(this.#turn, want, ease(pace));

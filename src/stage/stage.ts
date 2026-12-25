@@ -96,6 +96,12 @@ export class Stage {
     return stage;
   }
 
+  size(wide: number, high: number, ratio: number): void {
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(wide, high);
+    this.chase.size(wide, high);
+  }
+
   reset(now: Snapshot): void {
     const { city, crowd, litter } = this.#players;
     crowd.reset(now.heroes);

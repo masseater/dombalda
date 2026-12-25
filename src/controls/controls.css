@@ -1,0 +1,36 @@
+.touch {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  visibility: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch.shown {
+  visibility: visible;
+}
+
+.stick {
+  position: absolute;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  left: max(26px, env(safe-area-inset-left));
+  width: 124px;
+  height: 124px;
+  border: 5px solid #f3f1ea;
+  border-radius: 50%;
+  outline: 2px solid #16181a;
+}
+
+.stick.held {
+  bottom: auto;
+  translate: -50% -50%;
+}
+
+.knob {
+  position: absolute;
+  inset: 32px;
+  background: #f3f1ea;
+  border: 2px solid #16181a;
+  border-radius: 50%;
+}

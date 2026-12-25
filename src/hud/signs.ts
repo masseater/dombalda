@@ -6,6 +6,7 @@ import { deedOf, make, mark, tons, wear, write } from "#/signs/index.ts";
 const COOLS = { a: "coolA", b: "coolB", ult: "coolUlt", leap: "coolLeap" } as const;
 type Shown = keyof typeof COOLS;
 const SLOTS: readonly Shown[] = ["a", "b", "leap", "ult"];
+const FIST = "attack";
 
 export type Keys = Record<Slot, string>;
 export const DESK_KEYS: Keys = {
@@ -25,6 +26,7 @@ interface Post {
 
 export class Signs {
   readonly root = make("div", "signs");
+  readonly buttons = new Map<Slot, HTMLElement>();
   readonly #posts = new Map<Shown, Post>();
   #hero = "";
 
@@ -35,8 +37,14 @@ export class Signs {
       const name = make("small", "name");
       const root = make("div", `sign ${slot}`, face, left, name, make("kbd", "", keys[slot]));
       this.#posts.set(slot, { root, face, left, name });
+      this.buttons.set(slot, root);
       this.root.append(root);
     }
+    const fist = make("div", "face");
+    fist.innerHTML = deedOf("futo", FIST);
+    const attack = make("div", "sign attack", fist);
+    this.buttons.set(FIST, attack);
+    this.root.append(attack);
   }
 
   show(me: HeroState & OwnState): void {

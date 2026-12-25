@@ -559,6 +559,105 @@
   background: var(--warn);
 }
 
+.hud .sign.attack {
+  display: none;
+}
+
+.hud.thumbs {
+  --t: min(100vw / 844, 100vh / 390);
+}
+
+.hud.thumbs .sign kbd {
+  display: none;
+}
+
+.hud.thumbs .deck {
+  inset: 0;
+  display: block;
+  translate: none;
+}
+
+.hud.thumbs .scale {
+  position: absolute;
+  bottom: calc(12 * var(--t));
+  left: 50%;
+  translate: -62% 0;
+}
+
+.hud.thumbs .signs {
+  position: absolute;
+  right: max(calc(14 * var(--t)), env(safe-area-inset-right));
+  bottom: max(calc(12 * var(--t)), env(safe-area-inset-bottom));
+  width: calc(230 * var(--t));
+  height: calc(210 * var(--t));
+}
+
+.hud.thumbs .sign {
+  position: absolute;
+  width: calc(80 * var(--s));
+  --u: var(--s);
+}
+
+.hud.thumbs .sign.held {
+  scale: 0.93;
+}
+
+.hud.thumbs .sign.attack {
+  --s: calc(1.28 * var(--t));
+
+  right: 0;
+  bottom: 0;
+  display: grid;
+}
+
+.hud.thumbs .sign.attack .face {
+  color: #fff;
+  --hole: #1a4fa3;
+}
+
+.hud.thumbs .sign.attack .face::before {
+  inset: 0;
+  background: #1a4fa3;
+  border-radius: 50%;
+  outline: calc(1.5 * var(--u)) solid var(--ink);
+  box-shadow: inset 0 0 0 calc(4 * var(--u)) #fff;
+  rotate: none;
+}
+
+.hud.thumbs .sign.attack .picto {
+  width: 62%;
+  height: 62%;
+}
+
+.hud.thumbs .sign.a {
+  --s: calc(0.95 * var(--t));
+
+  right: calc(108 * var(--t));
+  bottom: calc(2 * var(--t));
+}
+
+.hud.thumbs .sign.b {
+  --s: calc(0.95 * var(--t));
+
+  right: calc(84 * var(--t));
+  bottom: calc(76 * var(--t));
+}
+
+.hud.thumbs .sign.leap {
+  --s: calc(0.9 * var(--t));
+
+  right: calc(4 * var(--t));
+  bottom: calc(102 * var(--t));
+}
+
+.hud.thumbs .sign.ult {
+  --s: calc(0.86 * var(--t));
+
+  right: calc(150 * var(--t));
+  bottom: calc(82 * var(--t));
+  width: calc(106 * var(--s));
+}
+
 @media (max-aspect-ratio: 9/10) {
   .hud {
     --u: 100vw / 390;
@@ -601,5 +700,23 @@
 
   .hud .sign kbd {
     display: none;
+  }
+
+  .hud.thumbs {
+    --t: 100vw / 390;
+  }
+
+  .hud.thumbs .scale {
+    top: calc(152 * var(--t));
+    bottom: auto;
+    left: calc(12 * var(--t));
+    width: calc(150 * var(--t));
+    translate: none;
+    --u: 0.72 * var(--t);
+  }
+
+  .hud.thumbs .sign.ult {
+    right: calc(136 * var(--t));
+    bottom: calc(92 * var(--t));
   }
 }

@@ -168,7 +168,7 @@ export function settleOut(ground: Ground, body: Body, verbs: BodyVerbs): void {
     if (!verbs.bump(body, lot, near.x, near.z)) shoved(body, lot, radius);
   }
   for (const post of ground.posts)
-    if (post.hp > 0)
+    if (post.hp > 0 && post.side !== body.side)
       parted(body, post.x, post.z, POST_BODY[post.post].radius + radius, [post.x < 0 ? 1 : -1, 0]);
   body.x = clamp(body.x, radius - EDGE.x, EDGE.x - radius);
   body.z = clamp(body.z, radius - EDGE.z, EDGE.z - radius);

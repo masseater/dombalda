@@ -1,5 +1,5 @@
 import "./hud.css";
-import type { Cue, HeroState, OwnState, Snapshot } from "#/rules/index.ts";
+import type { Cue, HeroState, OwnState, Slot, Snapshot } from "#/rules/index.ts";
 import { make, mark } from "#/signs/index.ts";
 import { Board } from "./board.ts";
 import { Guide } from "./guide.ts";
@@ -32,6 +32,10 @@ export class Hud {
       this.#guide.root,
       make("div", "deck", this.#scale.root, this.#signs.root),
     );
+  }
+
+  get buttons(): ReadonlyMap<Slot, HTMLElement> {
+    return this.#signs.buttons;
   }
 
   hear(cues: readonly Cue[], now: Snapshot, you: number): void {
