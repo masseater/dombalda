@@ -1,4 +1,4 @@
-import { NeutralToneMapping, PCFShadowMap, Scene, WebGPURenderer } from "three/webgpu";
+import { NeutralToneMapping, PCFShadowMap, Scene, Vector3, WebGPURenderer } from "three/webgpu";
 import { loadBeasts, loadProps } from "#/beasts/index.ts";
 import { City } from "#/city/index.ts";
 import { Effects } from "#/effects/index.ts";
@@ -149,6 +149,22 @@ export class Stage {
     const target = foe?.out === 0 ? { x: foe.x, z: foe.z, high: tallOf(foe) } : null;
     this.chase.follow(at, target, secs);
     this.chase.jolt(this.#players.effects.shake, this.#clock);
+  }
+
+  get turn(): number {
+    return this.chase.turn;
+  }
+
+  above(id: number): { x: number; y: number; far: number } | undefined {
+    const at = this.#players.crowd.above(id, new Vector3());
+    if (!at) return undefined;
+    const { camera } = this.chase;
+    const far = at.distanceTo(camera.position);
+    at.project(camera);
+    if (at.z > 1 || Math.abs(at.x) > 1.05 || at.y < -1 || at.y > 1.4) return undefined;
+    const { width, height } = this.renderer.domElement.getBoundingClientRect();
+    const y = Math.max(0.185, (1 - at.y) / 2);
+    return { x: ((at.x + 1) / 2) * width, y: y * height, far };
   }
 
   async ready(): Promise<void> {

@@ -1,0 +1,605 @@
+.hud {
+  --u: min(100vw / 1280, 100vh / 720);
+  --friend: #0b6e8c;
+  --friend-deep: #084b60;
+  --foe: #c62420;
+  --foe-deep: #7f1512;
+  --board: #f3f1ea;
+  --ink: #16181a;
+  --amber: #ffb21a;
+  --warn: #f7c100;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font:
+    800 calc(14 * var(--u)) / 1.2 "M PLUS 1p",
+    sans-serif;
+  color: var(--ink);
+  pointer-events: none;
+  user-select: none;
+}
+
+.hud .picto {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hud .route {
+  position: absolute;
+  top: calc(14 * var(--u));
+  left: 50%;
+  width: calc(620 * var(--u));
+  padding: calc(5 * var(--u)) calc(26 * var(--u)) calc(25 * var(--u));
+  translate: -50% 0;
+  background: var(--board);
+  border: calc(2 * var(--u)) solid var(--ink);
+}
+
+.hud .names {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  height: calc(23 * var(--u));
+  font-size: calc(13 * var(--u));
+}
+
+.hud .names > span {
+  display: flex;
+  gap: calc(7 * var(--u));
+  align-items: baseline;
+}
+
+.hud .names > :last-child {
+  flex-direction: row-reverse;
+}
+
+.hud .share,
+.hud .clock {
+  font:
+    900 calc(19 * var(--u)) / 1 "Overpass",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud .names > :first-child .share {
+  color: var(--friend);
+}
+
+.hud .names > :last-child .share {
+  color: var(--foe);
+}
+
+.hud .line {
+  position: relative;
+  height: calc(9 * var(--u));
+}
+
+.hud .track {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: #b9b6ab;
+}
+
+.hud .fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: var(--friend);
+}
+
+.hud .track.foe .fill {
+  right: 0;
+  left: auto;
+  background: var(--foe);
+}
+
+.hud .stop {
+  position: absolute;
+  top: 50%;
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+  translate: -50% -50%;
+  background: #fff;
+  border: calc(3 * var(--u)) solid var(--ink);
+  border-radius: 50%;
+}
+
+.hud .stop.tower {
+  width: calc(19 * var(--u));
+  height: calc(19 * var(--u));
+  border-radius: calc(3 * var(--u));
+}
+
+.hud .stop.gone {
+  background: var(--ink);
+  scale: 0.7;
+}
+
+.hud .pin {
+  position: absolute;
+  top: calc(13 * var(--u));
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  padding: calc(2 * var(--u));
+  translate: -50% 0;
+  color: #fff;
+  background: var(--friend);
+  border: calc(2 * var(--u)) solid var(--board);
+  border-radius: 50%;
+  --hole: var(--friend);
+}
+
+.hud .pin.foe {
+  background: var(--foe);
+  --hole: var(--foe);
+}
+
+.hud .pin.you {
+  z-index: 1;
+  width: calc(31 * var(--u));
+  height: calc(31 * var(--u));
+  outline: calc(2 * var(--u)) solid var(--ink);
+}
+
+.hud .pin.left .picto {
+  scale: -1 1;
+}
+
+.hud .pin.out {
+  opacity: 0;
+}
+
+.hud .guide {
+  position: absolute;
+  top: calc(16 * var(--u));
+  left: calc(18 * var(--u));
+  display: flex;
+  gap: calc(12 * var(--u));
+  align-items: center;
+  min-width: calc(176 * var(--u));
+  padding: calc(9 * var(--u)) calc(16 * var(--u)) calc(8 * var(--u)) calc(13 * var(--u));
+  color: #fff;
+  background: #1a4fa3;
+  border-radius: calc(7 * var(--u));
+  box-shadow:
+    inset 0 0 0 calc(2 * var(--u)) #1a4fa3,
+    inset 0 0 0 calc(4 * var(--u)) #fff;
+}
+
+.hud .guide .arrow {
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+}
+
+.hud .guide .words {
+  display: grid;
+}
+
+.hud .guide .text {
+  font-size: calc(19 * var(--u));
+  line-height: 1.15;
+}
+
+.hud .guide .far {
+  font:
+    800 calc(17 * var(--u)) / 1.15 "Overpass",
+    "M PLUS 1p",
+    sans-serif;
+}
+
+.hud .guide.hungry .arrow {
+  display: none;
+}
+
+.hud .board {
+  position: absolute;
+  top: calc(94 * var(--u));
+  left: 50%;
+  padding: calc(5 * var(--u)) calc(20 * var(--u));
+  translate: -50% 0;
+  font:
+    400 calc(30 * var(--u)) / 1.1 "DotGothic16",
+    monospace;
+  color: var(--amber);
+  white-space: nowrap;
+  visibility: hidden;
+  background: #121211;
+  border: calc(3 * var(--u)) solid #46474a;
+}
+
+.hud .board.shown {
+  visibility: visible;
+}
+
+.hud .board[data-kind="good"] {
+  color: #8fdc4a;
+}
+
+.hud .board[data-kind="bad"] {
+  color: #ff5a41;
+}
+
+.hud .feed {
+  position: absolute;
+  top: calc(16 * var(--u));
+  right: calc(18 * var(--u));
+  display: grid;
+  gap: calc(4 * var(--u));
+  justify-items: end;
+}
+
+.hud .feed .line {
+  display: flex;
+  gap: calc(6 * var(--u));
+  align-items: center;
+  height: auto;
+  padding: calc(2 * var(--u)) calc(9 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u));
+  font-size: calc(14 * var(--u));
+  background: var(--board);
+  border: calc(1.5 * var(--u)) solid var(--ink);
+}
+
+.hud .feed .who {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+  padding: calc(1.5 * var(--u));
+  color: #fff;
+  background: var(--friend);
+  --hole: var(--friend);
+}
+
+.hud .feed .who.foe {
+  background: var(--foe);
+  --hole: var(--foe);
+}
+
+.hud .feed .arrow {
+  width: 0;
+  height: 0;
+  border: calc(6 * var(--u)) solid transparent;
+  border-right-width: 0;
+  border-left-color: var(--ink);
+}
+
+.hud .deck {
+  position: absolute;
+  bottom: calc(18 * var(--u));
+  left: 50%;
+  display: flex;
+  gap: calc(26 * var(--u));
+  align-items: end;
+  translate: -50% 0;
+}
+
+.hud .scale {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: calc(214 * var(--u));
+  padding: calc(8 * var(--u)) calc(12 * var(--u)) calc(11 * var(--u));
+  color: #c9cbc6;
+  background: #17181a;
+  border: calc(4 * var(--u)) solid #5a5d5f;
+  border-radius: calc(4 * var(--u));
+}
+
+.hud .scale small {
+  font-size: calc(12 * var(--u));
+}
+
+.hud .reading {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: calc(8 * var(--u));
+  align-items: end;
+  justify-content: end;
+  margin: calc(3 * var(--u)) 0 calc(8 * var(--u));
+}
+
+.hud .sevens {
+  display: block;
+  height: calc(46 * var(--u));
+}
+
+.hud .sevens .on {
+  fill: #ff7a1c;
+}
+
+.hud .sevens .off {
+  fill: #2a2622;
+}
+
+.hud .unit {
+  font:
+    900 calc(24 * var(--u)) / 0.9 "Overpass",
+    sans-serif;
+}
+
+.hud .scale .cells {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  grid-column: 1 / -1;
+  gap: calc(2.5 * var(--u));
+}
+
+.hud .scale .cell {
+  height: calc(11 * var(--u));
+  background: #35302a;
+}
+
+.hud .scale .cell.on {
+  background: #ff7a1c;
+}
+
+.hud .scale .line {
+  position: absolute;
+  top: calc(-4 * var(--u));
+  bottom: calc(-4 * var(--u));
+  left: 75%;
+  width: calc(2.5 * var(--u));
+  height: auto;
+  background: #fff;
+}
+
+.hud .scale.ripe .cell.on {
+  background: #ffe14a;
+}
+
+.hud .scale.ripe .sevens .on {
+  fill: #ffe14a;
+}
+
+.hud .scale.low .cell.on,
+.hud .scale.low .sevens .on {
+  background: #ff3c28;
+  fill: #ff3c28;
+}
+
+.hud .signs {
+  display: flex;
+  gap: calc(15 * var(--u));
+  align-items: end;
+}
+
+.hud .sign {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: calc(80 * var(--u));
+}
+
+.hud .sign .face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(76 * var(--u));
+  height: calc(76 * var(--u));
+  color: var(--ink);
+  --hole: var(--warn);
+}
+
+.hud .sign .face::before {
+  position: absolute;
+  inset: 14.6%;
+  content: "";
+  background: var(--warn);
+  border-radius: calc(6 * var(--u));
+  outline: calc(1.5 * var(--u)) solid var(--ink);
+  box-shadow:
+    inset 0 0 0 calc(2 * var(--u)) var(--warn),
+    inset 0 0 0 calc(4 * var(--u)) var(--ink);
+  rotate: 45deg;
+}
+
+.hud .sign .picto {
+  position: relative;
+  width: 47%;
+  height: 47%;
+}
+
+.hud .sign:not(.ready) .face {
+  --hole: #8f918d;
+  color: #55575a;
+}
+
+.hud .sign:not(.ready) .face::before {
+  background: #8f918d;
+  box-shadow:
+    inset 0 0 0 calc(2 * var(--u)) #8f918d,
+    inset 0 0 0 calc(4 * var(--u)) #55575a;
+}
+
+.hud .sign .left {
+  position: absolute;
+  top: calc(20 * var(--u));
+  font:
+    900 calc(33 * var(--u)) / 1.1 "Overpass",
+    "M PLUS 1p",
+    sans-serif;
+  color: #fff;
+  white-space: nowrap;
+  paint-order: stroke;
+  -webkit-text-stroke: calc(6 * var(--u)) var(--ink);
+}
+
+.hud .sign .name {
+  display: none;
+}
+
+.hud .sign kbd {
+  padding: calc(1 * var(--u)) calc(7 * var(--u)) 0;
+  margin-top: calc(-1 * var(--u));
+  font:
+    800 calc(12 * var(--u)) / 1.35 "Overpass",
+    "M PLUS 1p",
+    sans-serif;
+  white-space: nowrap;
+  background: var(--board);
+  border: calc(1.5 * var(--u)) solid var(--ink);
+}
+
+.hud .sign.ult {
+  width: calc(106 * var(--u));
+}
+
+.hud .sign.ult .face {
+  width: calc(104 * var(--u));
+  height: calc(92 * var(--u));
+  color: #fff;
+  place-items: start center;
+  --hole: var(--foe);
+}
+
+.hud .sign.ult .face::before {
+  inset: 0;
+  background: #fff;
+  border-radius: 0;
+  outline: 0;
+  box-shadow: none;
+  clip-path: polygon(5% 0, 95% 0, 100% 7%, 55% 97%, 45% 97%, 0 7%);
+  rotate: none;
+}
+
+.hud .sign.ult .face::after {
+  position: absolute;
+  inset: 5% 6% 8%;
+  content: "";
+  background: var(--foe);
+  clip-path: polygon(5% 0, 95% 0, 100% 7%, 55% 97%, 45% 97%, 0 7%);
+}
+
+.hud .sign.ult .picto {
+  z-index: 1;
+  width: 44%;
+  height: 50%;
+  margin-top: 12%;
+}
+
+.hud .sign.ult:not(.ready) .face::after {
+  background: linear-gradient(#77797a calc(100% - var(--full, 0) * 100%), var(--foe) 0);
+}
+
+.hud .sign.ult:not(.ready) .face {
+  --hole: #77797a;
+}
+
+.hud .sign.ult .left {
+  top: calc(31 * var(--u));
+  font-size: calc(17 * var(--u));
+  -webkit-text-stroke-width: calc(5 * var(--u));
+}
+
+.hud .sign.ult.cooling .left {
+  top: calc(18 * var(--u));
+  font-size: calc(33 * var(--u));
+}
+
+.hud .sign.ult:not(.ready) .picto {
+  opacity: 0;
+}
+
+.hud .plate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: calc(2 * var(--u)) calc(7 * var(--u));
+  align-items: baseline;
+  justify-content: space-between;
+  width: calc(116 * var(--u));
+  padding: calc(1 * var(--u)) calc(6 * var(--u)) calc(5 * var(--u));
+  margin: calc(-46 * var(--u)) 0 0 calc(-58 * var(--u));
+  color: #fff;
+  visibility: hidden;
+  background: var(--friend);
+  border: calc(1.5 * var(--u)) solid #fff;
+  transform-origin: 50% 100%;
+}
+
+.hud .plate.shown {
+  visibility: visible;
+}
+
+.hud .plate.foe {
+  background: var(--foe);
+}
+
+.hud .plate .mass {
+  font:
+    900 calc(18 * var(--u)) / 1.25 "Overpass",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud .plate .cells {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  grid-column: 1 / -1;
+  gap: calc(1.5 * var(--u));
+}
+
+.hud .plate .cells i {
+  height: calc(6 * var(--u));
+  background: var(--friend-deep);
+}
+
+.hud .plate.foe .cells i {
+  background: var(--foe-deep);
+}
+
+.hud .plate .cells i.on {
+  background: #fff;
+}
+
+.hud .plate.ripe .cells i.on {
+  background: var(--warn);
+}
+
+@media (max-aspect-ratio: 9/10) {
+  .hud {
+    --u: 100vw / 390;
+  }
+
+  .hud .route {
+    top: calc(12 * var(--u));
+    width: calc(366 * var(--u));
+    padding-inline: calc(18 * var(--u));
+  }
+
+  .hud .guide {
+    top: calc(96 * var(--u));
+    left: calc(12 * var(--u));
+    min-width: 0;
+    scale: 0.82;
+    transform-origin: 0 0;
+  }
+
+  .hud .feed {
+    top: calc(96 * var(--u));
+    right: calc(12 * var(--u));
+  }
+
+  .hud .board {
+    top: calc(160 * var(--u));
+    font-size: calc(26 * var(--u));
+  }
+
+  .hud .deck {
+    bottom: calc(26 * var(--u));
+    flex-direction: column;
+    gap: calc(14 * var(--u));
+    align-items: center;
+  }
+
+  .hud .signs {
+    gap: calc(8 * var(--u));
+  }
+
+  .hud .sign kbd {
+    display: none;
+  }
+}

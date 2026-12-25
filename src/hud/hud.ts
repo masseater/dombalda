@@ -1,0 +1,50 @@
+import "./hud.css";
+import type { Cue, HeroState, OwnState, Snapshot } from "#/rules/index.ts";
+import { make, mark } from "#/signs/index.ts";
+import { Board } from "./board.ts";
+import { Guide } from "./guide.ts";
+import { Plates } from "./plates.ts";
+import type { Placed } from "./plates.ts";
+import { Route } from "./route.ts";
+import { Scale } from "./scale.ts";
+import { Signs } from "./signs.ts";
+
+export interface View {
+  readonly turn: number;
+  above(id: number): Placed | undefined;
+}
+
+export class Hud {
+  readonly root = make("div", "hud");
+  readonly #route = new Route();
+  readonly #scale = new Scale();
+  readonly #signs = new Signs();
+  readonly #plates = new Plates();
+  readonly #board = new Board();
+  readonly #guide = new Guide();
+
+  constructor() {
+    this.root.append(
+      this.#plates.root,
+      this.#route.root,
+      this.#board.root,
+      this.#board.feed,
+      this.#guide.root,
+      make("div", "deck", this.#scale.root, this.#signs.root),
+    );
+  }
+
+  hear(cues: readonly Cue[], now: Snapshot, you: number): void {
+    this.#board.hear(cues, now, you);
+  }
+
+  show(now: Snapshot, me: HeroState & OwnState, view: View, secs: number): void {
+    this.#route.show(now, me.id);
+    this.#scale.show(me);
+    this.#signs.show(me);
+    this.#guide.show(now, me, view.turn);
+    this.#plates.show(now.heroes, me.id, (id) => view.above(id));
+    this.#board.step(secs);
+    mark(this.root, "fallen", me.out > 0);
+  }
+}

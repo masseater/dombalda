@@ -93,6 +93,12 @@ export class Crowd {
     };
   }
 
+  above(id: number, into: Vector3): Vector3 | undefined {
+    const seen = this.#last.get(id);
+    if (!seen || seen.out > 0) return undefined;
+    return into.set(seen.x, seen.lift + tallOf(seen) * 1.12, seen.z);
+  }
+
   pose(all: readonly Seen[], secs: number, eye: Vector3): void {
     for (const hero of all) {
       this.#last.set(hero.id, hero);

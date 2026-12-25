@@ -81,6 +81,10 @@ export class Chase {
   readonly #to = new Vector3();
   #ready = false;
 
+  get turn(): number {
+    return this.#turn;
+  }
+
   size(wide: number, high: number): void {
     this.camera.aspect = wide / high;
     this.camera.updateProjectionMatrix();

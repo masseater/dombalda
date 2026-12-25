@@ -26,6 +26,7 @@ const { values } = parseArgs({
     fps: { type: "string", default: "30" },
     sheet: { type: "string" },
     view: { type: "string" },
+    hud: { type: "boolean", default: false },
   },
 });
 
@@ -81,7 +82,7 @@ const [turn = 90, tilt = 8, far = 2.8, aim = 0.5, wide = 34] = (values.view ?? "
   .filter(Boolean)
   .map(Number);
 const orbit = values.view ? { turn, tilt, far, aim, wide } : undefined;
-const take = { width, height, hour: values.hour, quality: values.quality, orbit };
+const take = { width, height, hour: values.hour, quality: values.quality, orbit, hud: values.hud };
 
 async function open(plan: object): Promise<void> {
   await page.goto(served.url + "film.html");

@@ -1,8 +1,10 @@
 import "#/type/index.ts";
+import { Hud } from "#/hud/index.ts";
 import { Match } from "#/reel/index.ts";
 import type { Card, Trial } from "#/reel/index.ts";
 import type { Quality } from "#/render/index.ts";
 import { TICKS } from "#/rules/index.ts";
+import type { HeroState, OwnState } from "#/rules/index.ts";
 import type { Hour } from "#/sky/index.ts";
 import { Stage } from "#/stage/index.ts";
 import type { Orbit } from "#/stage/index.ts";
@@ -14,6 +16,7 @@ interface Take {
   hour: Hour;
   quality: Quality;
   orbit?: Orbit;
+  hud?: boolean;
   card?: Card;
   trial?: Trial;
 }
@@ -24,10 +27,12 @@ class Film {
   readonly stage: Stage;
   readonly #match: Match;
   readonly #you: number;
+  readonly #hud: Hud | undefined;
   #share = 0;
 
-  constructor(stage: Stage, match: Match, you: number) {
+  constructor(stage: Stage, match: Match, you: number, hud: Hud | undefined) {
     this.stage = stage;
+    this.#hud = hud;
     this.#match = match;
     this.#you = you;
     stage.reset(match.now);
@@ -35,13 +40,16 @@ class Film {
 
   #turn(seen: boolean): void {
     const cues = this.#match.step();
-    if (seen) this.stage.play(cues, this.#match.now);
+    if (!seen) return;
+    this.stage.play(cues, this.#match.now);
+    this.#hud?.hear(cues, this.#match.now, this.#you);
   }
 
   #draw(secs: number): void {
     const { was, now } = this.#match;
     const { prey } = now.heroes[this.#you]!;
     this.stage.show({ was, now, share: this.#share }, secs, this.#you, prey < 16 ? prey : null);
+    this.#hud?.show(now, now.heroes[this.#you]! as HeroState & OwnState, this.stage, secs);
   }
 
   async seek(tick: number): Promise<object> {
@@ -84,7 +92,10 @@ async function open(take: Take): Promise<void> {
   const size = [take.width, take.height] as const;
   const stage = await Stage.open(canvas, size, side, take.hour, take.quality);
   stage.chase.orbit = take.orbit ?? null;
-  Object.assign(window, { film: new Film(stage, match, take.you) });
+  const hud = take.hud ? new Hud() : undefined;
+  if (hud) document.body.append(hud.root);
+  await document.fonts.ready;
+  Object.assign(window, { film: new Film(stage, match, take.you, hud) });
 }
 
 Object.assign(window, { openFilm: open });
