@@ -1,1 +1,1 @@
-export { Troupe } from "./troupe.ts";
+export { figureFor, Troupe } from "./troupe.ts";

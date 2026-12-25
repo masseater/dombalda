@@ -2,11 +2,26 @@ import { HERO_BODY } from "#/rules/index.ts";
 import type { HeroId, Kit, Move, Slot } from "#/rules/index.ts";
 import { moveOf } from "#/rules/index.ts";
 import { EBI } from "./ebi/index.ts";
+import { GYU } from "./gyu/index.ts";
+import { HAMAGURI } from "./hamaguri/index.ts";
+import { KANI } from "./kani/index.ts";
+import { MOCHI } from "./mochi/index.ts";
 import { NEGI } from "./negi/index.ts";
+import { SHIITAKE } from "./shiitake/index.ts";
+import { TOFU } from "./tofu/index.ts";
 
 export { spiceOf } from "./spices.ts";
 
-const KITS: Record<HeroId, Kit> = { ebi: EBI, negi: NEGI };
+const KITS: Record<HeroId, Kit> = {
+  ebi: EBI,
+  negi: NEGI,
+  tofu: TOFU,
+  gyu: GYU,
+  mochi: MOCHI,
+  hamaguri: HAMAGURI,
+  shiitake: SHIITAKE,
+  kani: KANI,
+};
 
 export const DIVE: Move = {
   name: "もぐる",

@@ -1,4 +1,5 @@
 import { clamp, TAU } from "#/math.ts";
+import { kitOf } from "#/heroes/index.ts";
 import type { Scene } from "#/play/index.ts";
 import type { Eye } from "#/stage/index.ts";
 import { doneOf, DONENESS, MARK } from "#/rules/index.ts";
@@ -10,7 +11,7 @@ const PAPER = "#fbf3df";
 const FOE = "#f6a91e";
 const ALLY = "#57a83f";
 const DONE_INK = { raw: "#93a39c", warm: "#dba04c", prime: "#e0371c", over: "#4a2412" } as const;
-const HIGH = { ebi: 3.4, negi: 6.6 } as const;
+const MARGIN = { bag: 5.2, core: 5.2, naruto: 3.2 } as const;
 
 export type Lens = Pick<Eye, "project">;
 
@@ -89,7 +90,7 @@ export class Overlay {
 
   #hero(hero: HeroState, scene: Scene, lens: Lens, mine: number, top: number): void {
     if (hero.out > 0 || hero.marks & MARK.dive) return;
-    const spot = lens.project(hero.x, hero.lift + HIGH[hero.hero], hero.z);
+    const spot = lens.project(hero.x, hero.lift + kitOf(hero.hero).body.high, hero.z);
     if (!spot.seen) return;
     const pen = this.#pen;
     const own = hero.id === scene.you;
@@ -164,16 +165,25 @@ export class Overlay {
 
   #mob(mob: MobState, lens: Lens, mine: number): void {
     if (mob.hp >= 0.999) return;
-    const spot = lens.project(mob.x, 2.3, mob.z);
+    const boss = mob.mob === "aku";
+    const spot = lens.project(mob.x, boss ? 5 : 2.3, mob.z);
+    const wide = boss ? 120 : 34;
     if (spot.seen)
-      this.#bar(spot.x - 17, spot.y - 4, 34, 4, mob.hp, mob.side === mine ? ALLY : FOE);
+      this.#bar(
+        spot.x - wide / 2,
+        spot.y - 4,
+        wide,
+        boss ? 8 : 4,
+        mob.hp,
+        mob.side === mine ? ALLY : FOE,
+      );
   }
 
   #post(post: PostState, lens: Lens, mine: number): void {
     if (post.hp <= 0) return;
-    const spot = lens.project(post.x, 5.2, post.z);
+    const spot = lens.project(post.x, MARGIN[post.post], post.z);
     if (!spot.seen) return;
-    const wide = post.post === "core" ? 128 : 104;
+    const wide = post.post === "core" ? 128 : post.post === "bag" ? 104 : 72;
     const x = Math.round(spot.x - wide / 2);
     this.#bar(x, spot.y, wide, 9, post.hp / post.hpMax, post.side === mine ? ALLY : FOE);
     if (!post.shut || post.side === mine) return;

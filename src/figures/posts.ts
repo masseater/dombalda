@@ -20,10 +20,11 @@ import {
 } from "three/tsl";
 import { chase, clamp, mix, TAU } from "#/math.ts";
 import { coated, f1, f3, lit, mixPaint, paintOf } from "#/gloss/index.ts";
-import { geometryOf, joined, placed, skin, tube } from "#/mold/index.ts";
-import type { Cast, Coat, Point } from "#/mold/index.ts";
-import type { PostState, Side } from "#/rules/index.ts";
-import { fleshed, fleshFor } from "./flesh.ts";
+import { block, geometryOf, joined, placed, skin, tube } from "#/mold/index.ts";
+import type { Cast, Coat } from "#/mold/index.ts";
+import { AKA, SHIRO } from "#/rules/index.ts";
+import type { PostKind, PostState, Side } from "#/rules/index.ts";
+import { BANDS, fleshed, fleshFor } from "./flesh.ts";
 import type { Flesh } from "./flesh.ts";
 
 const plain = (hex: number, shine: number): Coat => {
@@ -105,28 +106,12 @@ function crease(x: number, y: number, z: number): number {
   );
 }
 
-function box(half: Point, wrinkled: number, coat: Coat, soft = 0.16): Cast {
-  const power = (value: number) => Math.sign(value) * Math.abs(value) ** soft;
-  return skin({
-    across: 72,
-    along: 44,
-    loop: true,
-    shape: (u, v) => {
-      const a = -u * TAU;
-      const b = (v - 0.5) * Math.PI;
-      const x = power(Math.cos(a)) * Math.abs(Math.cos(b)) ** soft;
-      const y = power(Math.sin(b));
-      const z = power(Math.sin(a)) * Math.abs(Math.cos(b)) ** soft;
-      const dent = 1 - crease(x * 1.9, y * 1.9, z * 1.9) * wrinkled;
-      return [x * half[0] * dent, y * half[1] * dent, z * half[2] * dent];
-    },
-    coat: () => coat,
-  });
-}
+const wrinkled = (share: number) => (x: number, y: number, z: number) =>
+  1 - crease(x * 1.9, y * 1.9, z * 1.9) * share;
 
 function wrapCast(): Cast {
   const foil = plain(0xb9b7ac, 2.1);
-  const body = box([2.05, 1.9, 2.05], 1, foil);
+  const body = block([2.05, 1.9, 2.05], () => foil, 0.16, wrinkled(1));
   const ears = [0, 1, 2, 3].map((at) =>
     placed(
       skin({
@@ -161,7 +146,7 @@ function wrapCast(): Cast {
 
 function cubeCast(): Cast {
   const coat = (): Coat => plain(0x9a4a1e, 1.3);
-  const body = box([1.9, 1.85, 1.9], 0.4, coat(), 0.22);
+  const body = block([1.9, 1.85, 1.9], coat, 0.22, wrinkled(0.4));
   const petals = [0, 1, 2, 3].map((at) =>
     placed(
       skin({
@@ -178,6 +163,39 @@ function cubeCast(): Cast {
     ),
   );
   return joined([body, ...petals]);
+}
+
+function narutoCast(): Cast {
+  const round = (v: number) => clamp((v - 0.3) / 0.7, 0, 1);
+  return joined([
+    skin({
+      across: 144,
+      along: 60,
+      loop: true,
+      shape: (u, v) => {
+        const a = -u * TAU;
+        const r = 2.5 * (1 - round(v)) * (1 + Math.cos(a * 14) * 0.07);
+        const wall = clamp((0.3 - v) / 0.3, 0, 1);
+        return [Math.cos(a) * r, 1.1 - wall * 2.6, Math.sin(a) * r];
+      },
+      coat: (u, v) => {
+        const r = 1 - round(v);
+        const curl = Math.sin(u * TAU + r * 15) > 0.42 && r > 0.06 && r < 0.82 ? 1 : 0;
+        const paint = mixPaint(paintOf(0xfdf7ea), paintOf(0xe8567d), curl);
+        return { raw: paint, done: paint, shine: 1.1 };
+      },
+    }),
+    skin({
+      across: 72,
+      along: 3,
+      loop: true,
+      shape: (u, v) => {
+        const a = -u * TAU;
+        return [Math.cos(a) * 2.76, 0.12 + v * 0.6, Math.sin(a) * 2.76];
+      },
+      coat: () => CLOTH,
+    }),
+  ]);
 }
 
 function signOf(side: Side): CanvasTexture {
@@ -236,9 +254,16 @@ function banner(side: Side): Group {
   return group;
 }
 
+const PLINTH: Record<PostKind, { x: number; y: number }> = {
+  bag: { x: 0, y: -1 },
+  core: { x: 0.4, y: 0 },
+  naruto: { x: 0, y: -2.6 },
+};
+
 interface Stand {
   root: Group;
   body: Group;
+  flags: readonly [Group, Group];
   wrap: Group | undefined;
   flesh: Flesh;
   hp: number;
@@ -263,6 +288,7 @@ export class Posts {
     const flesh = fleshFor(post.side);
     let wrap: Group | undefined;
     if (post.post === "bag") body.add(fleshed(bagCast(), flesh));
+    else if (post.post === "naruto") body.add(fleshed(narutoCast(), flesh));
     else {
       body.add(fleshed(cubeCast(), flesh));
       wrap = new Group();
@@ -271,12 +297,13 @@ export class Posts {
       body.add(wrap);
       body.rotation.set(0.1, 0.5, -0.12);
     }
-    const flag = banner(post.side);
-    flag.position.set(post.post === "bag" ? 0 : 0.4, post.post === "bag" ? -1 : 0, 0);
-    root.add(body, flag);
+    const flags = [banner(AKA), banner(SHIRO)] as const;
+    const { x, y } = PLINTH[post.post];
+    for (const flag of flags) flag.position.set(x, y, 0);
+    root.add(body, ...flags);
     root.position.set(post.x, 0, post.z);
     this.root.add(root);
-    const stand = { root, body, wrap, flesh, hp: post.hp, hurt: 0, fallen: 0 };
+    const stand = { root, body, flags, wrap, flesh, hp: post.hp, hurt: 0, fallen: 0 };
     this.#stands.set(post.id, stand);
     return stand;
   }
@@ -294,11 +321,14 @@ export class Posts {
       stand.root.position.y = -stand.fallen * 9;
       stand.flesh.flash = stand.hurt * 0.4;
       const shake = Math.sin(clock * 60) * stand.hurt * 0.05;
-      const slack = post.post === "bag" ? mix(0.72, 1, share) : mix(0.45, 1, share);
+      const slack = mix(post.post === "core" ? 0.45 : 0.72, 1, share);
       stand.body.scale.set(1.06 - slack * 0.06 + shake, slack - shake, 1.06 - slack * 0.06 + shake);
       if (stand.wrap) stand.wrap.visible = post.shut;
-      const flag = stand.root.children[1]!;
-      flag.rotation.set(stand.fallen * 1.1, -this.#turn(), 0);
+      stand.flesh.band.copy(BANDS[post.side]);
+      stand.flags.forEach((flag, side) => {
+        flag.visible = side === post.side;
+        flag.rotation.set(stand.fallen * 1.1, -this.#turn(), 0);
+      });
     }
   }
 }

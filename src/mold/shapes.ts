@@ -22,6 +22,30 @@ export function ball(radius: number, coat: CoatOf, fine = 20): Cast {
   });
 }
 
+export function block(
+  half: Point,
+  coat: CoatOf,
+  soft = 0.16,
+  dent: (x: number, y: number, z: number) => number = () => 1,
+): Cast {
+  const power = (value: number) => Math.sign(value) * Math.abs(value) ** soft;
+  return skin({
+    across: 72,
+    along: 44,
+    loop: true,
+    shape: (u, v) => {
+      const a = -u * TAU;
+      const b = (v - 0.5) * Math.PI;
+      const x = power(Math.cos(a)) * Math.abs(Math.cos(b)) ** soft;
+      const y = power(Math.sin(b));
+      const z = power(Math.sin(a)) * Math.abs(Math.cos(b)) ** soft;
+      const share = dent(x, y, z);
+      return [x * half[0] * share, y * half[1] * share, z * half[2] * share];
+    },
+    coat,
+  });
+}
+
 export function lathe(
   profile: readonly (readonly [number, number])[],
   coat: CoatOf,

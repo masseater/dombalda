@@ -1,9 +1,7 @@
 import { actionOf, kitOf } from "#/heroes/index.ts";
 import { gap, wrapTurn } from "#/math.ts";
-import { arenaOf, diceOf, DONENESS, idle, inside, KEY } from "#/rules/index.ts";
+import { AKA, diceOf, DONENESS, idle, inside, KEY, MOB_BODY, POT, trailOf } from "#/rules/index.ts";
 import type {
-  Arena,
-  ArenaId,
   Dice,
   HeroState,
   Intent,
@@ -12,6 +10,7 @@ import type {
   Slot,
   Snapshot,
   Spice,
+  TemperId,
 } from "#/rules/index.ts";
 import {
   foesOf,
@@ -24,22 +23,26 @@ import {
   underFire,
 } from "./sense.ts";
 
-export interface Temper {
+interface Temper {
   react: number;
   noise: number;
   dodge: number;
   timing: boolean;
 }
 
-export const TEMPERS = {
+const TEMPER: Record<TemperId, Temper> = {
   easy: { react: 14, noise: 0.22, dodge: 0.25, timing: false },
   plain: { react: 9, noise: 0.1, dodge: 0.6, timing: true },
   keen: { react: 5, noise: 0.045, dodge: 0.88, timing: true },
-} as const satisfies Record<string, Temper>;
-export type TemperId = keyof typeof TEMPERS;
+};
 
-type Goal = "home" | "farm" | "siege" | "fight" | "wait" | "shun";
+type Goal = "home" | "farm" | "siege" | "fight" | "wait" | "shun" | "hunt";
 export type Self = HeroState & OwnState;
+
+interface Near {
+  foe: HeroState;
+  far: number;
+}
 
 const LIKES: Record<Spice, number> = {
   none: 0,
@@ -52,12 +55,15 @@ const LIKES: Record<Spice, number> = {
   tamago: 4,
   momiji: 2,
 };
+const STRIDE = 12;
 
 export class Brain {
   readonly #temper: Temper;
   readonly #dice: Dice;
-  readonly #arena: Arena;
+  readonly #arena = POT;
   #goal: Goal = "farm";
+  #lane = -1;
+  #laneSince = 0;
   #foe = -1;
   #think = 0;
   #x = 0;
@@ -70,10 +76,9 @@ export class Brain {
   #resting = false;
   #seq = 0;
 
-  constructor(temper: Temper, arena: ArenaId, seed: number) {
-    this.#temper = temper;
+  constructor(temper: TemperId, seed: number) {
+    this.#temper = TEMPER[temper];
     this.#dice = diceOf(seed);
-    this.#arena = arenaOf(arena);
   }
 
   decide(view: Snapshot, me: Self): Intent {
@@ -86,6 +91,7 @@ export class Brain {
     }
     if (!standing(me)) {
       this.#resting = false;
+      this.#lane = -1;
       return intent;
     }
     if (this.#think <= 0) {
@@ -99,21 +105,65 @@ export class Brain {
       this.#swayLeft = 12 + Math.floor(this.#dice.next() * 22);
     }
     this.#walk(me, intent);
-    this.#act(view, me, intent);
+    if (!this.#support(view, me, intent)) this.#act(view, me, intent);
     this.#avoid(view, me, intent);
     return intent;
   }
 
-  #home(me: HeroState) {
-    return this.#arena.posts.find((post) => post.side === me.side && post.post === "core")!;
+  #laneOf(at: { x: number; z: number }): number {
+    let best = 0;
+    let near = Infinity;
+    for (let lane = 0; lane < this.#arena.lanes.length; lane++) {
+      const { off } = trailOf(this.#arena, lane, AKA).near(at.x, at.z);
+      if (off < near) {
+        near = off;
+        best = lane;
+      }
+    }
+    return best;
+  }
+
+  #choose(view: Snapshot, me: Self): void {
+    const lanes = this.#arena.lanes.length;
+    if (lanes === 1) {
+      this.#lane = 0;
+      return;
+    }
+    if (this.#lane >= 0 && view.tick - this.#laneSince < 420) return;
+    this.#laneSince = view.tick;
+    const crew = view.heroes.filter((hero) => hero.side === me.side);
+    const order = crew.findIndex((hero) => hero.id === me.id);
+    if (order < lanes) {
+      this.#lane = me.side === AKA ? order : lanes - 1 - order;
+      return;
+    }
+    const need = Array.from({ length: lanes }, (_, lane) => {
+      const trail = trailOf(this.#arena, lane, me.side);
+      const foes = foesOf(view, me).filter((foe) => this.#laneOf(foe) === lane).length;
+      const front = view.mobs
+        .filter((mob) => mob.side !== me.side && mob.mob !== "aku" && this.#laneOf(mob) === lane)
+        .reduce((low, mob) => Math.min(low, trail.near(mob.x, mob.z).along), trail.size);
+      return foes * 0.5 + (1 - front / trail.size) + (lane === this.#lane ? 0.2 : 0);
+    });
+    this.#lane = need.indexOf(Math.max(...need));
+  }
+
+  #along(me: Self, goal: number, side: number): void {
+    const trail = trailOf(this.#arena, this.#lane, me.side);
+    const here = trail.near(me.x, me.z).along;
+    const step =
+      Math.abs(goal - here) > STRIDE * 1.2 ? here + Math.sign(goal - here) * STRIDE : goal;
+    const spot = trail.at(step);
+    this.#x = spot.x - Math.sin(spot.face) * side;
+    this.#z = spot.z + Math.cos(spot.face) * side;
   }
 
   #plan(view: Snapshot, me: Self): void {
+    this.#choose(view, me);
     const kit = kitOf(me.hero);
-    const home = this.#home(me);
-    const foes = foesOf(view, me);
+    const home = this.#arena.posts.find((post) => post.side === me.side && post.post === "core")!;
     const health = me.hp / me.hpMax;
-    const near = foes
+    const near: Near[] = foesOf(view, me)
       .map((foe) => ({ foe, far: gap(foe.x, foe.z, me.x, me.z) }))
       .sort((a, b) => a.far - b.far);
     const closest = near[0];
@@ -124,8 +174,10 @@ export class Brain {
       const finish = closest && closest.far < kit.brain.range + 1 && closest.foe.hp < me.hp * 0.6;
       if (!finish) {
         this.#goal = "home";
-        this.#x = home.x;
-        this.#z = home.z + 3;
+        if (gap(home.x, home.z, me.x, me.z) < 16) {
+          this.#x = home.x;
+          this.#z = home.z + 3;
+        } else this.#along(me, 0, 0);
         return;
       }
     }
@@ -137,81 +189,131 @@ export class Brain {
       this.#z = bait ? bait.z : me.z + (me.z - flow.hashiZ) * 4;
       return;
     }
-    const toward = home.x < 0 ? 1 : -1;
-    const mine = view.mobs.filter((mob) => mob.side === me.side);
-    const theirs = view.mobs.filter((mob) => mob.side !== me.side);
-    if (closest && closest.far < 17) {
-      const friends = friendsOf(view, me).filter(
-        (friend) => gap(friend.x, friend.z, me.x, me.z) < 14,
-      );
-      const rivals = near.filter((each) => each.far < 18);
-      const ours =
-        strength(me) +
-        friends.reduce((sum, friend) => sum + strength(friend) * 0.8, 0) +
-        mine.filter((mob) => gap(mob.x, mob.z, me.x, me.z) < 8).length * 45;
-      const others =
-        rivals.reduce((sum, each) => sum + strength(each.foe) * (each === closest ? 1 : 0.8), 0) +
-        theirs.filter((mob) => gap(mob.x, mob.z, me.x, me.z) < 8).length * 45;
-      let edge = (ours / Math.max(others, 1)) * kit.brain.courage;
-      if (this.#temper.timing) {
-        if (me.done >= DONENESS.prime) edge *= 1.3;
-        if (closest.foe.done >= DONENESS.prime && closest.foe.done < DONENESS.over) edge *= 0.74;
-        if (closest.foe.done >= DONENESS.over) edge *= 1.18;
-      }
-      if (underFire(view, me, closest.foe.x, closest.foe.z)) edge *= 0.5;
-      if (edge > 1.02 || (closest.foe.hp < 260 && edge > 0.7)) {
-        this.#goal = "fight";
-        return;
-      }
-      if (edge < 0.62 && closest.far < 13) {
-        this.#goal = "wait";
-        this.#x = me.x - (closest.foe.x - me.x);
-        this.#z = me.z - (closest.foe.z - me.z) * 0.4;
-        return;
-      }
-    }
-    const post = rivalPosts(view, me)
-      .filter((each) => !each.shut)
-      .sort((a, b) => gap(a.x, a.z, me.x, me.z) - gap(b.x, b.z, me.x, me.z))[0];
-    if (post) {
-      const escort = mine.filter((mob) => gap(mob.x, mob.z, post.x, post.z) < 10).length;
-      const facing = theirs.filter((mob) => gap(mob.x, mob.z, post.x, post.z) < 9).length;
-      if (escort >= 2 && facing < 3 && gap(post.x, post.z, me.x, me.z) < 30) {
-        const stand = Math.min(kit.brain.range, 9) + 1.4;
-        const side = Math.atan2(me.z - post.z, me.x - post.x);
-        this.#goal = "siege";
-        this.#x = post.x + Math.cos(side) * stand;
-        this.#z = post.z + Math.sin(side) * stand;
-        return;
-      }
-    }
-    this.#goal = "farm";
-    const target = theirs
-      .map((mob) => ({ mob, far: gap(mob.x, mob.z, home.x, home.z) }))
-      .sort((a, b) => a.far - b.far)[0]?.mob;
-    const front = mine
-      .map((mob) => ({ mob, far: gap(mob.x, mob.z, home.x, home.z) }))
-      .sort((a, b) => b.far - a.far)[0]?.mob;
-    const own = view.posts.find(
-      (each) => each.side === me.side && each.hp > 0 && each.post === "bag",
+    if (closest && this.#meet(view, me, near)) return;
+    if (this.#hunt(view, me)) return;
+    if (this.#siege(view, me)) return;
+    this.#farm(view, me, closest);
+  }
+
+  #meet(view: Snapshot, me: Self, near: readonly Near[]): boolean {
+    const kit = kitOf(me.hero);
+    const closest = near[0]!;
+    if (closest.far >= 17) return false;
+    const friends = friendsOf(view, me).filter(
+      (friend) => gap(friend.x, friend.z, me.x, me.z) < 14,
     );
-    const anchor = own ?? home;
-    if (target) {
-      const stand = kit.brain.range * 0.92;
-      this.#x = target.x - toward * stand;
-      this.#z = target.z + this.#sway * 1.4;
-    } else {
-      this.#x = front ? front.x - toward * 3 : anchor.x + toward * 5;
-      this.#z = (front?.z ?? anchor.z) + this.#sway * 2;
+    const crowd = (own: boolean) =>
+      view.mobs.filter(
+        (mob) =>
+          (mob.side === me.side) === own && mob.mob !== "aku" && gap(mob.x, mob.z, me.x, me.z) < 8,
+      ).length * 45;
+    const ours =
+      strength(me) + friends.reduce((sum, each) => sum + strength(each) * 0.8, 0) + crowd(true);
+    const others =
+      near
+        .filter((each) => each.far < 18)
+        .reduce((sum, each) => sum + strength(each.foe) * (each === closest ? 1 : 0.8), 0) +
+      crowd(false);
+    let edge = (ours / Math.max(others, 1)) * kit.brain.courage;
+    if (this.#temper.timing) {
+      if (me.done >= DONENESS.prime) edge *= 1.3;
+      if (closest.foe.done >= DONENESS.prime && closest.foe.done < DONENESS.over) edge *= 0.74;
+      if (closest.foe.done >= DONENESS.over) edge *= 1.18;
     }
-    if (this.#temper.timing && me.done >= DONENESS.over - 6 && !closest) this.#x += toward * 5;
+    if (underFire(view, me, closest.foe.x, closest.foe.z)) edge *= 0.5;
+    if (edge > 1.02 || (closest.foe.hp < 260 && edge > 0.7)) {
+      this.#goal = "fight";
+      return true;
+    }
+    if (edge >= 0.62 || closest.far >= 13) return false;
+    this.#goal = "wait";
+    this.#x = me.x - (closest.foe.x - me.x);
+    this.#z = me.z - (closest.foe.z - me.z);
+    return true;
+  }
+
+  #hunt(view: Snapshot, me: Self): boolean {
+    const beast = view.mobs.find((mob) => mob.mob === "aku");
+    if (!beast || !this.#temper.timing || me.hp / me.hpMax < 0.55) return false;
+    const crew = [me, ...friendsOf(view, me)].filter((hero) => hero.hp / hero.hpMax > 0.5);
+    const foes = foesOf(view, me);
+    if (crew.length < 2 || crew.length < foes.length) return false;
+    const order = crew
+      .map((hero) => ({ id: hero.id, far: gap(hero.x, hero.z, beast.x, beast.z) }))
+      .sort((a, b) => a.far - b.far)
+      .findIndex((each) => each.id === me.id);
+    if (order > 1) return false;
+    const stand = Math.max(2.2, kitOf(me.hero).brain.range * 0.8) + MOB_BODY.aku.radius;
+    const face = Math.atan2(me.z - beast.z, me.x - beast.x) + this.#sway * 0.3;
+    this.#goal = "hunt";
+    this.#x = beast.x + Math.cos(face) * stand;
+    this.#z = beast.z + Math.sin(face) * stand;
+    return true;
+  }
+
+  #siege(view: Snapshot, me: Self): boolean {
+    const post = rivalPosts(view, me).sort(
+      (a, b) => gap(a.x, a.z, me.x, me.z) - gap(b.x, b.z, me.x, me.z),
+    )[0];
+    if (!post) return false;
+    const around = (own: boolean, far: number) =>
+      view.mobs.filter(
+        (mob) =>
+          mob.mob !== "aku" &&
+          (mob.side === me.side) === own &&
+          gap(mob.x, mob.z, post.x, post.z) < far,
+      ).length;
+    const far = gap(post.x, post.z, me.x, me.z);
+    const open = post.post === "naruto" ? far < 18 : around(true, 10) >= 2 && far < 30;
+    if (!open || around(false, 9) >= 3) return false;
+    const stand = Math.min(kitOf(me.hero).brain.range, 9) + 1.4;
+    const side = Math.atan2(me.z - post.z, me.x - post.x);
+    this.#goal = "siege";
+    this.#x = post.x + Math.cos(side) * stand;
+    this.#z = post.z + Math.sin(side) * stand;
+    return true;
+  }
+
+  #farm(view: Snapshot, me: Self, closest: Near | undefined): void {
+    this.#goal = "farm";
+    const trail = trailOf(this.#arena, this.#lane, me.side);
+    const spots = view.mobs
+      .filter((mob) => mob.mob !== "aku")
+      .map((mob) => ({ mob, ...trail.near(mob.x, mob.z) }))
+      .filter((each) => each.off < 9);
+    const target = spots
+      .filter((each) => each.mob.side !== me.side)
+      .reduce((low, each) => Math.min(low, each.along), Infinity);
+    const front = spots
+      .filter((each) => each.mob.side === me.side)
+      .reduce((high, each) => Math.max(high, each.along), -1);
+    const own = view.posts.find(
+      (post) =>
+        post.side === me.side &&
+        post.hp > 0 &&
+        post.post === "bag" &&
+        trail.near(post.x, post.z).off < 6,
+    );
+    const anchor = own ? trail.near(own.x, own.z).along : 4;
+    let goal =
+      target < Infinity
+        ? target - kitOf(me.hero).brain.range * 0.92
+        : front >= 0
+          ? front - 3
+          : anchor + 5;
+    if (this.#temper.timing && me.done >= DONENESS.over - 6 && !closest) goal += 5;
+    const soupAt = (along: number) => {
+      const spot = trail.at(along);
+      return ownSoup(view, me, spot.x, spot.z, this.#arena.radius);
+    };
     if (this.#temper.timing && me.done < DONENESS.prime && closest && closest.far < 20)
-      for (let back = 0; back < 5; back++) {
-        if (ownSoup(view, me, this.#x, this.#z, this.#arena.radius) > 0.2) break;
-        this.#x -= toward * 2;
-      }
-    for (let back = 0; back < 8 && underFire(view, me, this.#x, this.#z); back++)
-      this.#x -= toward * 2;
+      for (let back = 0; back < 5 && soupAt(goal) <= 0.2; back++) goal -= 2;
+    for (let back = 0; back < 8; back++) {
+      const spot = trail.at(goal);
+      if (!underFire(view, me, spot.x, spot.z)) break;
+      goal -= 2;
+    }
+    this.#along(me, Math.max(0, goal), this.#sway * 1.6);
   }
 
   #walk(me: Self, intent: Intent): void {
@@ -249,6 +351,36 @@ export class Brain {
     };
   }
 
+  #ready(me: Self, slot: Slot): boolean {
+    if (slot === "ult") return me.done >= DONENESS.prime;
+    return (slot === "a" ? me.coolA : slot === "b" ? me.coolB : me.coolDive) === 0;
+  }
+
+  #support(view: Snapshot, me: Self, intent: Intent): boolean {
+    const kit = kitOf(me.hero);
+    const foes = foesOf(view, me);
+    for (const slot of ["ult", "a", "b"] as const) {
+      const move = kit[slot];
+      if (!move.uses.includes("help") || !this.#ready(me, slot)) continue;
+      const crew = [me, ...friendsOf(view, me)].filter(
+        (each) => gap(each.x, each.z, me.x, me.z) <= move.reach,
+      );
+      const pressed = crew.filter((each) =>
+        foes.some((foe) => gap(foe.x, foe.z, each.x, each.z) < 13),
+      );
+      if (pressed.length === 0) continue;
+      const weakest = crew.reduce((a, b) => (a.hp / a.hpMax < b.hp / b.hpMax ? a : b));
+      const need = weakest.hp / weakest.hpMax;
+      const fit = slot === "ult" ? need < 0.5 || (pressed.length > 1 && need < 0.85) : need < 0.74;
+      if (!fit) continue;
+      intent.aim = Math.atan2(weakest.z - me.z, weakest.x - me.x);
+      intent.reach = gap(weakest.x, weakest.z, me.x, me.z);
+      intent.keys |= KEY[slot];
+      return true;
+    }
+    return false;
+  }
+
   #act(view: Snapshot, me: Self, intent: Intent): void {
     const kit = kitOf(me.hero);
     const foe = view.heroes[this.#foe] as (HeroState & Partial<OwnState>) | undefined;
@@ -266,10 +398,7 @@ export class Brain {
     }
     const fighting = this.#goal === "fight" || this.#goal === "siege";
     const use = (slot: Exclude<Slot, "attack" | "dive">, move: Move): boolean => {
-      if (!foe) return false;
-      const ready =
-        slot === "ult" ? me.done >= DONENESS.prime : slot === "a" ? me.coolA === 0 : me.coolB === 0;
-      if (!ready || foeFar > move.reach + 0.4) return false;
+      if (!foe || !this.#ready(me, slot) || foeFar > move.reach + 0.4) return false;
       const delay =
         move.windup + (move.hold && move.aim === "spot" ? move.hold : 0) + foeFar * 0.012;
       const { aim, far } = this.#aimAt(me, foe, delay);
@@ -297,14 +426,32 @@ export class Brain {
         (foe.hp > foe.hpMax * 0.18 || foeFar > 5) &&
         foeFar < kit.ult.reach * 0.8;
       if (ultFit && use("ult", kit.ult)) return;
-      if (fighting && kit.b.uses.includes("engage") && foeFar > 3.4 && use("b", kit.b)) return;
-      if (
-        kit.a.uses.includes("poke") &&
-        (fighting || !this.#temper.timing || this.#dice.next() < 0.06)
-      )
-        if (use("a", kit.a)) return;
-      if (fighting && kit.b.uses.includes("burst") && use("b", kit.b)) return;
+      for (const slot of ["b", "a"] as const)
+        if (fighting && kit[slot].uses.includes("engage") && foeFar > 3.4 && use(slot, kit[slot]))
+          return;
+      for (const slot of ["a", "b"] as const)
+        if (
+          kit[slot].uses.includes("poke") &&
+          (fighting || !this.#temper.timing || this.#dice.next() < 0.06) &&
+          use(slot, kit[slot])
+        )
+          return;
+      for (const slot of ["b", "a"] as const) {
+        const { uses } = kit[slot];
+        if (fighting && (uses.includes("burst") || uses.includes("area")) && use(slot, kit[slot]))
+          return;
+      }
     }
+    this.#swing(view, me, intent, foe, foeFar);
+  }
+
+  #swing(
+    view: Snapshot,
+    me: Self,
+    intent: Intent,
+    foe: (HeroState & Partial<OwnState>) | undefined,
+    foeFar: number,
+  ): void {
     const strike = actionOf(me.hero, "attack", me.act === "attack" ? me.step + 1 : 0);
     if (foe && foeFar <= strike.reach + 0.7 && this.#goal !== "home") {
       const { aim } = this.#aimAt(me, foe, strike.windup + (strike.area ? 0 : foeFar / 27));
@@ -315,11 +462,14 @@ export class Brain {
     }
     if (this.#goal === "home" || this.#goal === "shun") return;
     const post = rivalPosts(view, me).find(
-      (each) => !each.shut && gap(each.x, each.z, me.x, me.z) < strike.reach + 1.7,
+      (each) => gap(each.x, each.z, me.x, me.z) < strike.reach + 1.7,
     );
     const mob = view.mobs
       .filter(
-        (each) => each.side !== me.side && gap(each.x, each.z, me.x, me.z) < strike.reach + 0.6,
+        (each) =>
+          each.side !== me.side &&
+          gap(each.x, each.z, me.x, me.z) - MOB_BODY[each.mob].radius < strike.reach - 0.1 &&
+          (each.mob !== "aku" || this.#goal === "hunt"),
       )
       .sort((a, b) => a.hp - b.hp)[0];
     const target = this.#goal === "siege" ? (post ?? mob) : (mob ?? post);

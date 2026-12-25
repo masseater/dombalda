@@ -2,7 +2,9 @@ import { FLOW_RULE, SOUP, TICK, ticks } from "#/rules/index.ts";
 import type { Intent, Phase } from "#/rules/index.ts";
 import type { BodyVerbs } from "./body.ts";
 import { paintHeroes, stepHeroes } from "./heroes.ts";
+import { stepAku } from "./aku.ts";
 import { stepHashi } from "./hashi.ts";
+import { stepLadle } from "./ladle.ts";
 import { paintMobs, stepMobs } from "./mobs.ts";
 import { paintPosts, stepPosts } from "./posts.ts";
 import { stepShots } from "./shots.ts";
@@ -68,6 +70,7 @@ export class Bout {
       if (world.tick >= ticks(FLOW_RULE.ready)) {
         world.nextWave += world.tick;
         world.nextHashi += world.tick;
+        world.nextAku += world.tick;
         enter(world, "boil");
       }
       return;
@@ -75,11 +78,13 @@ export class Bout {
     if (world.flow.phase === "over") return;
     world.flow.clock += TICK;
     stepHeroes(world, intents, this.#verbs);
+    stepAku(world);
     stepMobs(world);
     stepPosts(world);
     stepShots(world);
     stepZones(world);
     stepHashi(world);
+    stepLadle(world);
     simmer(world);
     judge(world);
   }

@@ -11,7 +11,7 @@ import { either, f1, f3, f4, flat, lit, paintOf } from "#/gloss/index.ts";
 import { geometryOf } from "#/mold/index.ts";
 import type { Cast } from "#/mold/index.ts";
 import type { Paint } from "#/gloss/index.ts";
-import type { Side } from "#/rules/index.ts";
+import type { Camp } from "#/rules/index.ts";
 
 const CLOTHS: readonly [Paint, Paint] = [paintOf(0xd6241a), paintOf(0xfbf7ea)];
 export const SOUPS: readonly [Paint, Paint] = [paintOf(0xe23d1f), paintOf(0xf8efd6)];
@@ -52,11 +52,11 @@ export class Flock {
     this.mesh.count = 0;
   }
 
-  add(matrix: Matrix4, side: Side, done = 0, flash = 0): void {
+  add(matrix: Matrix4, side: Camp, done = 0, flash = 0): void {
     const at = this.mesh.count;
     if (at >= this.#most) return;
     this.mesh.setMatrixAt(at, matrix);
-    this.#tags.setXYZW(at, side, done, flash, 0);
+    this.#tags.setXYZW(at, Math.min(side, 1), done, flash, 0);
     this.mesh.count = at + 1;
   }
 

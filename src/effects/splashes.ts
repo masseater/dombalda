@@ -4,7 +4,7 @@ import { Flock, SOUPS, Stance } from "#/flock/index.ts";
 import { ball, joined, placed, skin } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 import { diceOf } from "#/rules/index.ts";
-import type { Side } from "#/rules/index.ts";
+import type { Camp } from "#/rules/index.ts";
 
 const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: -1.5 };
 const RATE = 13;
@@ -69,7 +69,7 @@ interface Splash {
   x: number;
   z: number;
   size: number;
-  side: Side;
+  side: Camp;
   born: number;
   turn: number;
 }
@@ -82,7 +82,7 @@ interface Drop {
   vy: number;
   vz: number;
   size: number;
-  side: Side;
+  side: Camp;
   born: number;
 }
 
@@ -103,7 +103,7 @@ export class Splashes {
     this.root.add(...this.#poses.map((flock) => flock.mesh), this.#drops.mesh);
   }
 
-  burst(x: number, z: number, size: number, side: Side, clock: number, drops = 7): void {
+  burst(x: number, z: number, size: number, side: Camp, clock: number, drops = 7): void {
     this.#splashes.push({ x, z, size, side, born: clock, turn: this.#dice.next() * TAU });
     if (this.#splashes.length > 40) this.#splashes.shift();
     for (let at = 0; at < drops; at++) {

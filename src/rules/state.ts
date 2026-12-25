@@ -5,6 +5,7 @@ import {
   FORMS,
   HASHI,
   HEROES,
+  LADLE,
   MOBS,
   PHASES,
   POSTS,
@@ -13,13 +14,14 @@ import {
   WINNERS,
   ZONES,
 } from "./names.ts";
-import type { Side } from "./names.ts";
+import type { Camp, Side } from "./names.ts";
 import type { Field } from "#/wire/index.ts";
 import type { Cue } from "./cues.ts";
 
 const place = fixed(250);
 const tenth = fixed(10);
 const side = u8 as Field<Side>;
+const camp = u8 as Field<Camp>;
 
 export const HERO = record({
   id: u8,
@@ -55,7 +57,7 @@ export type HeroState = TypeOf<typeof HERO>;
 
 export const MOB = record({
   id: u16,
-  side,
+  side: camp,
   mob: choice(MOBS),
   x: place,
   z: place,
@@ -80,7 +82,7 @@ export type ShotState = TypeOf<typeof SHOT>;
 
 export const ZONE = record({
   id: u16,
-  side,
+  side: camp,
   zone: choice(ZONES),
   form: choice(FORMS),
   by: u16,
@@ -121,6 +123,13 @@ export const FLOW = record({
   hashiZ: place,
   hashiFace: turn,
   hashiPrey: u16,
+  hashiIn: u8,
+  ladle: choice(LADLE),
+  ladleSide: side,
+  ladleSince: u16,
+  ladleX: place,
+  ladleZ: place,
+  akuIn: u8,
 });
 export type FlowState = TypeOf<typeof FLOW>;
 

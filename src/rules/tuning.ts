@@ -1,5 +1,6 @@
 import { clamp } from "#/math.ts";
 import type { Done } from "./cues.ts";
+import type { Kit } from "./kit.ts";
 
 export const DONENESS = {
   warm: 40,
@@ -30,6 +31,7 @@ export const SOUP = {
   hero: { size: 2.6, rate: 0.35 },
   bag: { size: 13, rate: 1.5 },
   core: { size: 17, rate: 2.5 },
+  naruto: { size: 10, rate: 1.8 },
   fall: 8.5,
   mobFall: 3,
   bagFall: 13,
@@ -58,6 +60,8 @@ export const LEVELS = {
   shared: 0.65,
   ball: 17,
   egg: 40,
+  aku: 150,
+  naruto: 45,
   bag: 160,
   hero: 90,
   heroPrice: 0.09,
@@ -110,17 +114,50 @@ export const MOB_BODY = {
     every: 1.7,
     windup: 0.45,
   },
+  aku: {
+    hp: 3600,
+    hpUp: 110,
+    radius: 2.6,
+    pace: 5,
+    sight: 9,
+    reach: 9,
+    harm: 120,
+    postHarm: 0,
+    every: 2.4,
+    windup: 0.3,
+  },
+} as const;
+
+export const AKU_RULE = {
+  leash: 12,
+  mend: 0.06,
+  slam: { size: 3.4, arm: 0.85 },
+} as const;
+
+export const LADLE_RULE = {
+  aim: 3.2,
+  pour: 3,
+  every: 0.3,
+  size: 7.5,
+  paint: 11,
+  harm: 42,
+  post: 125,
 } as const;
 
 export const POST_BODY = {
   bag: { hp: 2300, radius: 1.8, reach: 11, harm: 92, every: 1.15, grow: 0.3, growMost: 4 },
   core: { hp: 2600, radius: 2.8, reach: 10.5, harm: 110, every: 1.1, grow: 0.3, growMost: 4 },
+  naruto: { hp: 1000, radius: 1.9, reach: 0, harm: 0, every: 1, grow: 0, growMost: 0 },
   speed: 19,
   hero: 0.75,
   alone: 0.3,
   escort: 14,
+  tender: 0.5,
   shime: 1.5,
+  mend: 0.03,
 } as const;
+
+export const CALL_EVERY = 2;
 
 export const HASHI_RULE = {
   seek: 5.2,
@@ -141,6 +178,10 @@ export const FLOW_RULE = {
 
 export function respawnOf(level: number, shime: boolean): number {
   return HERO_BODY.respawn + HERO_BODY.respawnUp * level + (shime ? HERO_BODY.respawnShime : 0);
+}
+
+export function priceOf(kit: Kit): number {
+  return Math.round(PRICE.base * (kit.worth ?? 1));
 }
 
 export function powerOf(level: number): number {

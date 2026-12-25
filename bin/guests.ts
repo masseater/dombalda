@@ -1,98 +1,160 @@
 import { parseArgs } from "node:util";
-import { Brain, TEMPERS } from "#/brains/index.ts";
-import { seatFor, Session, WireHost } from "#/play/index.ts";
+import { Brain } from "#/brains/index.ts";
+import type { Parcel } from "#/net/index.ts";
+import { Guest, Session } from "#/play/index.ts";
 import type { Scene } from "#/play/index.ts";
-import { idle } from "#/rules/index.ts";
+import { diceOf, idle } from "#/rules/index.ts";
+import { Table } from "#/table/index.ts";
 
 const { values } = parseArgs({
   options: {
-    url: { type: "string", default: "http://localhost:5230" },
-    count: { type: "string", default: "2" },
-    secs: { type: "string", default: "40" },
-    cut: { type: "string", default: "20" },
-    mode: { type: "string", default: "quick" },
+    count: { type: "string", default: "3" },
+    secs: { type: "string", default: "120" },
+    cut: { type: "string", default: "40" },
+    away: { type: "string", default: "5" },
+    lag: { type: "string", default: "40" },
+    jitter: { type: "string", default: "15" },
+    loss: { type: "string", default: "1" },
+    seed: { type: "string", default: "7" },
   },
 });
 
-const mode = values.mode === "solo" ? "solo" : "quick";
-const until = Number(values.secs) * 1000;
+const FRAME = 1000 / 60;
+const lag = Number(values.lag);
+const jitter = Number(values.jitter);
+const loss = Number(values.loss) / 100;
+const cutAt = Number(values.cut) * 1000;
+const backAt = cutAt + Number(values.away) * 1000;
+const dice = diceOf(Number(values.seed));
+const table = new Table({ seed: Number(values.seed), temper: "keen" });
+let clock = 0;
 
-interface Tally {
-  frames: number;
-  gaps: number[];
-  slips: number[];
-  pings: number[];
-  back: number;
-  ended: string;
+class Wire {
+  readonly #hear: (parcel: Parcel) => void;
+  #sent: { due: number; parcel: Parcel }[] = [];
+  #last = 0;
+
+  constructor(hear: (parcel: Parcel) => void) {
+    this.#hear = hear;
+  }
+
+  push(parcel: Parcel): void {
+    const resent = dice.next() < loss ? lag * 2 + 100 : 0;
+    this.#last = Math.max(this.#last, clock + lag + dice.next() * jitter + resent);
+    this.#sent.push({ due: this.#last, parcel });
+  }
+
+  pass(): void {
+    while (this.#sent[0] && this.#sent[0].due <= clock) this.#hear(this.#sent.shift()!.parcel);
+  }
 }
 
-async function visit(at: number): Promise<Tally> {
-  const ticket = await seatFor({ mode }, values.url);
-  const host = new WireHost(ticket, values.url);
-  const tally: Tally = { frames: 0, gaps: [], slips: [], pings: [], back: -1, ended: "" };
-  return await new Promise((resolve) => {
-    let session: Session | undefined;
-    let scene: Scene | undefined;
-    let last = 0;
-    let cutAt = 0;
-    let began = 0;
-    const timer = setInterval(() => {
-      if (!session) return;
-      const now = performance.now();
-      began ||= now;
-      const next = session.frame(now);
-      if (next && next.tick !== scene?.tick) {
-        if (cutAt > 0 && tally.back < 0 && now - last > 60) tally.back = now - cutAt;
-        if (last > 0) tally.gaps.push(now - last);
-        last = now;
-        tally.frames += 1;
-      }
-      scene = next ?? scene;
-      tally.slips.push(session.lag.slip);
-      tally.pings.push(session.lag.ping);
-      if (cutAt === 0 && now - began > Number(values.cut) * 1000 && at === 0) {
-        cutAt = now;
-        host.cut();
-      }
-      if (now - began > until || next?.flow.phase === "over") {
-        tally.ended = next?.flow.winner ?? "";
-        clearInterval(timer);
-        session.close();
-        resolve(tally);
-      }
-    }, 1000 / 60);
-    host.onGone((why) => {
-      clearInterval(timer);
-      tally.ended = why;
-      resolve(tally);
+class Visitor {
+  readonly gaps: number[] = [];
+  readonly slips: number[] = [];
+  returned = -1;
+  readonly #token: string;
+  readonly #guest = new Guest(() => clock);
+  readonly #brain: Brain;
+  #down: Wire | undefined;
+  #up: Wire | undefined;
+  #session: Session | undefined;
+  #scene: Scene | undefined;
+  #drawn = 0;
+  #away = false;
+  #leave = () => {};
+
+  constructor(at: number) {
+    this.#token = "guest" + at.toString();
+    this.#brain = new Brain("keen", 77 + at);
+    this.#guest.onRoom((card) => {
+      if (card.stage === "gather" && !card.seats[card.you]!.ready)
+        this.#guest.ask({ kind: "ready" });
+      if (card.stage === "play")
+        this.#session ??= new Session(this.#guest, card, () => {
+          const scene = this.#scene;
+          return scene?.me && scene.flow.phase !== "ready"
+            ? this.#brain.decide(scene, scene.me)
+            : idle();
+        });
     });
-    host.onRoom((card) => {
-      if (card.stage === "gather") host.ready();
-      else if (!session) {
-        const brain = new Brain(TEMPERS.keen, card.arena, 77 + at);
-        session = new Session(host, card, () =>
-          scene?.me && scene.flow.phase !== "ready" ? brain.decide(scene, scene.me) : idle(),
-        );
-      }
+    this.join();
+  }
+
+  get lag() {
+    return this.#session?.lag;
+  }
+
+  join(): void {
+    const down = new Wire((parcel) => {
+      this.#guest.hear(parcel);
     });
-  });
+    const ear = table.sit(this.#token, {
+      send: (parcel) => {
+        down.push(parcel);
+      },
+      close: () => {},
+    });
+    const up = new Wire((parcel) => {
+      ear.hear(parcel);
+    });
+    this.#guest.join({
+      send: (parcel) => {
+        up.push(parcel);
+      },
+      close: () => {},
+    });
+    this.#down = down;
+    this.#up = up;
+    this.#leave = () => {
+      ear.leave();
+    };
+  }
+
+  cut(): void {
+    this.#away = true;
+    this.#down = undefined;
+    this.#up = undefined;
+    this.#leave();
+  }
+
+  frame(): void {
+    this.#up?.pass();
+    this.#down?.pass();
+    const next = this.#session?.frame(clock);
+    if (!next || next.tick === this.#scene?.tick) return;
+    if (this.#drawn > 0) this.gaps.push(clock - this.#drawn);
+    if (this.#away && clock > backAt) {
+      this.#away = false;
+      this.returned = clock - backAt;
+    }
+    this.#drawn = clock;
+    this.#scene = next;
+    this.slips.push(this.#session!.lag.slip);
+  }
 }
 
-const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
-const worst = (list: number[], share: number) =>
-  list.toSorted((a, b) => a - b)[Math.floor(list.length * share)] ?? 0;
-const tallies = await Promise.all(
-  Array.from({ length: Number(values.count) }, async (_, at) => await visit(at)),
-);
-tallies.forEach((tally, at) => {
+function worst(list: number[], share: number): number {
+  return list.toSorted((a, b) => a - b)[Math.floor(list.length * share)] ?? 0;
+}
+
+const visitors = Array.from({ length: Number(values.count) }, (_, at) => new Visitor(at));
+const [first] = visitors;
+for (let frame = 1; clock < Number(values.secs) * 1000; frame++) {
+  const before = clock;
+  clock = frame * FRAME;
+  if (before < cutAt && clock >= cutAt) first?.cut();
+  if (before < backAt && clock >= backAt) first?.join();
+  table.beat(clock);
+  for (const visitor of visitors) visitor.frame();
+}
+visitors.forEach((visitor, at) => {
   const facts = [
-    `描いた回数 ${tally.frames}`,
-    `往復 ${mean(tally.pings).toFixed(1)}ms`,
-    `予測のずれ 平均 ${mean(tally.slips).toFixed(3)} 99% ${worst(tally.slips, 0.99).toFixed(3)}`,
-    `描く間隔 99% ${worst(tally.gaps, 0.99).toFixed(1)}ms`,
-    tally.back < 0 ? "切断なし" : `復帰まで ${tally.back.toFixed(0)}ms`,
-    tally.ended,
+    `往復 ${visitor.lag?.ping.toFixed(0) ?? "-"}ms`,
+    `表示の遅れ ${visitor.lag?.delay.toFixed(0) ?? "-"}ms`,
+    `予測のずれ 99% ${worst(visitor.slips, 0.99).toFixed(2)}`,
+    `描く間隔 99% ${worst(visitor.gaps, 0.99).toFixed(0)}ms`,
+    visitor.returned < 0 ? "切断なし" : `戻ってから描くまで ${visitor.returned.toFixed(0)}ms`,
   ];
   console.log(`客${at} ${facts.join(" ")}`);
 });
-process.exit(0);

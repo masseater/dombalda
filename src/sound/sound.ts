@@ -4,6 +4,10 @@ import { MARK } from "#/rules/index.ts";
 import type { Cue } from "#/rules/index.ts";
 import type { Eye } from "#/stage/index.ts";
 
+export type Place = "front" | "gather" | "match" | "receipt";
+export type Tap = "press" | "pick" | "ready" | "back" | "deny";
+export type Bus = "music" | "effects";
+
 interface Voice {
   gain: number;
   pan: number;
@@ -15,6 +19,9 @@ export class Sound {
   #out: GainNode | undefined;
   #noise: AudioBuffer | undefined;
   #boil: GainNode | undefined;
+  #music: GainNode | undefined;
+  #place: Place = "front";
+  readonly #share: Record<Bus, number> = { music: 1, effects: 1 };
   readonly #last = new Map<string, number>();
 
   wake(): void {
@@ -24,11 +31,13 @@ export class Sound {
     }
     const context = new AudioContext({ latencyHint: "interactive" });
     const out = context.createGain();
-    out.gain.value = 0.7;
+    const music = context.createGain();
     const squash = context.createDynamicsCompressor();
     squash.threshold.value = -14;
     squash.ratio.value = 5;
-    out.connect(squash).connect(context.destination);
+    out.connect(squash);
+    music.connect(squash);
+    squash.connect(context.destination);
     const noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
     const data = noise.getChannelData(0);
     let seed = 7;
@@ -38,8 +47,20 @@ export class Sound {
     }
     this.#context = context;
     this.#out = out;
+    this.#music = music;
     this.#noise = noise;
+    this.#mix();
     this.#simmer();
+  }
+
+  #mix(): void {
+    if (this.#out) this.#out.gain.value = 0.7 * this.#share.effects;
+    if (this.#music) this.#music.gain.value = 0.7 * this.#share.music;
+  }
+
+  level(bus: Bus, share: number): void {
+    this.#share[bus] = clamp(share, 0, 1);
+    this.#mix();
   }
 
   #simmer(): void {
@@ -182,6 +203,7 @@ export class Sound {
   hear(scene: Scene, ear: Pick<Eye, "project">): void {
     if (!this.#context || this.#context.state !== "running") return;
     for (const cue of scene.cues) this.#cue(cue, scene, ear);
+    if (this.#place !== "match") return;
     const under = scene.me && scene.me.marks & MARK.dive ? 0.02 : 0.05;
     this.#boil!.gain.setTargetAtTime(
       scene.flow.phase === "shime" ? under * 2.2 : under,
@@ -190,7 +212,15 @@ export class Sound {
     );
   }
 
-  hush(): void {
-    if (this.#context) this.#boil!.gain.setTargetAtTime(0, this.#context.currentTime, 0.3);
+  enter(place: Place): void {
+    this.#place = place;
+    if (this.#context && place !== "match")
+      this.#boil!.gain.setTargetAtTime(0, this.#context.currentTime, 0.3);
+  }
+
+  tap(tap: Tap): void {
+    if (this.#context?.state !== "running") return;
+    const voice = { gain: 0.22, pan: 0, at: this.#context.currentTime };
+    this.#wood(voice, { press: 520, pick: 620, ready: 780, back: 390, deny: 240 }[tap]);
   }
 }

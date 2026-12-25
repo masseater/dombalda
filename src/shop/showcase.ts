@@ -1,15 +1,13 @@
 import { Tableau } from "#/play/index.ts";
 import { AKA, TICKS } from "#/rules/index.ts";
-import type { ArenaId, HeroId } from "#/rules/index.ts";
+import type { HeroId } from "#/rules/index.ts";
 import type { Stage } from "#/stage/index.ts";
 
-export class Showcase {
-  readonly #tableau: Tableau;
-  hero: HeroId = "ebi";
+const SPOT = { x: -26, z: 12 };
 
-  constructor(arena: ArenaId) {
-    this.#tableau = new Tableau(arena);
-  }
+export class Showcase {
+  readonly #tableau = new Tableau();
+  hero: HeroId = "ebi";
 
   play(stage: Stage, now: number, secs: number): void {
     const upright = window.innerHeight > window.innerWidth;
@@ -19,17 +17,15 @@ export class Showcase {
         {
           hero: this.hero,
           side: AKA,
-          x: -9,
-          z: 2,
+          ...SPOT,
           face: 0.75 + Math.sin(now * 0.0005) * 0.35,
           done: cooked,
         },
       ]),
       secs,
       {
-        x: -9,
+        ...SPOT,
         y: 1.7,
-        z: 2,
         far: upright ? 19 : 15,
         pitch: 0.36,
         turn: 0,

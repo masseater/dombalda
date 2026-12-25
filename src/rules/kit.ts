@@ -20,6 +20,14 @@ export interface Blow {
   root?: number;
   burn?: { harm: number; secs: number };
   push?: { far: number; secs: number };
+  cook?: number;
+}
+
+export interface Help {
+  heal?: number;
+  guard?: { amount: number; secs: number };
+  haste?: { share: number; secs: number };
+  cook?: number;
 }
 
 export interface Fighter {
@@ -54,13 +62,16 @@ export interface Patch {
   arm: number;
   last?: number;
   blow?: Blow;
-  every?: { secs: number; blow: Blow };
-  blocks?: boolean;
+  help?: Help;
+  every?: { secs: number; blow?: Blow; help?: Help };
+  follow?: boolean;
+  blocks?: number;
   paint?: number;
 }
 
 export interface Verbs {
   strike(by: Fighter, area: Area, blow: Blow, at?: Spot): number;
+  aid(by: Fighter, area: Area, help: Help, at?: Spot): number;
   shoot(by: Fighter, spec: Throw): void;
   lay(by: Fighter, spec: Patch): void;
   rush(by: Fighter, face: number, far: number, secs: number): void;
@@ -71,6 +82,7 @@ export interface Verbs {
   heal(by: Fighter, amount: number): void;
   guard(by: Fighter, amount: number, secs: number): void;
   splash(by: Fighter, x: number, z: number, size: number): void;
+  refund(by: Fighter, slot: Exclude<Slot, "ult">, share: number): void;
 }
 
 export type Use = "poke" | "burst" | "engage" | "escape" | "area" | "help";
@@ -97,8 +109,10 @@ export interface Kit {
   hero: HeroId;
   name: string;
   reading: string;
+  trait: string;
   line: string;
-  body: { hp: number; hpUp: number; pace: number };
+  worth?: number;
+  body: { hp: number; hpUp: number; pace: number; high: number };
   cook: { secs: number; keep: number; over: number };
   attack: readonly Move[];
   a: Move;

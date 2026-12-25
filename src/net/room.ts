@@ -1,4 +1,4 @@
-import type { ArenaId, HeroId, Side } from "#/rules/index.ts";
+import type { HeroId, Side, TemperId } from "#/rules/index.ts";
 
 export const OPCODE = { intent: 1, ping: 2, frame: 3, pong: 4, whole: 5 } as const;
 
@@ -17,26 +17,30 @@ export type Stage = "gather" | "play" | "over";
 export interface RoomCard {
   kind: "room";
   stage: Stage;
-  arena: ArenaId;
-  code: string;
+  temper: TemperId;
   you: number;
-  left: number;
+  host: number;
   seats: SeatCard[];
 }
 
 export type Ask =
   | { kind: "hero"; hero: HeroId }
+  | { kind: "side" }
+  | { kind: "temper"; temper: TemperId }
   | { kind: "ready" }
+  | { kind: "again" }
   | { kind: "name"; name: string };
 
 export type Told = RoomCard | { kind: "gone"; why: string };
 
-export interface Ticket {
-  table: string;
-  token: string;
+export type Parcel = string | Uint8Array<ArrayBuffer>;
+
+export interface Link {
+  send(parcel: Parcel): void;
+  close(): void;
 }
 
-export interface Want {
-  mode: "quick" | "solo" | "room";
-  code?: string;
+export interface Ear {
+  hear(parcel: Parcel): void;
+  leave(): void;
 }

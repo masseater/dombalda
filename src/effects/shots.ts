@@ -3,7 +3,7 @@ import { TAU } from "#/math.ts";
 import { Flock, SOUPS, Stance } from "#/flock/index.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
 import { ball, joined, placed, skin } from "#/mold/index.ts";
-import type { Cast, Coat } from "#/mold/index.ts";
+import type { Cast, Coat, Point } from "#/mold/index.ts";
 import type { ShotState } from "#/rules/index.ts";
 
 const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: -1.5 };
@@ -65,6 +65,12 @@ function core(): Cast {
   });
 }
 
+const pellet = (size: Point, hex: number) =>
+  placed(
+    ball(1, () => solid(hex, 1.1), 14),
+    { size },
+  );
+
 const AHEAD = new Vector3(1, 0, 0);
 
 export class Shots {
@@ -83,6 +89,10 @@ export class Shots {
     ),
     wagiri: new Flock(ring(), 24),
     teppo: new Flock(core(), 8),
+    hira: new Flock(pellet([0.95, 0.14, 0.7], 0xc4483c), 8),
+    nobi: new Flock(pellet([0.95, 0.62, 0.62], 0xfbf6ea), 8),
+    suna: new Flock(pellet([0.42, 0.34, 0.34], 0xc9a86a), 24),
+    houshi: new Flock(pellet([0.42, 0.42, 0.42], 0xe6d3a4), 24),
   };
   readonly #puffs = new Flock(
     ball(0.3, () => solid(0xfffdf6, 0.5), 10),

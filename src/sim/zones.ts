@@ -1,18 +1,35 @@
-import { ticks } from "#/rules/index.ts";
-import { strikeArea } from "./verbs.ts";
+import { MOB_IDS, ticks, WILD } from "#/rules/index.ts";
+import { aidArea, strikeArea } from "./verbs.ts";
+import { alive } from "./world.ts";
 import type { World, Zone } from "./world.ts";
+
+function touch(world: World, zone: Zone, part: Pick<Zone["spec"], "blow" | "help">): void {
+  const by = zone.by < MOB_IDS ? world.heroes[zone.by] : undefined;
+  if (part.blow) strikeArea(world, by, zone.side, zone.spec.area, part.blow, zone, zone.power);
+  if (part.help && by) aidArea(world, by, zone.spec.area, part.help, zone);
+}
+
+function stain(world: World, zone: Zone, strength: number): void {
+  if (zone.spec.paint && zone.side !== WILD)
+    world.field.paint(zone.side, zone.x, zone.z, zone.spec.paint, strength);
+}
 
 function tend(world: World, zone: Zone): boolean {
   const age = world.tick - zone.born;
-  const by = world.heroes[zone.by];
-  if (!by) return false;
-  if (age === zone.arm) {
-    if (zone.spec.paint) world.field.paint(zone.side, zone.x, zone.z, zone.spec.paint, 0.95);
-    if (zone.spec.blow) strikeArea(world, by, zone.spec.area, zone.spec.blow, zone, zone.power);
+  if (zone.spec.follow) {
+    const by = world.heroes[zone.by];
+    if (!by || !alive(by)) return false;
+    zone.x = by.x;
+    zone.z = by.z;
   }
-  if (zone.spec.every && age > zone.arm && (age - zone.arm) % ticks(zone.spec.every.secs) === 0) {
-    strikeArea(world, by, zone.spec.area, zone.spec.every.blow, zone, zone.power);
-    if (zone.spec.paint) world.field.paint(zone.side, zone.x, zone.z, zone.spec.paint, 0.5);
+  if (age === zone.arm) {
+    stain(world, zone, 0.95);
+    touch(world, zone, zone.spec);
+  }
+  const { every } = zone.spec;
+  if (every && age > zone.arm && (age - zone.arm) % ticks(every.secs) === 0) {
+    touch(world, zone, every);
+    stain(world, zone, 0.5);
   }
   return age < Math.max(zone.arm, zone.last);
 }

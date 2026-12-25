@@ -1,6 +1,6 @@
 import { actionOf, kitOf } from "#/heroes/index.ts";
 import { clamp, gap, turnToward } from "#/math.ts";
-import { doneOf, DONENESS, HERO_BODY, KEY, TICK, ticks } from "#/rules/index.ts";
+import { doneOf, DONENESS, HERO_BODY, KEY, POST_BODY, TICK, ticks } from "#/rules/index.ts";
 import type {
   Arena,
   HeroState,
@@ -20,7 +20,7 @@ export interface Ground {
 }
 
 const ORDER: readonly Slot[] = ["dive", "ult", "a", "b", "attack"];
-const COOLS = { attack: "coolAttack", a: "coolA", b: "coolB", dive: "coolDive" } as const;
+export const COOLS = { attack: "coolAttack", a: "coolA", b: "coolB", dive: "coolDive" } as const;
 
 export function readyFor(body: Body, slot: Slot): boolean {
   return slot === "ult" ? body.done >= DONENESS.prime : body[COOLS[slot]] === 0;
@@ -122,7 +122,7 @@ export function settleOut(ground: Ground, body: { x: number; z: number }, radius
   }
   for (const post of ground.posts) {
     if (post.hp <= 0) continue;
-    const need = (post.post === "core" ? 2.8 : 1.8) + radius;
+    const need = POST_BODY[post.post].radius + radius;
     const far = gap(body.x, body.z, post.x, post.z);
     if (far >= need) continue;
     const nx = far > 0.001 ? (body.x - post.x) / far : 1;

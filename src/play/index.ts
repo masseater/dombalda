@@ -1,7 +1,7 @@
+export { Guest } from "./guest.ts";
 export type { Host } from "./host.ts";
-export { Kitchen } from "./kitchen.ts";
+export { House, Screening } from "./house.ts";
 export { Session } from "./session.ts";
 export type { Lag, Scene } from "./session.ts";
-export { seatFor, WireHost } from "./wire-host.ts";
 export { Tableau } from "./tableau.ts";
 export type { Pose } from "./tableau.ts";

@@ -1,8 +1,4 @@
 node_modules
 dist
-.cloudflare
-.wrangler
 .cache
-.dev.vars
-.env*
 /out

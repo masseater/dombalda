@@ -112,7 +112,7 @@ export function ownSoup(
 
 export function underFire(view: Snapshot, me: HeroState, x: number, z: number): boolean {
   return view.posts.some((post) => {
-    if (post.side === me.side || post.hp <= 0) return false;
+    if (post.side === me.side || post.hp <= 0 || post.post === "naruto") return false;
     const reach = POST_BODY[post.post].reach + 1.6;
     if (gap(x, z, post.x, post.z) > reach) return false;
     const shield = view.mobs.filter(
@@ -123,5 +123,5 @@ export function underFire(view: Snapshot, me: HeroState, x: number, z: number): 
 }
 
 export function rivalPosts(view: Snapshot, me: HeroState) {
-  return view.posts.filter((post) => post.side === rival(me.side) && post.hp > 0);
+  return view.posts.filter((post) => post.side === rival(me.side) && post.hp > 0 && !post.shut);
 }

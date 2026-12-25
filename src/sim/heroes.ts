@@ -1,6 +1,7 @@
 import { kitOf } from "#/heroes/index.ts";
 import { clamp, gap } from "#/math.ts";
 import {
+  CALL_EVERY,
   doneOf,
   DONENESS,
   FLOW_RULE,
@@ -14,7 +15,7 @@ import {
   ticks,
   tint,
 } from "#/rules/index.ts";
-import type { Intent, Spice } from "#/rules/index.ts";
+import type { Call, Intent, Spice } from "#/rules/index.ts";
 import { stepBody } from "./body.ts";
 import type { BodyVerbs } from "./body.ts";
 import { has, hurtHero, marksOf } from "./combat.ts";
@@ -116,6 +117,13 @@ function take(world: World, hero: Hero, pick: number): void {
   cue(world, { kind: "spice", ago: 0, to: hero.id, spice });
 }
 
+function shout(world: World, hero: Hero, call: Call): void {
+  if (hero.callLeft > 0) hero.callLeft -= 1;
+  if (call === "none" || hero.callLeft > 0) return;
+  hero.callLeft = ticks(CALL_EVERY);
+  cue(world, { kind: "call", ago: 0, by: hero.id, call, x: hero.x, z: hero.z });
+}
+
 function rise(world: World, hero: Hero): void {
   hero.x = hero.homeX;
   hero.z = hero.homeZ;
@@ -139,6 +147,7 @@ export function stepHeroes(world: World, intents: readonly Intent[], verbs: Body
     hero.seq = intent.seq;
     offer(world, hero);
     take(world, hero, intent.pick);
+    shout(world, hero, intent.call);
     if (hero.outLeft > 0) {
       hero.outLeft -= 1;
       if (hero.outLeft === 0) rise(world, hero);
