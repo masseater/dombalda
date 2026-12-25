@@ -27,16 +27,6 @@ import type { Node, Texture } from "three/webgpu";
 import { f1, f2, f3, f4, grainTexture, lamps } from "#/render/index.ts";
 import type { F1, F2, F3, F4 } from "#/render/index.ts";
 
-export interface Dyes {
-  first?: F3;
-  second?: F3;
-  lamp?: F3;
-  bright?: F1;
-  damage?: F1;
-  shift?: F2;
-  backlit?: boolean;
-}
-
 export interface Livery {
   first: number;
   second: number;
@@ -57,13 +47,13 @@ export interface Coat {
 
 const near = (at: number, wide = 0.12) => [at - wide, at + wide] as const;
 
-export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes = {}): Coat {
+export function coat(decals: Texture, wear: number, livery: Livery): Coat {
   const m = new MeshStandardNodeMaterial();
-  const first = dyes.first ?? uniform(new Color(livery.first));
-  const second = dyes.second ?? uniform(new Color(livery.second));
-  const lamp = dyes.lamp ?? uniform(new Color(livery.lamp));
-  const bright = f1(dyes.bright ?? uniform(1));
-  const damage = f1(dyes.damage ?? uniform(0));
+  const first = uniform(new Color(livery.first));
+  const second = uniform(new Color(livery.second));
+  const lamp = uniform(new Color(livery.lamp));
+  const bright = uniform(1);
+  const damage = uniform(0);
   const flash = uniform(0);
   const dust = uniform(0.6);
   const wound = uniform(new Vector3());
@@ -89,7 +79,7 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
   const alongX = step(max(n.y, n.z), n.x);
   const alongY = step(n.z, n.y).mul(float(1).sub(alongX));
   const lay = (v: F3): F2 => f2(mix(mix(v.xy, v.xz, alongY), v.zy, alongX));
-  const at = dyes.shift ? f2(lay(f3(p)).add(dyes.shift)) : lay(f3(p));
+  const at = lay(f3(p));
   const [gx, gy] = [lay(f3(dFdx(p))), lay(f3(dFdy(p)))];
   const grain = (k: F2, shift: number): F4 => {
     const seen = texture(grainTexture(), at.mul(k).add(shift)) as unknown as {
@@ -172,8 +162,7 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
     .mul(flash)
     .mul(smoothstep(0.1, 0.9, facing))
     .mul(smoothstep(13, 2, length(positionWorld.sub(wound))));
-  const shone = dyes.backlit ? mix(base, stuck.xyz, stuck.w.mul(step(0.0004, look.z))) : base;
-  m.emissiveNode = shone.mul(lit).mul(glow).mul(2.4).add(struck);
+  m.emissiveNode = base.mul(lit).mul(glow).mul(2.4).add(struck);
   return {
     material: m,
     first,

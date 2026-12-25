@@ -1,154 +1,142 @@
-import {
-  abs,
-  float,
-  floor,
-  fract,
-  hash,
-  instanceIndex,
-  mix,
-  normalWorld,
-  positionWorld,
-  smoothstep,
-  step,
-  vec3,
-} from "three/tsl";
-import {
-  BoxGeometry,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  MeshStandardNodeMaterial,
-  PlaneGeometry,
-  Quaternion,
-  Vector3,
-} from "three/webgpu";
-import type { Node, Object3D, WebGPURenderer } from "three/webgpu";
+import { Group, Vector3 } from "three/webgpu";
+import type { Object3D, WebGPURenderer } from "three/webgpu";
 import type { Effects } from "#/effects/index.ts";
-import { AVENUE, LOTS, RAIL } from "#/rules/index.ts";
+import { LOTS, diceOf } from "#/rules/index.ts";
+import type { Lot } from "#/rules/index.ts";
+import { beyond } from "./beyond.ts";
+import { Falls } from "./falls.ts";
+import { streets } from "./ground.ts";
+import { Openness } from "./openness.ts";
+import { Show } from "./show.ts";
+import { openSigns } from "./signs.ts";
+import { LotState } from "./state.ts";
+import { Peep } from "./tear.ts";
+import { built } from "./town.ts";
 
-function facade(): MeshStandardNodeMaterial {
-  const m = new MeshStandardNodeMaterial({ roughness: 0.82 });
-  const side = step(0.5, abs(normalWorld.y).oneMinus());
-  const across = mix(positionWorld.x, positionWorld.z, step(0.5, abs(normalWorld.x)));
-  const own = hash(instanceIndex) as unknown as Node<"float">;
-  const bay = mix(float(2.6), float(4.2), hash(instanceIndex.add(77)));
-  const u = fract(across.div(bay));
-  const v = fract(positionWorld.y.div(3.5));
-  const pane = smoothstep(0.1, 0.13, u)
-    .mul(smoothstep(0.9, 0.87, u))
-    .mul(smoothstep(0.26, 0.29, v))
-    .mul(smoothstep(0.88, 0.85, v))
-    .mul(side)
-    .mul(step(4.5, positionWorld.y));
-  const spot = floor(across.div(bay)).add(floor(positionWorld.y.div(3.5)).mul(131));
-  const shade = hash(spot.add(own.mul(977)));
-  const wall = mix(vec3(0.62, 0.6, 0.56), vec3(0.8, 0.78, 0.73), own);
-  const tint = mix(wall, vec3(0.55, 0.42, 0.34), step(0.8, hash(instanceIndex.add(31))));
-  m.colorNode = mix(tint, mix(vec3(0.04, 0.06, 0.08), vec3(0.2, 0.24, 0.27), shade), pane);
-  m.roughnessNode = mix(float(0.85), float(0.12), pane);
-  return m;
-}
+const NEAR = 5;
+const RUIN = 1.6;
+const OUT = 60;
 
-function street(): MeshStandardNodeMaterial {
-  const m = new MeshStandardNodeMaterial({ roughness: 0.92 });
-  const { x, z } = positionWorld;
-  const lane = smoothstep(0.35, 0.25, abs(abs(z).sub(8))).mul(step(0.45, fract(x.div(14))));
-  const kerb = step(AVENUE - 7, abs(z)).mul(step(abs(z), AVENUE + 1));
-  const mid = smoothstep(0.3, 0.2, abs(abs(z).sub(0.5)));
-  m.colorNode = mix(
-    mix(vec3(0.16, 0.165, 0.175), vec3(0.5, 0.49, 0.46), kerb),
-    vec3(0.85, 0.85, 0.82),
-    lane.add(mid).min(1),
-  );
-  return m;
-}
-
-function between(eye: Vector3, subject: Vector3, lot: (typeof LOTS)[number], wide: number) {
-  const [w, d] = [lot.w / 2 + wide * 0.5, lot.d / 2 + wide * 0.5];
-  for (let n = 0; n < 12; n++) {
-    const t = n / 13;
-    const x = eye.x + (subject.x - eye.x) * t;
-    const y = eye.y + (subject.y - eye.y) * t;
-    const z = eye.z + (subject.z - eye.z) * t;
-    if (Math.abs(x - lot.x) < w && Math.abs(z - lot.z) < d && y < lot.h + 4) return true;
-  }
-  return false;
-}
-
-const put = new Matrix4();
-const none = new Matrix4().makeScale(0, 0, 0);
+const struckAt = ({ x, z, w, d }: Lot, px: number, pz: number, c: number, s: number) => {
+  const from = { x: px - c * OUT - x, z: pz - s * OUT - z };
+  const enter = (at: number, way: number, half: number) =>
+    Math.abs(way) < 0.02 ? -1e6 : (-Math.sign(way) * half - at) / way;
+  const t = Math.max(enter(from.x, c, w / 2), enter(from.z, s, d / 2));
+  const inside = (value: number, half: number) => Math.min(half, Math.max(-half, value));
+  return { x: x + inside(from.x + c * t, w / 2), z: z + inside(from.z + s * t, d / 2) };
+};
 
 export class City {
   readonly object: Object3D = new Group();
-  readonly #blocks: InstancedMesh;
   readonly #effects: Effects;
-  readonly #left = new Uint8Array(LOTS.length);
-  readonly #hidden = new Set<number>();
+  readonly #state: LotState;
+  readonly #peep: Peep;
+  readonly #falls: Falls;
+  readonly #show: Show;
+  readonly #open = new Openness();
+  readonly #dice = diceOf(77);
+  readonly #seenFrom = new Vector3(0, -1e6, 0);
+  #left = new Uint8Array(LOTS.length).fill(255);
+  #cut: ReadonlySet<number> = new Set();
+  #stale = true;
 
-  private constructor(effects: Effects) {
+  private constructor(
+    effects: Effects,
+    { state, peep, falls, show }: { state: LotState; peep: Peep; falls: Falls; show: Show },
+  ) {
     this.#effects = effects;
-    this.#blocks = new InstancedMesh(new BoxGeometry(1, 1, 1), facade(), LOTS.length);
-    this.#blocks.castShadow = this.#blocks.receiveShadow = true;
-    const ground = new Mesh(new PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), street());
-    ground.receiveShadow = true;
-    this.object.add(this.#blocks, ground);
-    this.sync(new Uint8Array(LOTS.length).fill(255));
+    this.#state = state;
+    this.#peep = peep;
+    this.#falls = falls;
+    this.#show = show;
+    this.object.add(show.object, streets(this.#open), beyond());
+    this.sync(this.#left);
   }
 
   static async open(_renderer: WebGPURenderer, effects: Effects): Promise<City> {
-    return await Promise.resolve(new City(effects));
+    const [state, peep] = [new LotState(), new Peep()];
+    const falls = new Falls(state, effects, (x, z, y, size, except) => {
+      const lot = LOTS.find(
+        (each) =>
+          each.id !== except &&
+          each.kind !== "rail" &&
+          Math.abs(each.x - x) < each.w / 2 &&
+          Math.abs(each.z - z) < each.d / 2,
+      );
+      if (lot && !falls.has(lot.id)) state.bore(lot.id, { x, y: Math.min(lot.h, y + 6), z, size });
+    });
+    const show = await Show.open(built(), await openSigns(), state, peep, falls);
+    return new City(effects, { state, peep, falls, show });
   }
 
   sync(town: Uint8Array): void {
-    this.#left.set(town);
-    this.#hidden.clear();
-    for (const lot of LOTS) this.#stand(lot.id, this.#shareOf(lot.id));
-    this.#blocks.instanceMatrix.needsUpdate = true;
-  }
-
-  #shareOf(id: number): number {
-    return this.#left[id]! > 0 ? 1 : 0.06;
-  }
-
-  #stand(id: number, share: number): void {
-    const lot = LOTS[id]!;
-    if (share <= 0) {
-      this.#blocks.setMatrixAt(id, none);
-      return;
+    this.#left = town.slice();
+    this.#falls.clear();
+    for (const lot of LOTS) {
+      this.#state.rest(lot.id);
+      if (town[lot.id] === 0) this.#falls.settle(lot.id);
+      else if (town[lot.id]! < 255) this.#hurt(lot, 1 - town[lot.id]! / 255);
     }
-    const lift = lot.kind === "rail" ? RAIL.high - 2 : 0;
-    const high = (lot.kind === "rail" ? 2 : lot.h) * share;
-    put.compose(
-      new Vector3(lot.x, (share === 1 ? lift : 0) + high / 2, lot.z),
-      new Quaternion(),
-      new Vector3(lot.w, high, lot.d),
-    );
-    this.#blocks.setMatrixAt(id, put);
+    this.#open.reset((lot) => (town[lot.id]! > 0 ? lot.h : RUIN));
+    this.#stale = true;
   }
 
-  crack(_lot: number, x: number, z: number, _face: number, power: number): void {
-    this.#effects.puff({ x, y: 12, z, size: 6 + power * 0.03 });
+  #hurt(lot: Lot, share: number): void {
+    const dice = diceOf(lot.id * 53 + 5);
+    for (let n = 0; n < Math.ceil(share * 4); n++) {
+      const turn = dice.between(0, Math.PI * 2);
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const at = struckAt(lot, lot.x, lot.z, c, s);
+      this.#state.bore(lot.id, { ...at, y: this.#levelOf(lot), size: dice.between(3, 5) });
+    }
   }
 
-  crumble(lot: number, _face: number, _power: number): void {
-    const at = LOTS[lot]!;
-    this.#left[lot] = 0;
-    this.#stand(lot, 0.06);
-    this.#blocks.instanceMatrix.needsUpdate = true;
-    this.#effects.puff({ x: at.x, y: at.h * 0.3, z: at.z, size: Math.max(at.w, at.d) });
+  #levelOf({ h, kind }: Lot): number {
+    if (kind === "rail") return 8.5;
+    return Math.min(h * 0.74, this.#dice.between(9, 17));
+  }
+
+  crack(id: number, x: number, z: number, face: number, power: number): void {
+    const lot = LOTS[id]!;
+    const [c, s] = [Math.cos(face), Math.sin(face)];
+    const at = { ...struckAt(lot, x, z, c, s), y: this.#levelOf(lot) };
+    const size = Math.min(6.4, 2.5 + power * 0.022);
+    if (lot.kind !== "gas")
+      this.#state.bore(id, { x: at.x + c * 0.5, y: at.y, z: at.z + s * 0.5, size });
+    this.#stale = true;
+    const way = { ...at, dirX: -c, dirY: 0.25, dirZ: -s };
+    const e = this.#effects;
+    e.rubble({ ...way, spread: 0.9, speed: 20, count: 10 + size * 3, size: 1.2 });
+    e.puff({ ...at, size: size * 1.7, driftX: -c * 9, driftZ: -s * 9 });
+    if (lot.kind === "rail" || lot.kind === "gas" || lot.kind === "depot")
+      e.sparks({ ...way, spread: 1, speed: 34, count: 14, size: 1 });
+    else e.glass({ ...way, spread: 1, speed: 19, count: 18 + size * 5, size: 0.9 });
+  }
+
+  crumble(id: number, face: number, _power: number): void {
+    const lot = LOTS[id]!;
+    this.#left[id] = 0;
+    this.#falls.start(id, face);
+    this.#open.fell(lot, RUIN, 9);
+    this.#stale = true;
   }
 
   clear(eye: Vector3, subject: Vector3, wide: number): void {
-    for (const lot of LOTS) {
-      const blocks = lot.kind !== "rail" && between(eye, subject, lot, wide);
-      if (blocks === this.#hidden.has(lot.id)) continue;
-      if (blocks) this.#hidden.add(lot.id);
-      else this.#hidden.delete(lot.id);
-      this.#stand(lot.id, blocks ? 0.06 : this.#shareOf(lot.id));
-      this.#blocks.instanceMatrix.needsUpdate = true;
-    }
+    this.#peep.aim(eye, subject, wide);
+    const cut = new Set<number>();
+    for (const { id, kind, x, z, w, d, h } of LOTS)
+      if (kind !== "rail" && this.#left[id]! > 0 && this.#peep.meets(x, z, h, Math.hypot(w, d) / 2))
+        cut.add(id);
+    if (cut.size !== this.#cut.size || [...cut].some((id) => !this.#cut.has(id)))
+      this.#stale = true;
+    this.#cut = cut;
   }
 
-  step(_secs: number, _eye: Vector3): void {}
+  step(secs: number, eye: Vector3): void {
+    if (this.#falls.step(secs)) this.#stale = true;
+    if (!this.#stale && eye.distanceTo(this.#seenFrom) < NEAR) return;
+    this.#stale = false;
+    this.#seenFrom.copy(eye);
+    this.#show.gather(eye, this.#cut);
+  }
 }

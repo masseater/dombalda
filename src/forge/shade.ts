@@ -2,16 +2,15 @@ import { cast, plant } from "./rays.ts";
 import type { Tree } from "./rays.ts";
 import type { Piece } from "./piece.ts";
 
+const RAYS = 40;
 const LIFT = 0.03;
 const K = 67108864;
-type Fan = readonly (readonly [number, number, number])[];
-const fanOf = (rays: number): Fan =>
-  Array.from({ length: rays }, (_, i) => {
-    const u = (i + 0.5) / rays;
-    const a = i * 2.399963229728653;
-    const r = Math.sqrt(u);
-    return [Math.cos(a) * r, Math.sin(a) * r, Math.sqrt(1 - u)] as const;
-  });
+const fan = Array.from({ length: RAYS }, (_, i) => {
+  const u = (i + 0.5) / RAYS;
+  const a = i * 2.399963229728653;
+  const r = Math.sqrt(u);
+  return [Math.cos(a) * r, Math.sin(a) * r, Math.sqrt(1 - u)] as const;
+});
 
 export interface Shading {
   far: number;
@@ -19,18 +18,9 @@ export interface Shading {
   most: number;
   step: number;
   rounds: number;
-  rays: number;
 }
 
-type Look = (at: readonly number[], n: readonly number[]) => number;
-
-function openness(
-  tree: Tree,
-  fan: Fan,
-  at: readonly number[],
-  n: readonly number[],
-  far: number,
-): number {
+function openness(tree: Tree, at: readonly number[], n: readonly number[], far: number): number {
   const [nx = 0, ny = 0, nz = 1] = n;
   const s = nz >= 0 ? 1 : -1;
   const a = -1 / (s + nz);
@@ -46,7 +36,7 @@ function openness(
     const t = cast(tree, ox, oy, oz, dx, dy, dz, far);
     if (t < far) shut += 1 - (t / far) ** 1.5;
   }
-  return 1 - shut / fan.length;
+  return 1 - shut / RAYS;
 }
 
 function welded(pos: readonly number[]): number[] {
@@ -61,18 +51,15 @@ function welded(pos: readonly number[]): number[] {
   return ids;
 }
 
-export function shade(piece: Piece, shading: Shading): number[] {
-  const { far, least, most, step, rounds, rays } = shading;
+export function shade(piece: Piece, { far, least, most, step, rounds }: Shading): number[] {
   const { pos, nor } = piece;
   const tree = plant(Float32Array.from(pos), Uint32Array.from(piece.idx));
-  const fan = fanOf(rays);
-  const look: Look = (at, n) => openness(tree, fan, at, n, far);
   const three = (list: readonly number[], v: number) => [
     list[v * 3]!,
     list[v * 3 + 1]!,
     list[v * 3 + 2]!,
   ];
-  const ao = piece.paint.map((_, v) => look(three(pos, v), three(nor, v)));
+  const ao = piece.paint.map((_, v) => openness(tree, three(pos, v), three(nor, v), far));
   const ids = welded(pos);
   let spots = ids.reduce((a, b) => Math.max(a, b), 0) + 1;
   const pairOf = (a: number, b: number) => Math.min(a, b) * K + Math.max(a, b);
@@ -93,7 +80,7 @@ export function shade(piece: Piece, shading: Shading): number[] {
         continue;
       }
       const middle = p.map((v, k) => (v + q[k]!) / 2);
-      const open = look(middle, meanNormal(piece, a, b));
+      const open = openness(tree, middle, meanNormal(piece, a, b), far);
       seen.set(key, open);
       if (long > most || Math.abs(open - (ao[a]! + ao[b]!) / 2) > step)
         cuts.set(pairOf(ids[a]!, ids[b]!), -1);
@@ -113,7 +100,7 @@ export function shade(piece: Piece, shading: Shading): number[] {
       const spot = known < 0 ? spots++ : known;
       cuts.set(place, spot);
       ids.push(spot);
-      ao.push(seen.get(key) ?? look(three(pos, id), three(nor, id)));
+      ao.push(seen.get(key) ?? openness(tree, three(pos, id), three(nor, id), far));
       return id;
     };
     split(piece, middleOf);
