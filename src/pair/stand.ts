@@ -75,7 +75,7 @@ export class Stand {
     for (const [at, player] of players.entries())
       await player.until(
         "試合が進まない",
-        10,
+        40,
         ({ stage, tick }) => stage === "over" || tick > before[at]! + 45,
       );
   }
