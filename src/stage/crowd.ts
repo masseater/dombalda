@@ -184,12 +184,13 @@ export class Crowd {
     beast.pose(
       {
         ...hero,
-        size: hero.out > 0 ? (fallen?.size ?? 1) : sizeOf(hero.mass),
+        out: hero.whole < 1 ? 0 : hero.out,
+        size: hero.out > 0 && hero.whole === 1 ? (fallen?.size ?? 1) : sizeOf(hero.mass),
         full: Math.min(1, hero.mass / Math.max(1, hero.cap)),
         parts: segmentsOf(hero.mass, hero.cap),
         prey: prey ? new Vector3(prey.x, prey.lift + tallOf(prey) * 0.65, prey.z) : null,
         eye,
-        fallen: hero.out > 0 ? (fallen?.secs ?? 99) : 0,
+        fallen: hero.out > 0 && hero.whole === 1 ? (fallen?.secs ?? 99) : 0,
       },
       secs,
       glows,

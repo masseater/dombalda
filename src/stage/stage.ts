@@ -13,10 +13,11 @@ import type { Cue, Side, Snapshot } from "#/rules/index.ts";
 import { Daylight } from "#/sky/index.ts";
 import type { Hour } from "#/sky/index.ts";
 import { blended, led } from "./blend.ts";
-import type { Seen } from "./blend.ts";
+import type { Led, Seen } from "./blend.ts";
 import { Chase } from "./chase.ts";
 import { Crowd, tallOf, wideOf } from "./crowd.ts";
 import type { Role } from "./crowd.ts";
+import { entrance, woken } from "./entrance.ts";
 import { Litter, Piles } from "./litter.ts";
 import { Marks } from "./marks.ts";
 import { Reacts } from "./reacts.ts";
@@ -28,7 +29,7 @@ export interface Shown {
   was: Snapshot;
   now: Snapshot;
   share: number;
-  me?: Seen | undefined;
+  me?: Led | undefined;
 }
 
 function standing(hero: Seen | undefined): Fighter | null {
@@ -151,12 +152,10 @@ export class Stage {
     const eye = this.chase.camera.position;
     const tick = was.tick + (now.tick - was.tick) * share;
     const span = Math.max(1, now.tick - was.tick);
-    const all = now.heroes.map((hero) =>
-      crowd.shown(
-        me?.id === hero.id ? led(me) : blended(was.heroes[hero.id]!, hero, share, span),
-        secs,
-      ),
-    );
+    const all = now.heroes.map((hero) => {
+      const live = me?.id === hero.id ? led(me) : blended(was.heroes[hero.id]!, hero, share, span);
+      return crowd.shown(woken(live, now, tick), secs);
+    });
     crowd.pose(all, secs, eye);
     this.#piles.begin();
     litter.step(now.scraps, now.heroes, tick, secs);
@@ -167,13 +166,16 @@ export class Stage {
     fixtures.mobs(was.mobs, now.mobs, share);
     for (const { x, z, lift, out, mass } of all)
       if (out === 0 && lift < 3) fixtures.tread(x, z, FOOT * sizeOf(mass));
-    const shot = this.chase.orbit ? null : fixtures.shot();
+    const own = all[subject]!;
+    const rises = own.whole < 1 || now.flow.phase === "ready";
+    const born = rises ? entrance(own, tallOf(own)) : null;
+    const shot = this.chase.orbit ? null : (fixtures.shot() ?? born);
     if (shot) this.chase.watch(shot);
     else this.#follow(all, subject, prey, secs);
     crowd.veil(all, eye, subject, shot ? null : prey, secs);
     this.chase.jolt(effects.shake, this.#clock);
-    city.clear(eye, shot ? [] : bodiesOf([all[subject], prey === null ? undefined : all[prey]]));
-    fixtures.clear(eye, this.chase.subject, tallOf(all[subject]!) * 0.55);
+    city.clear(eye, shot && !born ? [] : bodiesOf([own, prey === null ? undefined : all[prey]]));
+    fixtures.clear(eye, this.chase.subject, tallOf(own) * 0.55);
     city.step(secs, this.chase.camera);
     fixtures.step(secs, eye);
     for (const { lot, face } of fixtures.razed())
@@ -181,7 +183,7 @@ export class Stage {
     for (const { x, z } of fixtures.darkened()) city.dim(x, z);
     const near = shot ? null : this.chase.subject;
     const foe = prey === null || shot ? undefined : all[prey];
-    effects.step(secs, this.chase.camera, near, tallOf(all[subject]!) * 0.55, standing(foe));
+    effects.step(secs, this.chase.camera, near, tallOf(own) * 0.55, standing(foe));
     this.#daylight.turn(now.flow.clock);
     this.#daylight.follow(this.chase.subject);
   }
