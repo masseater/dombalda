@@ -86,7 +86,12 @@ export function knockWith(knock: Knock): Parcel {
 }
 
 export function knockIn(parcel: Parcel): Knock | undefined {
-  return readable(parcel, (from) => (from.uint(1) === OPCODE.knock ? KNOCK.read(from) : undefined));
+  return readable(parcel, (from) => {
+    if (from.uint(1) !== OPCODE.knock) return undefined;
+    const knock = KNOCK.read(from);
+    from.bytes(from.left);
+    return knock;
+  });
 }
 
 export interface Link {

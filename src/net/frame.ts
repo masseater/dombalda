@@ -136,6 +136,7 @@ export class Shelf {
       const cue = CUE.read(from);
       if (tick - cue.ago > newest) cues.push(cue);
     }
+    if (from.left > 0) throw new RangeError("余りがある");
     sheet.cues = cues;
     sheet.at = at;
     sheet.tick = tick;

@@ -57,12 +57,12 @@ export class Tray {
   }
 
   put(intents: readonly Intent[], now: number, due: number): void {
-    const first = intents[0];
-    if (!first) return;
-    if (!this.#open || ahead(first.seq, this.#seq) > SLOTS - intents.length) {
+    const last = intents.at(-1);
+    if (!last) return;
+    if (!this.#open || Math.abs(ahead(last.seq, this.#seq)) >= SLOTS) {
       this.close();
       this.#open = true;
-      this.#seq = (first.seq + Math.max(0, intents.length - KEPT) - 1) & 0xffff;
+      this.#seq = (last.seq - Math.min(intents.length, KEPT)) & 0xffff;
       this.#newest = this.#seq;
     }
     let late: Intent | undefined;
