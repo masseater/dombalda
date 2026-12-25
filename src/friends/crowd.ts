@@ -102,8 +102,9 @@ export function meet(code: string, meeting: Meeting): Crowd {
   }
 
   async function enter(): Promise<void> {
-    const { getRelaySockets, joinRoom } = await import("trystero");
+    const { clearUserIdentity: forget, getRelaySockets, joinRoom } = await import("trystero");
     if (leave) return;
+    forget(APP).catch(() => {});
     const relays = import.meta.env["VITE_RELAYS"] as string | undefined;
     const room = joinRoom(
       {

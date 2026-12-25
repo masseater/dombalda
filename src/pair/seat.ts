@@ -84,6 +84,17 @@ export class Seat {
     }, words);
   }
 
+  async write(selector: string, words: string): Promise<void> {
+    await this.#run(
+      ([where, text]) => {
+        const field = document.querySelector<HTMLInputElement>(where)!;
+        field.value = text;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      },
+      [selector, words] as const,
+    );
+  }
+
   async sees(selector: string, secs: number): Promise<void> {
     await this.#wait(`${selector} が出ない`, secs, async () =>
       this.#run((each) => document.querySelector(each) !== null, selector),

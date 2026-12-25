@@ -1,11 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { alone, finale, follow, lead, refused, Stand, start } from "#/pair/index.ts";
+import { again, alone, finale, follow, lead, refused, Stand, start } from "#/pair/index.ts";
 import type { Browser } from "#/pair/index.ts";
 
 const { values } = parseArgs({
   options: {
-    only: { type: "string", default: "alone,start,late,refused" },
+    only: { type: "string", default: "alone,start,again,late,refused" },
     left: { type: "string", default: "80" },
     word: { type: "string" },
     part: { type: "string", default: "0" },
@@ -18,6 +18,7 @@ const on = values.on as Browser;
 const plays: Record<string, (stand: Stand) => Promise<void>> = {
   alone,
   start,
+  again,
   late: (stand) => finale(stand, Number(values.left)),
   refused,
 };
