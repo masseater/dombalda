@@ -41,6 +41,7 @@ interface Desk {
 const quiet = () => undefined;
 const EVERY = 60;
 const STUCK = 700;
+const PATIENCE = 3000;
 const GESTURES = ["pointerup", "touchend", "click", "keydown"] as const;
 const CLEAR = 10;
 const FADE = 0.9;
@@ -69,6 +70,7 @@ export class Sound {
   #place: Place = "front";
   #heard = 0;
   #moved = 0;
+  #asked = false;
 
   constructor(
     open: () => BaseAudioContext = () => new AudioContext({ latencyHint: "interactive" }),
@@ -86,8 +88,10 @@ export class Sound {
   wake(): void {
     const context = this.#desk?.context;
     if (context && !this.#stuck()) {
-      if (context instanceof AudioContext && context.state !== "running")
+      if (context instanceof AudioContext && context.state !== "running") {
+        this.#asked = true;
         context.resume().catch(quiet);
+      }
       return;
     }
     if (context instanceof AudioContext) context.close().catch(quiet);
@@ -95,8 +99,6 @@ export class Sound {
   }
 
   #set(): void {
-    const session = "audioSession" in navigator ? navigator.audioSession : undefined;
-    if (session) (session as { type: string }).type = "playback";
     const context = this.#open();
     const rig = new Rig(context);
     const tray = new Tray(rig, this.#pantry, this.#trace);
@@ -104,6 +106,7 @@ export class Sound {
     const clerk = new Clerk((line) => this.#pantry.line(line)?.secs);
     this.#desk = { context, rig, maestro, tray, stove: new Stove(rig, tray), clerk };
     this.#moved = performance.now();
+    this.#asked = false;
     this.#mix();
     maestro.enter(this.#place);
     this.step();
@@ -112,18 +115,18 @@ export class Sound {
   #stuck(): boolean {
     const context = this.#desk?.context;
     if (!(context instanceof AudioContext)) return false;
-    return (
-      context.state === "closed" ||
-      (context.state === "running" && performance.now() - this.#moved > STUCK)
-    );
+    const { state } = context;
+    const still = performance.now() - this.#moved;
+    return state === "closed" || still > (state === "running" ? STUCK : PATIENCE);
   }
 
   step(): void {
     const desk = this.#desk;
     if (!desk) return;
     const { context, maestro } = desk;
-    if (context.currentTime !== this.#heard || context.state !== "running")
-      this.#moved = performance.now();
+    const moving = context.currentTime !== this.#heard;
+    if (moving) this.#asked = false;
+    if (moving || (context.state !== "running" && !this.#asked)) this.#moved = performance.now();
     this.#heard = context.currentTime;
     if (context.state !== "closed") maestro.step();
   }
@@ -188,6 +191,8 @@ export class Sound {
   hush(on: boolean): void {
     const context = this.#desk?.context;
     if (!(context instanceof AudioContext)) return;
+    this.#asked = false;
+    this.#moved = performance.now();
     (on ? context.suspend() : context.resume()).catch(quiet);
   }
 }

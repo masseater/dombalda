@@ -54,15 +54,9 @@ function encoded(path: string, wave: Wave, words: readonly string[]): void {
   });
 }
 
-export function saveMp3(path: string, wave: Wave, title: string): void {
-  encoded(path, wave, [
-    "-c:a",
-    "libmp3lame",
-    "-b:a",
-    "320k",
-    "-metadata",
-    ["title", title].join("="),
-  ]);
+export function saveMp3(path: string, wave: Wave, tags: Readonly<Record<string, string>>): void {
+  const labels = Object.entries(tags).flatMap(([name, text]) => ["-metadata", `${name}=${text}`]);
+  encoded(path, wave, ["-c:a", "libmp3lame", "-b:a", "320k", "-id3v2_version", "3", ...labels]);
 }
 
 export function saveWebm(path: string, wave: Wave, kbps: number, sides: 1 | 2): void {
