@@ -1,3 +1,4 @@
+import "#/type/index.ts";
 import {
   BoxGeometry,
   CapsuleGeometry,

@@ -1,3 +1,4 @@
+import "#/type/index.ts";
 import { Match } from "#/reel/index.ts";
 import type { Card, Trial } from "#/reel/index.ts";
 import type { Quality } from "#/render/index.ts";
