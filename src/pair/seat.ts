@@ -62,6 +62,9 @@ export class Seat {
     await this.#run(() => {
       location.href = "about:blank";
     }, undefined);
+    await this.#wait("席を立てない", 30, async () =>
+      this.#run(() => location.href === "about:blank", undefined),
+    );
   }
 
   async reload(): Promise<void> {
