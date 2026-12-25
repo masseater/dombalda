@@ -14,7 +14,7 @@ import {
 import type { Area, Blow, Fighter, Lot, Spot } from "#/rules/index.ts";
 import { dashed, radiusOf } from "./body.ts";
 import type { BodyVerbs } from "./body.ts";
-import { afflict, flingFrom, hurtHero, hurtMob, hurtPost } from "./combat.ts";
+import { afflict, flingFrom, hurtHero, hurtMob, hurtPost, slipped } from "./combat.ts";
 import { bitten, hurtLot, lotAt, razed } from "./lots.ts";
 import { pushed } from "./push.ts";
 import { strewn } from "./scraps.ts";
@@ -40,6 +40,7 @@ export function smite(
   for (const hero of world.heroes) {
     if (hero.side === by.side || !alive(hero) || once?.includes(hero.id)) continue;
     if (!inside(area, at, hero.x, hero.z, radiusOf(hero))) continue;
+    if (slipped(world, hero, by, blow.heavy === true || by.act === "attack")) continue;
     once?.push(hero.id);
     hits += 1;
     const face =
@@ -73,6 +74,7 @@ export function smite(
     hits += 1;
     hurtTrain(world, train, harm, by, by.act);
   }
+  if (hits > 0) by.met = true;
   if (!once) razed(world, area, at, harm * (blow.raze ?? CRUSH.raze), by);
   return hits;
 }
@@ -135,6 +137,8 @@ export function verbsOf(world: World): BodyVerbs {
         return;
       }
       const { foe: prey } = found;
+      if (slipped(world, prey, hero, true)) return;
+      hero.met = true;
       const back = atan2(by.z - prey.z, by.x - prey.x);
       cue(world, { kind: "catch", ago: 0, by: hero.id, to: prey.id, x: prey.x, z: prey.z });
       hurtHero(world, prey, spec.blow.harm * mightOf(by.mass), hero, back, true, hero.act);
@@ -148,11 +152,12 @@ export function verbsOf(world: World): BodyVerbs {
       const free = (other: Hero) => alive(other) && other.safe === 0 && other.gripBy === NOBODY;
       const spot = { ...self(by), side: hero.side };
       const prey = nearestFoe(world.heroes, spot, spec.area, free)?.foe;
-      if (!prey) {
+      if (!prey || slipped(world, prey, hero, true)) {
         razed(world, spec.area, self(by), spec.blow.harm, hero);
         hero.since += ticks(spec.hold);
         return;
       }
+      hero.met = true;
       if (prey.act !== "none") {
         prey.act = "none";
         prey.fired = false;
@@ -183,6 +188,7 @@ export function verbsOf(world: World): BodyVerbs {
     },
     seek: (body, face, move) => sought(world, body, face, move),
     begun(body, slot) {
+      Object.assign(world.heroes[body.id]!, { dash: null, land: null });
       cue(world, {
         kind: "act",
         ago: 0,

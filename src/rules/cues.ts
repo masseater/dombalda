@@ -44,6 +44,15 @@ export const CUE = union({
   call: struct({ ago: u8, by: u8, call: choice(CALLS), x: place, z: place }),
   phase: struct({ ago: u8, phase: choice(PHASES) }),
   grow: struct({ ago: u8, by: u8, cap: u16, x: place, z: place }),
+  dodge: struct({
+    ago: u8,
+    by: u8,
+    from: u16,
+    act: choice(ACTS),
+    x: place,
+    z: place,
+    face: turn,
+  }),
   train: struct({ ago: u8, run: choice(RUNS), line: choice(WAYS), way: choice(WAYS), x: place }),
   derail: struct({ ago: u8, by: u16, line: choice(WAYS), way: choice(WAYS), x: place, pace: u8 }),
 });

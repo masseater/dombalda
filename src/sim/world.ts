@@ -168,6 +168,8 @@ function heroOf(seat: Seat, id: number, order: number): Hero {
     held: 0,
     downLeft: 0,
     fired: false,
+    met: false,
+    riposte: 0,
     wish: "none",
     wishLeft: 0,
     combo: 0,

@@ -141,6 +141,8 @@ export const OWN = record({
   held: u16,
   downLeft: u16,
   fired: flag,
+  met: flag,
+  riposte: u8,
   wish: choice(["none", ...SLOTS]),
   wishLeft: u8,
   combo: u8,

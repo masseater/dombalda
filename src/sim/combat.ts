@@ -1,3 +1,4 @@
+import { actionOf } from "#/heroes/index.ts";
 import { atan2, gap } from "#/math.ts";
 import {
   AKA,
@@ -14,7 +15,7 @@ import {
   ticks,
 } from "#/rules/index.ts";
 import type { Act, Blow, Fling } from "#/rules/index.ts";
-import { dashed, interrupt } from "./body.ts";
+import { dashed, interrupt, slipping } from "./body.ts";
 import { absorbed, shrunk } from "./growth.ts";
 import { shed, strewn } from "./scraps.ts";
 import { alive, cue } from "./world.ts";
@@ -83,6 +84,24 @@ function felled(world: World, hero: Hero, by: Hero | undefined, act: Act, face: 
   });
 }
 
+export function slipped(world: World, hero: Hero, by: Hero, told: boolean): boolean {
+  if (!slipping(hero)) return false;
+  if (!told || hero.riposte > 0) return true;
+  hero.riposte = ticks(BODY.riposte);
+  hero.coolLeap = ticks(actionOf(hero.hero, "leap", 0).cool * 0.5);
+  cue(world, {
+    kind: "dodge",
+    ago: 0,
+    by: hero.id,
+    from: by.id,
+    act: by.act,
+    x: hero.x,
+    z: hero.z,
+    face: atan2(hero.z - by.z, hero.x - by.x),
+  });
+  return true;
+}
+
 export function hurtHero(
   world: World,
   hero: Hero,
@@ -93,7 +112,7 @@ export function hurtHero(
   act: Act,
   from = by?.id ?? NOBODY,
 ): void {
-  if (!alive(hero) || hero.safe > 0 || harm <= 0) return;
+  if (!alive(hero) || hero.safe > 0 || harm <= 0 || slipping(hero)) return;
   const dealt = Math.max(1, Math.round(harm * (1 - (hero.steelLeft > 0 ? hero.steel : 0))));
   const lost = Math.min(hero.mass, dealt);
   hero.mass -= lost;
@@ -136,6 +155,7 @@ export function hurtHero(
 
 export function flingFrom(world: World, hero: Hero, fling: Fling, face: number): void {
   if (!alive(hero) || hero.safe > 0 || hero.steady > 0 || hero.gripBy !== NOBODY) return;
+  if (slipping(hero)) return;
   if (hero.steelLeft > 0 && hero.steel >= 0.4) return;
   interrupt(hero);
   letGo(world, hero);
@@ -154,7 +174,7 @@ export function afflict(
   by: Hero | undefined,
   face: number,
 ): void {
-  if (!alive(hero) || hero.safe > 0) return;
+  if (!alive(hero) || hero.safe > 0 || slipping(hero)) return;
   const firm = hero.steelLeft > 0 && hero.steel >= 0.4;
   if (blow.slow) {
     hero.slow = Math.max(hero.slowLeft > 0 ? hero.slow : 0, blow.slow.share);

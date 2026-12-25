@@ -66,14 +66,20 @@ export function readyFor(body: Body, slot: Slot): boolean {
   return body[COOLS[slot]] === 0 && (slot !== "ult" || body.mass >= body.cap * MASS.ult);
 }
 
+export function slipping(body: Body): boolean {
+  return body.act === "leap" && body.since <= ticks(BODY.slip);
+}
+
 function free(body: Body, slot: Slot): boolean {
-  if (body.act === "none") return true;
-  if (body.act === "ult" || body.act === "leap") return false;
-  if (slot === "attack") return false;
-  if (body.act === "eat") return true;
-  if (!body.fired) return body.act === "attack" || slot === "leap";
-  const move = actionOf(body.hero, body.act, body.step);
-  return body.since >= ticks(move.windup) + ticks(move.hold ?? 0);
+  const { act, fired, met, riposte, since } = body;
+  if (act === "none") return true;
+  if (act === "leap") return slot === "attack" && riposte > 0;
+  if (act === "ult") return false;
+  if (act === "eat") return slot !== "attack";
+  if (!fired) return slot !== "attack" && (act === "attack" || slot === "leap");
+  const move = actionOf(body.hero, act, body.step);
+  const held = ticks(move.windup) + ticks(move.hold ?? 0);
+  return met && since >= held + (slot === "attack" ? ticks(move.recover * BODY.chain) : 0);
 }
 
 export function dashed(body: Body, face: number, far: number, secs: number, arc = 0): void {
@@ -87,9 +93,12 @@ export function dashed(body: Body, face: number, far: number, secs: number, arc 
 
 function begin(body: Body, slot: Slot, intent: Intent, verbs: BodyVerbs): void {
   const pushing = Math.abs(intent.moveX) + Math.abs(intent.moveZ) > 0.1;
-  const step = slot === "attack" && body.comboLeft > 0 ? body.combo : 0;
+  const back = slot === "attack" && body.riposte > 0;
+  const last = kitOf(body.hero).attack.length - 1;
+  const step = back ? last : slot === "attack" && body.comboLeft > 0 ? body.combo : 0;
   const size = sizeOf(body.mass);
   const swing = actionOf(body.hero, slot, step, size);
+  if (back) swing.lunge = (swing.lunge ?? 0) * BODY.spring;
   const want =
     swing.aim === "move" ? (pushing ? atan2(intent.moveZ, intent.moveX) : body.face) : intent.aim;
   const found = swing.aim === "ahead" ? verbs.seek(body, want, swing) : undefined;
@@ -100,6 +109,8 @@ function begin(body: Body, slot: Slot, intent: Intent, verbs: BodyVerbs): void {
   body.step = bites ? 0 : step;
   body.since = 0;
   body.fired = false;
+  body.met = false;
+  body.riposte = 0;
   body.wish = "none";
   body.wishLeft = 0;
   body.face = found?.face ?? want;
@@ -133,7 +144,7 @@ function act(body: Body, verbs: BodyVerbs): void {
   const hold = ticks(move.hold ?? 0);
   if (!body.fired && body.since >= windup) {
     body.fired = true;
-    body[COOLS[slot]] = Math.max(body[COOLS[slot]], ticks(move.cool));
+    if (body.riposte === 0) body[COOLS[slot]] = Math.max(body[COOLS[slot]], ticks(move.cool));
     actionOf(body.hero, slot, body.step, sizeOf(body.mass)).release(verbs, { ...body });
     verbs.fired(body, slot);
   }
@@ -194,6 +205,7 @@ export function stepBody(body: Body, intent: Intent, ground: Ground, verbs: Body
     if (body[name] > 0) body[name] -= 1;
   }
   if (body.comboLeft > 0) body.comboLeft -= 1;
+  if (body.riposte > 0) body.riposte -= 1;
   if (body.wishLeft > 0) body.wishLeft -= 1;
   else body.wish = "none";
   for (const slot of ORDER)
@@ -216,10 +228,8 @@ function rushed(body: Body, verbs: BodyVerbs): void {
   body.rush -= 1;
   body.x += body.rushX * TICK;
   body.z += body.rushZ * TICK;
-  if (body.arc > 0) {
-    const share = 1 - body.rush / body.rushSpan;
-    body.lift = 4 * body.arc * share * (1 - share);
-  }
+  const share = 1 - body.rush / body.rushSpan;
+  body.lift = body.arc > 0 ? 4 * body.arc * share * (1 - share) : body.lift * BODY.sinks;
   verbs.during(body);
   if (body.rush > 0) return;
   body.lift = 0;

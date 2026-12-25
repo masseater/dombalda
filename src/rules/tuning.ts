@@ -50,6 +50,11 @@ export const BODY = {
   lean: 12,
   wide: 1.1,
   contact: 5,
+  slip: 0.2,
+  riposte: 0.8,
+  spring: 2.2,
+  chain: 0.4,
+  sinks: 0.7,
 } as const;
 
 export const CRUSH = {

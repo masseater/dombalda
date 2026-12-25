@@ -64,7 +64,12 @@ export class Foresight {
         if (body.held > 0 && body.downLeft > 0) body.held = body.downLeft;
       },
       bump: (body, lot, x, z) => this.#bump(body, lot, x, z),
-      strike: () => 0,
+      strike: (_, area) => {
+        const body = this.#acting;
+        const open = ({ marks }: HeroState) => (marks & MARK.safe) === 0;
+        if (nearestFoe(this.#sight.heroes, body, area, open)) body.met = true;
+        return 0;
+      },
       bite: nothing,
       lay: nothing,
       hook: nothing,

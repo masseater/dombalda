@@ -30,8 +30,8 @@ export const FUTO: Kit = {
     {
       name: "両腕",
       cool: 0.2,
-      windup: 0.36,
-      recover: 0.4,
+      windup: 0.48,
+      recover: 0.75,
       pace: 0.1,
       aim: "ahead",
       reach: 22,
@@ -51,8 +51,8 @@ export const FUTO: Kit = {
   a: {
     name: "荷投げ",
     cool: 7.5,
-    windup: 0.42,
-    recover: 0.34,
+    windup: 0.46,
+    recover: 0.4,
     pace: 0.2,
     aim: "spot",
     reach: 110,
@@ -71,9 +71,9 @@ export const FUTO: Kit = {
   b: {
     name: "つかみ投げ",
     cool: 10,
-    windup: 0.26,
+    windup: 0.48,
     hold: 0.62,
-    recover: 0.34,
+    recover: 0.7,
     pace: 0.2,
     holdPace: 0.45,
     aim: "ahead",
