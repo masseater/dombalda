@@ -11,6 +11,7 @@ export type Device = "desk" | "touch" | "pad";
 
 interface View {
   turning(): number;
+  held(): boolean;
   swing(turn: number, tilt: number, hold: number): void;
 }
 
@@ -21,7 +22,7 @@ interface Aimed {
 
 const LEAN = 14;
 const NARROW = 0.7;
-const HOLD = { desk: 1, touch: 1.4, pad: 1.4 } as const;
+const HOLD = { desk: 2.2, touch: 1.4, pad: 1.4 } as const;
 
 export class Pilot {
   readonly touch: Touch;
@@ -61,7 +62,7 @@ export class Pilot {
         : device === "pad"
           ? this.#pushed!.look
           : this.#desk.look();
-    if (x || y || (device === "desk" && this.#desk.locked)) this.#view.swing(x, y, HOLD[device]);
+    if (x || y) this.#view.swing(x, y, HOLD[device]);
   }
 
   #world(way: Drag): { x: number; z: number } {
@@ -125,11 +126,10 @@ export class Pilot {
     if (device === "touch") return this.#byTouch(intent, way);
     const slots = device === "pad" ? this.#pushed!.slots : this.#desk.take();
     for (const slot of slots) intent.keys |= KEY[slot];
-    const steady = device === "pad" || this.#desk.locked;
     const slot = [...slots].find((each) => each !== "attack") ?? "attack";
     const turn = this.#view.turning();
     const move = actionOf(this.#me.hero, slot, this.#me.step);
-    const aimed = steady
+    const aimed = this.#view.held()
       ? (this.#nearest(move.reach + LEAN, turn) ?? { face: turn, reach: move.reach * 0.7 })
       : this.#aimed(slot, undefined, way);
     intent.aim = aimed.face;

@@ -6,12 +6,14 @@ import { Session } from "#/play/index.ts";
 import type { Host, Scene } from "#/play/index.ts";
 import type { Quality } from "#/render/index.ts";
 import { POST_IDS } from "#/rules/index.ts";
+import type { Snapshot } from "#/rules/index.ts";
 import { mark } from "#/signs/index.ts";
 import { Stage } from "#/stage/index.ts";
 
 const LONGEST = 0.1;
 const FINEST = 1440;
 const KEPT = "dombalda.fit";
+const LINGERS = { felled: 9, called: 3 } as const;
 
 export class Round {
   readonly #stage: Stage;
@@ -22,12 +24,14 @@ export class Round {
   readonly #fit = new Fit(Number(localStorage.getItem(KEPT)));
   #before = 0;
   #begun = false;
+  #ended = 0;
 
   private constructor(app: HTMLElement, stage: Stage, host: Host, card: RoomCard) {
     this.#stage = stage;
     this.#hud = new Hud();
     this.#pilot = new Pilot(stage.renderer.domElement, this.#hud.buttons, {
       turning: () => stage.chase.turn,
+      held: () => stage.chase.held,
       swing: (turn, tilt, hold) => {
         stage.chase.swing(turn, tilt, hold);
       },
@@ -73,7 +77,14 @@ export class Round {
     this.#begun = true;
     this.#draw(scene, scene.me, secs);
     if (this.#fit.feed(gap, performance.now() - began)) this.#sized();
-    return scene.now.flow.phase !== "over";
+    return this.#goes(scene.now, secs);
+  }
+
+  #goes({ flow, posts }: Snapshot, secs: number): boolean {
+    if (flow.phase !== "over") return true;
+    this.#ended += secs;
+    const felled = posts.some(({ post, hp }) => post === "tower" && hp <= 0);
+    return this.#ended < (felled ? LINGERS.felled : LINGERS.called);
   }
 
   #draw(scene: Scene, me: NonNullable<Scene["me"]>, secs: number): void {

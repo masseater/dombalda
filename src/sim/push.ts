@@ -1,12 +1,11 @@
 import { kitOf } from "#/heroes/index.ts";
 import { atan2, clamp } from "#/math.ts";
-import { CRUSH, mightOf, sizeOf, TICK } from "#/rules/index.ts";
+import { BODY, CRUSH, mightOf, sizeOf, TICK } from "#/rules/index.ts";
 import type { Lot } from "#/rules/index.ts";
 import { radiusOf } from "./body.ts";
 import type { Body } from "./body.ts";
 
 const FELLS = 9999;
-const TOUCHING = 0.86;
 
 export function pushed(
   body: Body,
@@ -42,7 +41,7 @@ interface Bulk {
 }
 
 export function crowded(one: Bulk, two: Bulk): readonly [x: number, z: number] | undefined {
-  const need = (radiusOf(one) + radiusOf(two)) * TOUCHING;
+  const need = (radiusOf(one) + radiusOf(two)) * BODY.apart;
   const dx = one.x - two.x;
   const dz = one.z - two.z;
   const far = Math.sqrt(dx * dx + dz * dz);

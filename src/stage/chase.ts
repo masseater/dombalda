@@ -40,21 +40,24 @@ export interface Orbit {
 interface Lens {
   roam: Framing;
   fight: Framing;
+  hand: Framing;
   swing: readonly [near: number, far: number];
   heed: number;
 }
 
 const WIDE: Lens = {
   roam: { back: 2.2, up: 1.0, side: 0.5, ahead: 2.2, aimUp: 0.68, aimSide: 0.28, wide: 54 },
-  fight: { back: 2.15, up: 0.94, side: 0.2, ahead: 0.5, aimUp: 0.52, aimSide: 0.1, wide: 52 },
-  swing: [0.9, 0.36],
+  fight: { back: 1.8, up: 0.95, side: 0.5, ahead: 0.55, aimUp: 0.52, aimSide: 0.3, wide: 58 },
+  hand: { back: 1.95, up: 1.15, side: 1.4, ahead: 0.6, aimUp: 0.5, aimSide: 0.8, wide: 56 },
+  swing: [1.35, 0.7],
   heed: 0.42,
 };
 
 const TALL: Lens = {
   roam: { back: 2.7, up: 1.9, side: 0.16, ahead: 1.5, aimUp: 0.5, aimSide: 0.06, wide: 66 },
-  fight: { back: 2.7, up: 1.95, side: 0.1, ahead: 0.4, aimUp: 0.45, aimSide: 0, wide: 66 },
-  swing: [0.42, 0.16],
+  fight: { back: 1.8, up: 2.2, side: 0.1, ahead: 0.4, aimUp: 0.4, aimSide: 0, wide: 60 },
+  hand: { back: 2, up: 2.6, side: 0.3, ahead: 0.4, aimUp: 0.4, aimSide: 0.1, wide: 60 },
+  swing: [1.25, 0.6],
   heed: 0.4,
 };
 
@@ -99,6 +102,10 @@ export class Chase {
     return this.#turn;
   }
 
+  get held(): boolean {
+    return this.#held > 0;
+  }
+
   size(wide: number, high: number): void {
     this.camera.aspect = wide / high;
     this.camera.updateProjectionMatrix();
@@ -133,7 +140,7 @@ export class Chase {
     const shut = this.#shut(subject, this.#turn, lens, others);
     this.#over += (Math.min(1, shut) - this.#over) * ease(shut > this.#over ? 3 : 1.2);
     const [dx, dz] = [Math.cos(this.#turn), Math.sin(this.#turn)];
-    const look = blend(lens.roam, lens.fight, this.#fight);
+    const look = blend(lens.roam, blend(lens.fight, lens.hand, this.#own), this.#fight);
     const lift = subject.y * 0.55;
     const place = (along: number, side: number, up: number, into: Vector3) =>
       into.set(

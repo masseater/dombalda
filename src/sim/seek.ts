@@ -14,6 +14,7 @@ import type { Body } from "./body.ts";
 
 export type Sight = Pick<Snapshot, "heroes" | "mobs" | "posts" | "town">;
 
+const PRESS = 2;
 const wideOf = ({ mass }: { mass: number }) => BODY.radius * sizeOf(mass);
 
 export function sought(
@@ -26,7 +27,7 @@ export function sought(
   const far = Math.min(BODY.seek, Math.max(BODY.contact, (move.lunge ?? 0) + move.reach / 2) + 12);
   let best: { face: number; far: number } | undefined;
   let least = Infinity;
-  const weigh = (x: number, z: number, radius: number, bias: number, id: number) => {
+  const weigh = (x: number, z: number, radius: number, bias: number, id: number, rest = 3) => {
     const out = Math.max(0, gap(x, z, body.x, body.z) - radius - own);
     if (out > far) return;
     const turn = atan2(z - body.z, x - body.x);
@@ -35,12 +36,15 @@ export function sought(
     const cost = out * 0.6 + off * 26 + bias;
     if (cost >= least) return;
     least = cost;
-    best = { face: turn, far: Math.max(0, out - 3) };
+    best = { face: turn, far: Math.max(0, out - rest) };
     body.prey = id;
   };
   body.prey = NOBODY;
-  for (const hero of world.heroes)
-    if (hero.side !== body.side && hero.mass > 0) weigh(hero.x, hero.z, wideOf(hero), 0, hero.id);
+  for (const hero of world.heroes) {
+    if (hero.side === body.side || hero.mass <= 0) continue;
+    const wide = wideOf(hero);
+    weigh(hero.x, hero.z, wide, 0, hero.id, (own + wide) * (BODY.apart - 1) - PRESS);
+  }
   for (const post of world.posts)
     if (post.side !== body.side && post.hp > 0 && !post.shut)
       weigh(post.x, post.z, POST_BODY[post.post].radius, 14, post.id);

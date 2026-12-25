@@ -11,19 +11,19 @@ export interface HourLook extends SkyLook {
 }
 
 const day: HourLook = {
-  zenith: 0x3b78b8,
-  mid: 0x9fc0d6,
-  haze: 0xeeeeea,
-  ground: 0xaba598,
-  sun: 0xfff0d4,
-  sunPower: 5.2,
-  sunDir: [-0.55, 0.46, 0.55],
-  ambient: 1.1,
-  half: 640,
+  zenith: 0x2b6cb0,
+  mid: 0x8ab4d0,
+  haze: 0xd6dfe0,
+  ground: 0x9a9488,
+  sun: 0xffecc6,
+  sunPower: 7.2,
+  sunDir: [-0.6, 0.42, 0.46],
+  ambient: 0.55,
+  half: 720,
   cloud: 0.85,
   cloudTint: 0xfffaf0,
-  exposure: 1.08,
-  around: 1,
+  exposure: 0.98,
+  around: 0.62,
   lamps: 0,
 };
 
@@ -82,7 +82,7 @@ export const LOOKS: Record<Hour, HourLook> = { day, dusk, night };
 
 const SUNSET = 258;
 const COURSE: readonly (readonly [number, HourLook])[] = [
-  [0, { ...day, sunDir: [-0.5, 0.62, 0.5] }],
+  [0, { ...day, sunDir: [-0.52, 0.56, 0.5] }],
   [84, day],
   [132, { ...dusk, sunDir: [-0.6, 0.32, 0.58] }],
   [222, { ...dusk, sunPower: 6, sunDir: [-0.64, 0.17, 0.62], haze: 0xffc892 }],

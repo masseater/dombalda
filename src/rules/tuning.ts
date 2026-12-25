@@ -33,6 +33,7 @@ export function segmentsOf(mass: number, cap: number): number {
 
 export const BODY = {
   radius: 7.6,
+  apart: 1.5,
   swift: 9,
   turn: 7,
   buffer: 0.28,
