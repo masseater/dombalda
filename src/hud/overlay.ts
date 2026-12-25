@@ -8,22 +8,24 @@ import type { Cue, Done, HeroState, MobState, PostState } from "#/rules/index.ts
 import { STATES } from "./dial.ts";
 import { shore } from "./shore.ts";
 import type { Box, Lens, Shore } from "./shore.ts";
+import { aside, laneFor, Tally } from "./tally.ts";
+import type { Blow } from "./tally.ts";
 
 const TOP = { bag: 5.2, core: 5.2, naruto: 3.2 } as const;
 const FLAG = 1.3;
 const WARNED = 1.6;
 const NEAR = 26;
+const LANE = 6;
+const BURST = { wide: 29, high: 21 };
 
-interface Tag {
+interface Laid {
+  mood: Blow["mood"];
+  big: boolean;
   text: string;
   x: number;
   y: number;
-  z: number;
-  dx: number;
-  born: number;
-  big: boolean;
-  tone: "mine" | "hurt" | "heal";
-  turn: number;
+  lean: number;
+  pop: number;
 }
 
 interface Alarm {
@@ -41,7 +43,7 @@ export class Overlay {
   #size = { width: 1, height: 1 };
   #unit = 1;
   #eave: Box = { left: 0, top: 0, right: 0, bottom: 0 };
-  #tags: Tag[] = [];
+  readonly #tally = new Tally();
   #alarms: Alarm[] = [];
 
   constructor(faces: Faces) {
@@ -60,7 +62,8 @@ export class Overlay {
     const heroOf = (id: number) => scene.heroes.find((hero) => hero.id === id);
     if (cue.kind === "heal" && cue.to === scene.you && cue.amount > 8) {
       const me = heroOf(cue.to);
-      if (me) this.#tag("+" + cue.amount.toString(), me.x, me.z, clock, false, "heal");
+      const { to, amount } = cue;
+      if (me) this.#tally.add({ mood: "heal", to, amount, big: false, x: me.x, z: me.z }, clock);
     } else if (cue.kind === "act" && cue.act === "ult") {
       const by = heroOf(cue.by);
       if (by && by.side !== mine)
@@ -69,29 +72,11 @@ export class Overlay {
           glyph: kitOf(by.hero).ult.glyph,
           until: clock + WARNED,
         });
-    } else if (cue.kind === "hit") {
-      if (cue.by === scene.you)
-        this.#tag(cue.harm.toString(), cue.x, cue.z, clock, cue.heavy, "mine");
-      else if (cue.to === scene.you)
-        this.#tag(cue.harm.toString(), cue.x, cue.z, clock, cue.heavy, "hurt");
+    } else if (cue.kind === "hit" && (cue.by === scene.you || cue.to === scene.you)) {
+      const { to, harm, heavy, x, z } = cue;
+      const mood = cue.by === scene.you ? "mine" : "hurt";
+      this.#tally.add({ mood, to, amount: harm, big: heavy, x, z }, clock);
     }
-  }
-
-  #tag(text: string, x: number, z: number, clock: number, big: boolean, mood: Tag["tone"]): void {
-    const seed = Math.sin(clock * 91.7 + x * 13.1) * 43758.5;
-    const spread = seed - Math.floor(seed) - 0.5;
-    this.#tags.push({
-      text,
-      x,
-      y: 1.1,
-      z,
-      dx: spread * 58,
-      born: clock,
-      big,
-      tone: mood,
-      turn: spread * 0.3,
-    });
-    if (this.#tags.length > 40) this.#tags.shift();
   }
 
   #letter(size: number, name: "head" | "hand"): number {
@@ -354,35 +339,51 @@ export class Overlay {
     pen.stroke();
   }
 
+  #laid(lens: Lens, clock: number): Laid[] {
+    const unit = this.#unit;
+    const taken: Box[] = [];
+    const laid: Laid[] = [];
+    for (const tag of this.#tally.at(clock)) {
+      const { mood, big, amount } = tag;
+      const spot = lens.project(tag.x, 1.1, tag.z);
+      if (!spot.seen) continue;
+      const text = (mood === "heal" ? "+" : "") + amount.toString();
+      this.#letter(big ? 21 : 16, "head");
+      const wide = Math.max(this.#pen.measureText(text).width / 2, big ? BURST.wide * unit : 0);
+      const high = (big ? BURST.high : 9) * unit;
+      const rise = Math.min(clock - tag.born, 0.24) * 70 - (mood === "mine" ? 0 : 20);
+      const y = spot.y - rise * unit;
+      const box = { left: spot.x - wide, right: spot.x + wide, top: y - high, bottom: y + high };
+      tag.lane ??= laneFor(box, LANE * unit, taken);
+      const slid = tag.lane * LANE * unit;
+      taken.push(aside(box, slid));
+      const lean = ((amount % 7) - 3) * 0.04;
+      const pop = clock - tag.struck < 0.07 ? 1.35 : 1;
+      laid.push({ mood, big, text, x: spot.x + slid, y, lean, pop });
+    }
+    return laid;
+  }
+
   #numbers(lens: Lens, clock: number): void {
     const pen = this.#pen;
-    const unit = this.#unit;
-    this.#tags = this.#tags.filter((tag) => clock - tag.born < (tag.big ? 0.8 : 0.62));
-    for (const tag of this.#tags) {
-      const age = clock - tag.born;
-      const spot = lens.project(tag.x, tag.y, tag.z);
-      if (!spot.seen) continue;
-      const pop = age < 0.07 ? 1.35 : 1;
-      const hurt = tag.tone === "hurt";
+    const laid = this.#laid(lens, clock);
+    for (const { mood, big, x, y, lean, pop } of laid)
+      if (big)
+        this.#burst(x, y, 25 * this.#unit * pop, tone(mood === "hurt" ? "aka" : "yolk"), lean);
+    for (const { mood, big, text, x, y, lean, pop } of laid) {
+      const hurt = mood === "hurt";
       pen.save();
-      const low = tag.tone === "mine" ? 0 : 20;
-      pen.translate(spot.x + tag.dx * unit, spot.y + (low - Math.min(age, 0.24) * 70) * unit);
-      pen.rotate(tag.turn);
+      pen.translate(x, y);
+      pen.rotate(lean);
       pen.scale(pop, pop);
-      if (tag.big) this.#burst(0, 0, 25 * unit, tone(hurt ? "aka" : "yolk"), tag.turn);
-      this.#letter(tag.big ? 21 : 16, "head");
+      this.#letter(big ? 21 : 16, "head");
       pen.textAlign = "center";
       pen.lineWidth = 4;
       pen.lineJoin = "round";
-      pen.strokeStyle = tone(tag.big ? (hurt ? "aka" : "yolk") : "ink");
-      pen.fillStyle =
-        tag.tone === "heal"
-          ? tone("mended")
-          : hurt
-            ? tone("wounded")
-            : tone(tag.big ? "ink" : "paper");
-      pen.strokeText(tag.text, 0, 1);
-      pen.fillText(tag.text, 0, 1);
+      pen.strokeStyle = tone(big ? (hurt ? "aka" : "yolk") : "ink");
+      pen.fillStyle = tone(mood === "heal" ? "mended" : hurt ? "wounded" : big ? "ink" : "paper");
+      pen.strokeText(text, 0, 1);
+      pen.fillText(text, 0, 1);
       pen.restore();
     }
   }
