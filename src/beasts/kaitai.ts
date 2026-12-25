@@ -14,7 +14,8 @@ import {
 import type { Key, Limb, Rig, Step } from "#/cast/index.ts";
 import type { Effects } from "#/effects/index.ts";
 import { chase, clamp, ease, mix, TAU, wrapTurn } from "#/math.ts";
-import { MARK } from "#/rules/index.ts";
+import { lotsNear, MARK, nearestIn } from "#/rules/index.ts";
+import type { Lot } from "#/rules/index.ts";
 import type { Motion, Mover } from "./motion.ts";
 import { Playhead } from "./playhead.ts";
 import type { Scene } from "./playhead.ts";
@@ -48,6 +49,7 @@ const CALM = {
   fins: 0,
   aim: 0,
   far: 0,
+  show: 0,
   loose: 0,
 };
 type Posture = typeof CALM;
@@ -147,6 +149,31 @@ const BLAST: Moves = {
   fins: "0:0 0.45:0 0.6:1.0:out 1.4:0.8 1.95:0",
 };
 
+const CHOMP: Moves = {
+  x: "0:0 0.13:-2.6:out 0.28:0.6:in 0.35:0.3 0.5:-2.6:out 0.56:-3.0 0.66:-0.6 0.92:0",
+  y: "0:0 0.13:-2.4:out 0.28:1.4:in 0.36:0.4 0.5:-2.9:out 0.56:-3.1 0.66:1.2:out 0.92:0",
+  z: "0:0 0.13:0.6 0.28:-1.2:in 0.52:-1.4 0.64:0:out 0.92:0",
+  pitch: "0:0 0.13:0 0.28:0.24:in 0.5:0.04 0.57:0.08 0.66:0.22:out 0.8:0.18 0.92:0",
+  roll: "0:0 0.3:0 0.36:0.1 0.42:-0.12 0.48:0.12 0.55:0 0.92:0",
+  yaw: "0:0 0.13:-0.12 0.28:0.34:in 0.52:0.3 0.64:0.1:out 0.92:0",
+  waist: "0:0 0.3:0 0.36:0.2 0.42:-0.24 0.48:0.24 0.55:-0.12 0.66:0.25:out 0.82:0.2 0.92:0",
+  neck: "0:0 0.13:0.5:out 0.28:0.1:in 0.54:0 0.63:0.55:out 0.82:0.48 0.92:0.1",
+  nod: "0:0 0.13:0.35:out 0.28:0:in 0.55:0 0.63:0.85:out 0.7:0.66 0.74:0.9 0.84:0.75 0.92:0.1",
+  cock: "0:0 0.3:0 0.36:0.45 0.42:-0.5 0.48:0.55 0.56:0 0.92:0",
+  show: "0:0 0.55:0 0.64:1:out 0.84:1 0.92:0",
+  jaw: "0:0 0.13:1.15:out 0.25:1.2 0.29:0.34:in 0.62:0.34 0.66:0.85:out 0.695:0.2:in 0.75:0.75:out 0.79:-0.4:in 0.92:0",
+  snout:
+    "0:0 0.13:0.5:out 0.25:0.5 0.29:0.1:in 0.62:0.1 0.66:0.35 0.695:0.05:in 0.75:0.3 0.79:0:in 0.92:0",
+  aim: "0:0 0.14:0 0.26:1 0.54:1 0.59:0:out 0.92:0",
+  far: "0:1 0.92:1",
+  tail: "0:0 0.13:0.1 0.28:-0.25:in 0.5:0.1 0.64:0.36 0.92:0",
+  whip: "0:0 0.3:0 0.36:0.5 0.42:-0.6 0.48:0.6 0.6:-0.2 0.92:0",
+  paws: "0:0 0.13:0.9 0.28:-0.6:in 0.5:1.1 0.66:0.3 0.92:0",
+};
+const BITTEN = { from: 13.5, high: 21, least: 5, share: 0.8, aside: 5, most: 9 } as const;
+const BRACED = score("0:0 0.1:0 0.28:1 0.56:1 0.9:0");
+const FACED = { side: 1.15, least: -0.5, most: 1.45 } as const;
+
 const POUNCE: Moves = {
   y: "0:0 0.09:-4.8:out 0.18:0.4:in 0.6:0 0.72:-0.4 0.77:-5.6:out 0.88:-3.4",
   pitch: "0:0 0.09:-0.16 0.2:0.34 0.44:0.08 0.7:-0.1 0.77:-0.2:out 0.88:-0.1",
@@ -209,7 +236,7 @@ const DEEDS = {
   b: scored(SPIN),
   ult: scored(BLAST),
   leap: scored(POUNCE),
-  eat: scored(CRUSH),
+  eat: scored(CHOMP),
   flung: scored(TUMBLE),
   down: scored(FLOORED),
   dead: scored(RUIN),
@@ -348,10 +375,12 @@ class Kaitai implements Motion {
   readonly #look = new Vector3();
   readonly #sight = new Vector3();
   readonly #near = new Vector3();
+  readonly #bite = new Vector3();
   readonly #pits = [new Vector3(), new Vector3()] as const;
   readonly #blow = { ahead: 0, aside: 0, force: 0, twist: 1, age: 9 };
   #rocked = 0;
-  readonly #view = 1;
+  #view = 1;
+  #scene: Scene = "calm";
   #secs = 0;
   #size = 1;
   #face: number | undefined;
@@ -419,6 +448,7 @@ class Kaitai implements Motion {
     this.#secs += secs;
     this.#size = stance.size;
     this.#head.play(stance, secs);
+    this.#faces(stance);
     const speed = Math.hypot(stance.vx, stance.vz) / stance.size;
     this.#turned(stance, secs);
     const steps = this.#stepped(stance, secs);
@@ -435,6 +465,12 @@ class Kaitai implements Motion {
     this.#breathes(stance, speed, secs);
     this.#deeds(stance);
     this.#lamps(stance);
+  }
+
+  #faces(stance: Stance): void {
+    const { scene } = this.#head;
+    if (scene !== this.#scene) this.#view = inward(stance, stance.eye, this.#near).z < 0 ? -1 : 1;
+    this.#scene = scene;
   }
 
   #dice(): number {
@@ -545,8 +581,33 @@ class Kaitai implements Motion {
     const { scene } = this.#head;
     if (scene === "stun") this.#dazed(pose);
     else if (scene === "held") this.#struggles(pose);
+    else if (scene === "eat") this.#devours(stance, pose);
     else if (scene !== "calm") this.#acts(pose, DEEDS[scene]);
+    pose.look += pose.show * this.#shows(inward(stance, stance.eye, this.#near));
     return this.#reels(this.#ease.into(pose, scene, secs), stance, secs);
+  }
+
+  #devours(stance: Stance, pose: Posture): void {
+    pose.jaw *= 1 - ease(this.#head.at * 9);
+    this.#acts(pose, DEEDS.eat);
+    pose.x += clamp(this.#bites(stance).x - BITTEN.from, -4, 4) * track(this.#head.at, BRACED);
+  }
+
+  #bites(stance: Stance): Vector3 {
+    const { aimX, aimZ, face, size } = stance;
+    const gap = (lot: Lot) => nearestIn(lot, aimX, aimZ).far;
+    const [lot] = lotsNear(aimX, aimZ, 4).toSorted((one, two) => gap(one) - gap(two));
+    const aside = BITTEN.aside * size * this.#view;
+    const [x, z] = [aimX - Math.sin(face) * aside, aimZ + Math.cos(face) * aside];
+    const at = lot ? nearestIn(lot, x, z) : { x, z };
+    const roof = (lot?.h ?? Infinity) * BITTEN.share;
+    const y = Math.min(BITTEN.high * size, Math.max(BITTEN.least, roof));
+    return inward(stance, new Vector3(at.x, y, at.z), this.#bite);
+  }
+
+  #shows({ x, z }: Vector3): number {
+    const { side, least, most } = FACED;
+    return this.#view * clamp(Math.abs(Math.atan2(z, x)) - side, least, most);
   }
 
   #reels(pose: Posture, { marks }: Stance, secs: number): Posture {
@@ -717,12 +778,14 @@ class Kaitai implements Motion {
     const rig = this.#rig;
     const { bones } = rig;
     const from = rig.place("nape").at;
+    const eats = this.#head.scene === "eat";
     const goal = new Vector3(78 / stance.size, 14, 0);
-    if (stance.prey) inward(stance, stance.prey, goal);
+    if (eats) goal.copy(this.#bite);
+    else if (stance.prey) inward(stance, stance.prey, goal);
     const way = goal.sub(from);
-    const need = Math.max(0, way.length() - MOUTH - 4);
-    const live = this.#head.at > 0.32 && stance.prey ? Math.max(need, 0) : need * pose.far;
-    const far = stance.prey ? Math.min(live, 70) : need * pose.far;
+    const need = Math.max(0, way.length() - MOUTH + (eats ? 2 : -4));
+    const live = this.#head.at > 0.32 && stance.prey ? 1 : pose.far;
+    const far = Math.min(need * live, eats ? BITTEN.most : 70);
     const turn = new Quaternion().setFromUnitVectors(AHEAD, way.normalize());
     const { turn: held } = rig.place("nape");
     level(rig, "nape", held.slerp(turn, pose.aim));
@@ -1066,7 +1129,8 @@ class Kaitai implements Motion {
     const spot = (name: string) => this.#rig.spot(name, new Vector3());
     if (scene === "attack0" || scene === "attack1") {
       if (this.#head.hits(0.2)) this.#clanks(spot("jaw"), 9);
-    } else if (scene === "a") {
+    } else if (scene === "eat") this.#crumbles(stance);
+    else if (scene === "a") {
       if (this.#head.hits(0.32)) this.#clanks(spot("jaw"), 22);
     } else if (scene === "b") {
       if (this.#head.within(0.34, 1.5) && this.#head.every(0.05)) this.#grinds(size);
@@ -1080,6 +1144,22 @@ class Kaitai implements Motion {
     } else if (scene === "dead") {
       if (this.#head.hits(0.92)) this.#stamps(stance, spot("chest"), 18 * size);
       if (this.#head.hits(1.16)) this.#stamps(stance, spot("jaw"), 11 * size);
+    }
+  }
+
+  #crumbles({ face, size }: Stance): void {
+    const { x, y, z } = this.#rig.spot("jaw", new Vector3());
+    const back = { dirX: -Math.cos(face), dirZ: -Math.sin(face) };
+    if (this.#head.hits(0.29)) this.#clanks(new Vector3(x, y, z), 12);
+    if (this.#head.hits(0.55)) {
+      const torn = { x, y, z, ...back, dirY: 0.3, spread: 0.8 };
+      this.#effects.rubble({ ...torn, speed: 17, count: 14, size: 1.1 * size });
+      this.#effects.glass({ ...torn, speed: 14, count: 16, size: 0.9 });
+      this.#effects.puff({ x, y: y - 2 * size, z, size: 6 * size, driftY: -5, secs: 1.4 });
+    }
+    if (this.#head.hits(0.695) || this.#head.hits(0.79)) {
+      this.#effects.rubble({ x, y, z, dirY: 0.2, speed: 8, count: 7, size: 0.8 * size });
+      this.#effects.puff({ x, y: y - size, z, size: 2.6 * size, driftY: -9, secs: 0.8 });
     }
   }
 
