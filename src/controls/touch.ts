@@ -60,7 +60,7 @@ export class Touch {
   readonly buttons = new Map<Slot, HTMLElement>();
   readonly #knob = make("div", "knob");
   readonly stick = make("div", "stick", this.#knob);
-  readonly #bell = button("bell", () => {}, make("b", "", SHOUTS.come.glyph));
+  readonly bell = button("bell", () => {}, make("b", "", SHOUTS.come.glyph));
   readonly #petals = new Map<Call, HTMLElement>();
   readonly #spill = make("div", "spill", make("b", "", "もどす"));
   readonly #off = new AbortController();
@@ -76,7 +76,7 @@ export class Touch {
   used = 0;
 
   constructor() {
-    this.#bell.setAttribute("aria-label", "合図");
+    this.bell.setAttribute("aria-label", "合図");
     this.root.append(this.stick);
     for (const slot of SLOTS) {
       const dish = make("div", `dish dish-${slot}`);
@@ -86,9 +86,9 @@ export class Touch {
     for (const [, call] of PETALS) {
       const petal = make("b", "petal", SHOUTS[call].text);
       this.#petals.set(call, petal);
-      this.#bell.append(petal);
+      this.bell.append(petal);
     }
-    this.root.append(this.#spill, this.#bell);
+    this.root.append(this.#spill, this.bell);
     const { signal } = this.#off;
     const options = { signal };
     this.root.addEventListener("pointerdown", this.#down, options);
@@ -127,8 +127,8 @@ export class Touch {
     event.preventDefault();
     this.root.setPointerCapture(event.pointerId);
     const { pointerId: id, clientX: x, clientY: y } = event;
-    if (event.target instanceof Element && this.#bell.contains(event.target)) {
-      const { x: homeX, y: homeY } = middle(this.#bell);
+    if (event.target instanceof Element && this.bell.contains(event.target)) {
+      const { x: homeX, y: homeY } = middle(this.bell);
       this.#rung = { id, x: homeX, y: homeY, call: "come" };
       this.#bloom();
       return;
@@ -164,7 +164,7 @@ export class Touch {
 
   #bloom(): void {
     const rung = this.#rung;
-    mark(this.#bell, "held", rung !== undefined);
+    mark(this.bell, "held", rung !== undefined);
     for (const [turn, call] of PETALS) {
       const petal = this.#petals.get(call)!;
       const way = (this.hand === "right" ? turn : 180 - turn) * (Math.PI / 180);

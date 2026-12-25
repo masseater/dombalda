@@ -156,11 +156,16 @@ export class Hints {
   #printed = "";
   #since = 0;
   #wide = 0;
+  #tall = 0;
 
   constructor(learned: Learned, placed: (part: Part) => { x: number; y: number } | undefined) {
     this.#learned = learned;
     this.#placed = placed;
     this.root.append(this.#flag, make("i", "pick"));
+  }
+
+  fit(): void {
+    this.#printed = "";
   }
 
   #print(hint: Hint, scene: Scene, device: Device): void {
@@ -175,7 +180,9 @@ export class Hints {
       ...(text ? [make("b", "", text)] : []),
       ...keys.map((key) => make("kbd", "cap", key)),
     );
+    label(this.root, "from", "pot");
     this.#wide = this.#flag.offsetWidth;
+    this.#tall = -this.#flag.offsetTop;
   }
 
   draw(scene: Scene, lens: Lens, water: Shore, device: Device, clock: number): void {
@@ -200,17 +207,17 @@ export class Hints {
     }
     mark(this.root, "shown", next !== undefined);
     if (!next || !anchor) return;
+    this.#print(next, scene, device);
     if (typeof anchor === "string") {
       label(this.root, "from", anchor === "base" ? "base" : "part");
-      this.#print(next, scene, device);
       this.#stand(this.#placed(anchor), water);
       return;
     }
-    const spot = shore(lens, water, me, anchor.x, anchor.high ?? 1, anchor.z);
+    const under = { ...water, top: Math.max(water.top, water.eave.bottom + this.#tall) };
+    const spot = shore(lens, under, me, anchor.x, anchor.high ?? 1, anchor.z);
     label(this.root, "from", spot.inside ? "pot" : "edge");
     if (!spot.inside) wear(this.root, "--turn", spot.turn.toFixed(2) + "rad");
-    this.#print(next, scene, device);
-    this.#stand(spot, water);
+    this.#stand(spot, under);
   }
 
   #stand(spot: { x: number; y: number } | undefined, water: Shore): void {

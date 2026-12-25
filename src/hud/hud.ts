@@ -1,5 +1,5 @@
 import { SHOUTS } from "#/controls/index.ts";
-import type { Pilot } from "#/controls/index.ts";
+import type { Hand, Pilot } from "#/controls/index.ts";
 import { clamp } from "#/math.ts";
 import { Faces, label, make, mark, wear, write } from "#/paper/index.ts";
 import type { Lag, Scene } from "#/play/index.ts";
@@ -14,6 +14,7 @@ import { Learned } from "./learned.ts";
 import { Offers } from "./offers.ts";
 import { Overlay } from "./overlay.ts";
 import { Rail } from "./rail.ts";
+import { around } from "./shore.ts";
 import type { Box, Lens, Shore } from "./shore.ts";
 import { Strips } from "./strips.ts";
 import { Tray } from "./tray.ts";
@@ -101,6 +102,13 @@ export class Hud {
     wear(this.root, "--u", unit.toFixed(3) + "px");
     this.#overlay.fit(width, height, ratio, unit);
     this.#chart.fit(Math.round(CHART[shape] * unit), ratio);
+    this.#hints.fit();
+  }
+
+  prefer(hand: Hand, dish: number): void {
+    label(this.root, "hand", hand);
+    wear(this.root, "--dish", dish.toString());
+    this.#laid = "";
   }
 
   #lay(device: string, own: boolean): void {
@@ -121,10 +129,9 @@ export class Hud {
       };
     };
     const { width, height } = this.#size;
-    const { buttons, stick } = this.#helm.touch;
+    const { bell, buttons, stick } = this.#helm.touch;
     const keep = 30 * this.#unit;
     const touched = device === "touch";
-    const dishes = [...buttons.values()].map(boxOf);
     this.#spots.clear();
     for (const [slot, element] of touched ? buttons : this.#tray.tickets)
       this.#stand(slot, boxOf(element));
@@ -144,14 +151,9 @@ export class Hud {
         ...(shape === "wide"
           ? [{ left: width - 150 * this.#unit, top: 0, right: width, bottom: 200 * this.#unit }]
           : []),
-        touched
-          ? {
-              left: Math.min(...dishes.map((dish) => dish.left)),
-              top: Math.min(...dishes.map((dish) => dish.top)),
-              right: width,
-              bottom: height,
-            }
-          : boxOf(this.#tray.root),
+        ...(touched
+          ? [around([...buttons.values()].map(boxOf)), boxOf(bell)]
+          : [boxOf(this.#tray.root)]),
       ],
     };
   }

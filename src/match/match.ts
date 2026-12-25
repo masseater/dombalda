@@ -1,7 +1,7 @@
 import { Pilot } from "#/controls/index.ts";
 import type { Hand } from "#/controls/index.ts";
 import { Hud } from "#/hud/index.ts";
-import { button, make, sign, wear } from "#/paper/index.ts";
+import { button, make, sign } from "#/paper/index.ts";
 import type { Faces } from "#/paper/index.ts";
 import type { RoomCard, SeatCard } from "#/net/index.ts";
 import { Session } from "#/play/index.ts";
@@ -94,8 +94,7 @@ export class Match {
     this.#pilot.auto = auto;
     this.#pilot.touch.hand = hand;
     this.#pilot.touch.buzz = sway;
-    this.#hud.root.dataset["hand"] = hand;
-    wear(this.#hud.root, "--dish", dish.toString());
+    this.#hud.prefer(hand, dish);
   }
 
   still(on: boolean): void {
