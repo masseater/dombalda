@@ -1,0 +1,102 @@
+import { Bone, Quaternion, Vector3 } from "three/webgpu";
+import { coat } from "./coat.ts";
+import type { Coat, Livery } from "./coat.ts";
+import { joint, Jointed, Joints } from "./joint.ts";
+import type { Model } from "./model.ts";
+
+export const CASTERS = 1;
+
+export interface Place {
+  at: Vector3;
+  turn: Quaternion;
+}
+
+export class Rig {
+  readonly object: Jointed;
+  readonly coat: Coat;
+  readonly bones: Record<string, Bone> = {};
+  readonly #home: Vector3[];
+  readonly #model: Model;
+  readonly #list: Bone[];
+
+  constructor(model: Model, livery: Livery) {
+    const { head, levels, decals, wide } = model;
+    this.#model = model;
+    this.coat = coat(decals, head.wear, livery);
+    this.#home = head.joints.map(({ at, parent }) => {
+      const from = parent < 0 ? [0, 0, 0] : head.joints[parent]!.at;
+      return new Vector3(at[0] - from[0]!, at[1] - from[1]!, at[2] - from[2]!);
+    });
+    this.#list = head.joints.map(({ name }, i) => {
+      const bone = new Bone();
+      bone.name = name;
+      bone.position.copy(this.#home[i]!);
+      this.bones[name] = bone;
+      return bone;
+    });
+    head.joints.forEach(({ parent }, i) => {
+      if (parent >= 0) this.#list[parent]!.add(this.#list[i]!);
+    });
+    const [root] = this.#list as [Bone];
+    root.updateMatrixWorld(true);
+    const rest = this.#list.map((bone) => bone.matrixWorld.clone().invert());
+    const joints = new Joints(this.#list, rest);
+    this.object = new Jointed(levels[0]!, joint(this.coat.material), joints, wide);
+    this.object.receiveShadow = true;
+    const caster = new Jointed(levels.at(-1)!, this.coat.material, joints, wide);
+    caster.castShadow = true;
+    caster.layers.set(CASTERS);
+    this.object.add(root, caster);
+  }
+
+  detail(level: number): void {
+    const { levels } = this.#model;
+    this.object.geometry = levels[Math.min(level, levels.length - 1)]!;
+  }
+
+  rest(): void {
+    this.#list.forEach((bone, i) => {
+      bone.position.copy(this.#home[i]!);
+      bone.quaternion.identity();
+      bone.scale.setScalar(1);
+    });
+  }
+
+  get stages(): readonly (readonly number[])[] {
+    return this.#model.head.stages;
+  }
+
+  grow(at: number, share: number): void {
+    for (const bone of this.stages[at] ?? [])
+      this.#list[bone]!.scale.multiplyScalar(Math.max(0.0001, share));
+  }
+
+  partAt(at: number, into: Vector3): Vector3 {
+    const [bone = 0] = this.stages[at] ?? [];
+    return into.setFromMatrixPosition(this.#list[bone]!.matrixWorld);
+  }
+
+  place(name: string): Place {
+    const chain: Bone[] = [];
+    for (let bone = this.bones[name]; bone; bone = bone.parent as Bone | undefined)
+      if (bone instanceof Bone) chain.push(bone);
+      else break;
+    const [at, turn] = [new Vector3(), new Quaternion()];
+    for (const bone of chain.toReversed()) {
+      at.add(bone.position.clone().applyQuaternion(turn));
+      turn.multiply(bone.quaternion);
+    }
+    return { at, turn };
+  }
+
+  spot(name: string, into: Vector3): Vector3 {
+    const { spots, joints } = this.#model.head;
+    const spot = spots[name];
+    if (!spot) throw new Error(`印 ${name} がない`);
+    return into.set(...spot.at).applyMatrix4(this.bones[joints[spot.bone]!.name]!.matrixWorld);
+  }
+
+  dispose(): void {
+    this.coat.material.dispose();
+  }
+}

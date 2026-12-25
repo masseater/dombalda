@@ -4,6 +4,7 @@ import type { Quality } from "#/render/index.ts";
 import { TICKS } from "#/rules/index.ts";
 import type { Hour } from "#/sky/index.ts";
 import { Stage } from "#/stage/index.ts";
+import type { Orbit } from "#/stage/index.ts";
 
 interface Take {
   width: number;
@@ -11,6 +12,7 @@ interface Take {
   you: number;
   hour: Hour;
   quality: Quality;
+  orbit?: Orbit;
   card?: Card;
   trial?: Trial;
 }
@@ -32,7 +34,7 @@ class Film {
 
   #turn(seen: boolean): void {
     const cues = this.#match.step();
-    if (seen) this.stage.play(cues);
+    if (seen) this.stage.play(cues, this.#match.now);
   }
 
   #draw(secs: number): void {
@@ -68,7 +70,9 @@ class Film {
     this.stage.render();
     await this.stage.ready();
     const { flow, heroes, tick } = this.#match.now;
-    return { tick, clock: flow.clock, phase: flow.phase, you: heroes[this.#you] };
+    const { act, step, since, mass, kills, deaths } = heroes[this.#you]!;
+    const clock = Math.round(flow.clock * 10) / 10;
+    return { tick, clock, act, step, since, mass: Math.round(mass), kills, deaths };
   }
 }
 
@@ -78,6 +82,7 @@ async function open(take: Take): Promise<void> {
   const { side } = match.now.heroes[take.you]!;
   const size = [take.width, take.height] as const;
   const stage = await Stage.open(canvas, size, side, take.hour, take.quality);
+  stage.chase.orbit = take.orbit ?? null;
   Object.assign(window, { film: new Film(stage, match, take.you) });
 }
 

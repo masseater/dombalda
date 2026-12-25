@@ -4,6 +4,7 @@ import {
   CRUSH,
   inside,
   lotsNear,
+  MASS,
   mightOf,
   MOB_BODY,
   nearestIn,
@@ -230,8 +231,7 @@ export function verbsOf(world: World): BodyVerbs {
       const found = targetOf(world, body, face, Math.min(BODY.seek, reach + 12), BODY.wide);
       return found && { face: found.face, far: Math.max(0, found.far - 3) };
     },
-    begun(body, slot, move) {
-      move;
+    begun(body, slot) {
       cue(world, {
         kind: "act",
         ago: 0,
@@ -243,9 +243,8 @@ export function verbsOf(world: World): BodyVerbs {
         face: body.face,
       });
     },
-    fired(body, slot, move) {
-      if (slot === "ult") verbs.spill({ ...body }, 0.3);
-      move;
+    fired(body, slot) {
+      if (slot === "ult") verbs.spill({ ...body }, MASS.cost);
       cue(world, {
         kind: "release",
         ago: 0,

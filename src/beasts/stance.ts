@@ -1,6 +1,8 @@
-import type { Act } from "#/rules/index.ts";
+import type { Vector3 } from "three/webgpu";
+import type { Act, HeroId } from "#/rules/index.ts";
 
 export interface Stance {
+  hero: HeroId;
   x: number;
   z: number;
   lift: number;
@@ -9,13 +11,14 @@ export interface Stance {
   vz: number;
   size: number;
   full: number;
+  parts: number;
   act: Act;
   step: number;
   since: number;
   aimX: number;
   aimZ: number;
   marks: number;
-  prey: { x: number; y: number; z: number } | null;
+  prey: Vector3 | null;
   out: number;
   fallen: number;
 }
@@ -32,6 +35,3 @@ export const SPOTS = [
   "tail",
 ] as const;
 export type SpotName = (typeof SPOTS)[number];
-
-export const PROPS = ["crate", "car", "part"] as const;
-export type PropName = (typeof PROPS)[number];

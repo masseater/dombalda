@@ -1,0 +1,86 @@
+import {
+  attribute,
+  cameraViewMatrix,
+  dot,
+  Fn,
+  int,
+  ivec2,
+  normalLocal,
+  OnObjectUpdate,
+  positionLocal,
+  positionWorld,
+  texture,
+  vec3,
+  vec4,
+} from "three/tsl";
+import { DataTexture, FloatType, Matrix4, Mesh, RGBAFormat, Sphere, Vector3 } from "three/webgpu";
+import type { Bone, BufferGeometry, Material, Node, NodeMaterial } from "three/webgpu";
+import { f3, f4 } from "#/render/index.ts";
+import type { F1, F3, F4 } from "#/render/index.ts";
+
+const ROWS = 3;
+const BLANK = new DataTexture(new Float32Array(ROWS * 4), ROWS, 1, RGBAFormat, FloatType);
+const into = new Matrix4();
+const m = new Matrix4();
+
+export class Joints {
+  readonly bones: readonly Bone[];
+  readonly rest: readonly Matrix4[];
+  readonly sheet: DataTexture;
+  readonly #rows: Float32Array;
+  #frame = -1;
+
+  constructor(bones: readonly Bone[], rest: readonly Matrix4[]) {
+    this.bones = bones;
+    this.rest = rest;
+    this.#rows = new Float32Array(bones.length * ROWS * 4);
+    this.sheet = new DataTexture(this.#rows, bones.length * ROWS, 1, RGBAFormat, FloatType);
+  }
+
+  pose(frame: number, root: Matrix4): void {
+    if (frame === this.#frame) return;
+    this.#frame = frame;
+    into.copy(root).invert();
+    this.bones.forEach((bone, i) => {
+      const e = m.multiplyMatrices(into, bone.matrixWorld).multiply(this.rest[i]!).elements;
+      for (let r = 0; r < ROWS; r++)
+        for (let c = 0; c < 4; c++) this.#rows[(i * ROWS + r) * 4 + c] = e[c * 4 + r]!;
+    });
+    this.sheet.needsUpdate = true;
+  }
+}
+
+export class Jointed extends Mesh {
+  readonly joints: Joints;
+
+  constructor(shape: BufferGeometry, material: Material, joints: Joints, wide: number) {
+    super(shape, material);
+    this.joints = joints;
+    this.boundingSphere = new Sphere(new Vector3(0, wide * 0.3, 0), wide);
+  }
+
+  declare boundingSphere: Sphere;
+}
+
+export function joint<M extends NodeMaterial>(material: M): M {
+  material.positionNode = Fn(() => {
+    const sheet = texture(BLANK);
+    OnObjectUpdate(({ object, frameId }) => {
+      const { joints, matrixWorld } = object as Jointed;
+      joints.pose(frameId, matrixWorld);
+      sheet.value = joints.sheet;
+    });
+    const at = int(attribute("aBone", "uint") as unknown as F1)
+      .mul(ROWS)
+      .toConst();
+    const rows = Array.from({ length: ROWS }, (_, r) =>
+      f4((sheet.load(ivec2(at.add(r), 0)) as unknown as F4).toConst()),
+    );
+    const by = (v: F4): F3 => f3(vec3(...(rows.map((r) => dot(r, v)) as [F1, F1, F1])));
+    normalLocal.assign(by(f4(vec4(normalLocal, 0))));
+    return by(f4(vec4(positionLocal, 1)));
+  })() as unknown as Node<"vec3">;
+  material.setupPositionView = () =>
+    cameraViewMatrix.mul(vec4(positionWorld, 1)).xyz as unknown as Node<"vec3">;
+  return material;
+}

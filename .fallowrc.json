@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  "entry": ["*.html", "bin/*.ts"],
+  "entry": ["*.html", "bin/*.ts", "src/drafts/*.ts"],
   "includeEntryExports": true,
   "ignoreExportsUsedInFile": true,
   "failOnParseError": true,
@@ -9,55 +9,115 @@
     "enabled": true,
     "projects": ["tsconfig.json"]
   },
-  "rules": { "private-type-leak": "off" },
-  "duplication": { "threshold": 1 },
+  "rules": {
+    "private-type-leak": "off"
+  },
+  "duplication": {
+    "threshold": 1
+  },
   "boundaries": {
     "zones": [
-      { "name": "module", "autoDiscover": ["src"], "publicFiles": ["index.ts", "index.*.ts"] },
-      { "name": "math", "patterns": ["src/math.ts"] },
-      { "name": "page", "patterns": ["src/*.ts"] },
-      { "name": "command", "patterns": ["bin/*.ts", "vite.config.ts"] }
+      {
+        "name": "module",
+        "autoDiscover": ["src"],
+        "publicFiles": ["index.ts", "index.*.ts"]
+      },
+      {
+        "name": "math",
+        "patterns": ["src/math.ts", "src/vec.ts"]
+      },
+      {
+        "name": "page",
+        "patterns": ["src/*.ts"]
+      },
+      {
+        "name": "command",
+        "patterns": ["bin/*.ts", "vite.config.ts"]
+      }
     ],
     "rules": [
-      { "from": "module/wire", "allow": ["math"] },
-      { "from": "module/rules", "allow": ["math", "module/wire"] },
-      { "from": "module/heroes", "allow": ["math", "module/rules"] },
-      { "from": "module/sim", "allow": ["math", "module/rules", "module/heroes"] },
-      { "from": "module/brains", "allow": ["math", "module/rules", "module/heroes"] },
       {
-        "from": "module/ledger",
+        "from": "module/wire",
+        "allow": ["math"]
+      },
+      {
+        "from": "module/rules",
+        "allow": ["math", "module/wire"]
+      },
+      {
+        "from": "module/heroes",
+        "allow": ["math", "module/rules"]
+      },
+      {
+        "from": "module/sim",
+        "allow": ["math", "module/rules", "module/heroes"]
+      },
+      {
+        "from": "module/brains",
+        "allow": ["math", "module/rules", "module/heroes"]
+      },
+      {
+        "from": "module/reel",
         "allow": ["math", "module/rules", "module/heroes", "module/sim", "module/brains"]
       },
       {
-        "from": "module/net",
-        "allow": ["math", "module/wire", "module/rules", "module/heroes", "module/sim"]
+        "from": "module/label",
+        "allow": []
       },
       {
-        "from": "module/table",
+        "from": "module/parcel",
+        "allow": ["module/label"]
+      },
+      {
+        "from": "module/forge",
+        "allow": ["math", "module/label", "module/parcel"]
+      },
+      {
+        "from": "module/drafts",
+        "allow": ["math", "module/forge", "module/label"]
+      },
+      {
+        "from": "module/render",
+        "allow": ["math"]
+      },
+      {
+        "from": "module/sky",
+        "allow": ["math", "module/render"]
+      },
+      {
+        "from": "module/cast",
+        "allow": ["math", "module/render", "module/label", "module/parcel"]
+      },
+      {
+        "from": "module/effects",
+        "allow": ["math", "module/render", "module/sky"]
+      },
+      {
+        "from": "module/beasts",
+        "allow": ["math", "module/cast", "module/effects", "module/rules", "module/heroes"]
+      },
+      {
+        "from": "module/city",
         "allow": [
           "math",
-          "module/wire",
-          "module/rules",
-          "module/heroes",
-          "module/sim",
-          "module/brains",
-          "module/net"
+          "module/render",
+          "module/sky",
+          "module/cast",
+          "module/effects",
+          "module/rules"
         ]
       },
       {
-        "from": "module/play",
+        "from": "module/fixtures",
         "allow": [
           "math",
-          "module/wire",
-          "module/rules",
-          "module/heroes",
-          "module/sim",
-          "module/brains",
-          "module/net",
-          "module/table"
+          "module/render",
+          "module/sky",
+          "module/cast",
+          "module/effects",
+          "module/rules"
         ]
-      },
-      { "from": "module/friends", "allow": ["math", "module/rules", "module/net"] }
+      }
     ]
   }
 }

@@ -9,9 +9,12 @@ export interface Card {
   temper?: TemperId;
 }
 
+export const DRIVES = ["idle", "walk", "hurt", "flung", "fall"] as const;
+export type Drive = (typeof DRIVES)[number];
+
 export interface Trial {
   hero: HeroId;
-  slot: Slot;
+  slot: Slot | Drive;
   foe: HeroId;
   mass: number;
   far: number;
@@ -33,6 +36,23 @@ export function still(world: Snapshot): Snapshot {
     town: world.town.slice(),
     cues: [...world.cues],
   };
+}
+
+const FROM = 15;
+
+function driven(slot: Slot | Drive, tick: number, far: number, step: number): Intent[] {
+  const own = { ...idle(tick), aim: 0, reach: far };
+  const foe = { ...idle(tick), aim: Math.PI, reach: far };
+  if (slot === "walk") {
+    const turn = Math.max(0, tick - 90) * 0.035;
+    own.moveX = Math.cos(turn);
+    own.moveZ = Math.sin(turn);
+  } else if (slot === "hurt" || slot === "fall" || slot === "flung") {
+    if (tick >= FROM && tick < FROM + 60) foe.keys = KEY[slot === "flung" ? "b" : "attack"];
+  } else if (slot === "attack") {
+    if (tick >= FROM && tick < FROM + 12 + step * 24) own.keys = KEY.attack;
+  } else if (slot !== "idle" && tick === FROM) own.keys = KEY[slot];
+  return [own, foe];
 }
 
 export class Match {
@@ -69,13 +89,8 @@ export class Match {
       Object.assign(world.heroes[id]!, { x: at, z, face, mass, cap: mass, calm: 9999 });
     place(0, x, 0);
     place(1, x + far, Math.PI);
-    const from = 15;
-    return new Match(bout, (_, tick) => {
-      const own = { ...idle(tick), aim: 0, reach: far };
-      const held = tick >= from && tick < from + 12 + step * 24;
-      if (slot === "attack" ? held : tick === from) own.keys = KEY[slot];
-      return [own, { ...idle(tick), aim: Math.PI, reach: far }];
-    });
+    if (slot === "fall") world.heroes[0]!.mass = 60;
+    return new Match(bout, (_, tick) => driven(slot, tick, far, step));
   }
 
   step(): readonly Cue[] {

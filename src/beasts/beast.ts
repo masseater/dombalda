@@ -1,71 +1,82 @@
-import { BoxGeometry, Color, Group, Mesh, MeshStandardNodeMaterial, Vector3 } from "three/webgpu";
-import type { BufferGeometry, Material, Object3D } from "three/webgpu";
+import type { Object3D, Vector3 } from "three/webgpu";
+import { LIVERY, loadModel, modelOf, Rig, Spring } from "#/cast/index.ts";
+import type { Effects } from "#/effects/index.ts";
+import { chase } from "#/math.ts";
+import { HEROES } from "#/rules/index.ts";
 import type { HeroId } from "#/rules/index.ts";
-import type { PropName, SpotName, Stance } from "./stance.ts";
+import { futo } from "./futo.ts";
+import { kaitai } from "./kaitai.ts";
+import { kanjo } from "./kanjo.ts";
+import type { Motion, Mover } from "./motion.ts";
+import type { SpotName, Stance } from "./stance.ts";
 
-const COLORS: Record<HeroId, [friend: number, foe: number]> = {
-  futo: [0x2e5f78, 0x8c3b2a],
-  kanjo: [0xaeb6ba, 0xb9aaa4],
-  kaitai: [0xd9a21b, 0xc8552a],
-};
-
-const paint = (color: number) =>
-  new MeshStandardNodeMaterial({ color: new Color(color), roughness: 0.6, metalness: 0.1 });
-
-function slab(at: [number, number, number], size: [number, number, number], m: Material): Mesh {
-  const mesh = new Mesh(new BoxGeometry(...size), m);
-  mesh.position.set(...at);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
+const MOVERS: Record<HeroId, Mover> = { futo, kanjo, kaitai };
+const LIES = 3.2;
 
 export class Beast {
-  readonly object: Object3D = new Group();
-  readonly steps: Vector3[] = [];
+  readonly object: Object3D;
+  readonly #rig: Rig;
+  readonly #motion: Motion;
+  readonly #grown: Spring[];
+  #fresh = true;
 
-  constructor(hero: HeroId, foe: boolean) {
-    const m = paint(COLORS[hero][foe ? 1 : 0]);
-    const dark = paint(0x202327);
-    this.object.add(slab([0, 15, 0], [9, 12, 15], m), slab([6, 23, 0], [7, 5, 6], m));
-    for (const s of [-1, 1])
-      this.object.add(slab([1, 9, s * 11], [6, 18, 5], m), slab([-2, 4, s * 4], [6, 8, 5], dark));
+  constructor(hero: HeroId, foe: boolean, effects: Effects) {
+    this.#rig = new Rig(modelOf(hero), LIVERY[foe ? "foe" : "friend"]);
+    this.object = this.#rig.object;
+    this.#motion = MOVERS[hero](this.#rig, effects);
+    this.#grown = this.#rig.stages.map(() => new Spring(130, 0.45, 1));
   }
 
   pose(stance: Stance, secs: number): void {
-    secs;
-    this.object.visible = stance.out === 0;
-    this.object.position.set(stance.x, stance.lift, stance.z);
-    this.object.rotation.y = -stance.face;
-    this.object.scale.setScalar(stance.size);
+    const { object } = this;
+    object.visible = stance.out === 0 || stance.fallen < LIES;
+    if (!object.visible) {
+      this.#fresh = true;
+      return;
+    }
+    if (this.#fresh) this.reset();
+    this.#fresh = false;
+    object.position.set(stance.x, stance.lift, stance.z);
+    object.rotation.y = -stance.face;
+    object.scale.setScalar(stance.size);
+    this.#rig.rest();
+    this.#motion.pose(stance, secs);
+    this.#grown.forEach((spring, at) => {
+      this.#rig.grow(at, spring.to(at < stance.parts ? 1 : 0, secs));
+    });
+    const { flash, damage } = this.#rig.coat;
+    flash.value = chase(flash.value, 0, 9, secs);
+    damage.value = chase(damage.value, 1 - stance.full, 3, secs);
   }
 
-  flinch(face: number, power: number): void {
-    face;
-    power;
+  flinch(face: number, power: number, at?: Vector3): void {
+    const { flash, wound } = this.#rig.coat;
+    flash.value = Math.min(1, flash.value + 0.25 + power / 160);
+    if (at) wound.value.copy(at);
+    this.#motion.flinch(face, power);
   }
 
   spot(name: SpotName, into: Vector3): Vector3 {
-    const high = name.startsWith("foot") ? 1 : name === "head" ? 23 : 14;
-    return into.set(8, high, 0).applyMatrix4(this.object.matrixWorld);
+    return this.#rig.spot(name, into);
   }
 
-  reset(): void {}
+  part(at: number, into: Vector3): Vector3 {
+    return this.#rig.partAt(at, into);
+  }
 
-  dispose(): void {}
+  detail(level: number): void {
+    this.#rig.detail(level);
+  }
+
+  reset(): void {
+    this.#motion.reset();
+  }
+
+  dispose(): void {
+    this.#rig.dispose();
+  }
 }
 
-export async function loadBeast(hero: HeroId): Promise<void> {
-  await Promise.resolve(hero);
-}
-
-export function propOf(
-  hero: HeroId,
-  name: PropName,
-  foe: boolean,
-): { geometry: BufferGeometry; material: Material } {
-  const long = name === "part" ? 5 : 14;
-  return {
-    geometry: new BoxGeometry(long, 4, 4),
-    material: paint(COLORS[hero][foe ? 1 : 0]),
-  };
+export async function loadBeasts(): Promise<void> {
+  await Promise.all(HEROES.map(loadModel));
 }

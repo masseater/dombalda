@@ -128,7 +128,7 @@ export function environment(
   };
 }
 
-export function sunLight(look: SkyLook, size: number, map: number): DirectionalLight {
+export function sunLight(look: SkyLook, size: number, map: number, away: number): DirectionalLight {
   const l = new DirectionalLight(look.sun, look.sunPower);
   l.castShadow = true;
   l.shadow.camera.layers.enable(1);
@@ -139,7 +139,7 @@ export function sunLight(look: SkyLook, size: number, map: number): DirectionalL
   c.top = size;
   c.bottom = -size;
   c.near = 1;
-  c.far = size * 6;
+  c.far = away * 2;
   l.shadow.bias = -0.0004;
   l.shadow.normalBias = 0.12;
   l.shadow.radius = 2.4;
@@ -148,16 +148,3 @@ export function sunLight(look: SkyLook, size: number, map: number): DirectionalL
 
 export const fill = (look: SkyLook): HemisphereLight =>
   new HemisphereLight(look.mid, look.ground, look.ambient);
-
-export const STUDIO: SkyLook = {
-  zenith: 0x8fa7a4,
-  mid: 0xcfc8ae,
-  haze: 0xe8dcbb,
-  ground: 0x8d7a5e,
-  sun: 0xfff0d2,
-  sunPower: 4.2,
-  sunDir: [-0.55, 0.62, 0.6],
-  ambient: 0.25,
-  half: 650,
-  cloud: 0.3,
-};

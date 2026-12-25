@@ -33,8 +33,8 @@ export interface Ground {
 
 export interface BodyVerbs extends Verbs {
   seek(body: Body, face: number, move: Move): { face: number; far: number } | undefined;
-  begun(body: Body, slot: Slot, move: Move): void;
-  fired(body: Body, slot: Slot, move: Move): void;
+  begun(body: Body, slot: Slot): void;
+  fired(body: Body, slot: Slot): void;
   during(body: Body): void;
   landed(body: Body): void;
   bump(body: Body, lot: Lot, x: number, z: number): boolean;
@@ -100,7 +100,7 @@ function begin(body: Body, slot: Slot, intent: Intent, verbs: BodyVerbs): void {
     body.combo = step + 1;
     body.comboLeft = ticks(1.1);
   }
-  verbs.begun(body, slot, move);
+  verbs.begun(body, slot);
 }
 
 export function interrupt(body: Body): void {
@@ -121,7 +121,7 @@ function act(body: Body, verbs: BodyVerbs): void {
     body.fired = true;
     body[COOLS[slot]] = Math.max(body[COOLS[slot]], ticks(move.cool));
     move.release(verbs, { ...body });
-    verbs.fired(body, slot, move);
+    verbs.fired(body, slot);
   }
   body.since += 1;
   if (body.act === slot && body.since >= windup + hold + ticks(move.recover)) {

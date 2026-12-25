@@ -19,6 +19,14 @@ export interface Framing {
   wide: number;
 }
 
+export interface Orbit {
+  turn: number;
+  tilt: number;
+  far: number;
+  aim: number;
+  wide: number;
+}
+
 export const NEAR: Framing = {
   back: 2.35,
   up: 1.28,
@@ -32,6 +40,7 @@ export const NEAR: Framing = {
 export class Chase {
   readonly camera = new PerspectiveCamera(NEAR.wide, 16 / 9, 1, 5000);
   readonly subject = new Vector3();
+  orbit: Orbit | null = null;
   #turn = 0;
   #high = 27;
   readonly #at = new Vector3();
@@ -48,6 +57,10 @@ export class Chase {
   }
 
   follow(subject: Subject, prey: { x: number; z: number } | null, secs: number, look = NEAR): void {
+    if (this.orbit) {
+      this.#around(subject, this.orbit);
+      return;
+    }
     const want = prey ? Math.atan2(prey.z - subject.z, prey.x - subject.x) : subject.face;
     const slack = this.#ready ? 1 - Math.exp(-(prey ? 5 : 2.2) * secs) : 1;
     const turned = Math.abs(wrapTurn(want - this.#turn));
@@ -79,7 +92,21 @@ export class Chase {
     this.subject.set(subject.x, subject.y + h * 0.5, subject.z);
   }
 
+  #around({ x, y, z, high }: Subject, { turn, tilt, far, aim, wide }: Orbit): void {
+    const [a, e] = [(turn * Math.PI) / 180, (tilt * Math.PI) / 180];
+    const heart = new Vector3(x, y + aim * high, z);
+    this.camera.fov = wide;
+    this.camera.position
+      .set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e))
+      .multiplyScalar(far * high)
+      .add(heart);
+    this.camera.lookAt(heart);
+    this.camera.updateProjectionMatrix();
+    this.subject.set(x, y + high * 0.5, z);
+  }
+
   jolt(size: number, clock: number): void {
+    if (this.orbit) return;
     if (size <= 0) return;
     const s = size * size;
     this.camera.position.x += Math.sin(clock * 61) * s * 1.5;

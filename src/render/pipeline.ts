@@ -115,7 +115,7 @@ export function createPipeline(
     if (gtao.samples) gtao.samples.value = quality === "high" ? 12 : 8;
     held.push(gtao);
     const shade = gtao.getTextureNode().r;
-    lit = lit.mul(mix(vec3(0.34, 0.29, 0.36), vec3(1, 1, 1), shade)) as unknown as Node<"vec3">;
+    lit = lit.mul(mix(vec3(0.36, 0.35, 0.37), vec3(1, 1, 1), shade)) as unknown as Node<"vec3">;
   }
   const modern = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
   const blaze = (at: F2): F3 => {
@@ -140,10 +140,10 @@ export function createPipeline(
   const toned = renderOutput(vec4(c, 1), renderer.toneMapping, renderer.outputColorSpace);
   c = toned.rgb as unknown as Node<"vec3">;
   const l = luminance(c);
-  c = mix(vec3(l), c, float(1.2)) as unknown as Node<"vec3">;
-  c = mix(c, c.mul(c).mul(vec3(3).sub(c.mul(2))), 0.42) as unknown as Node<"vec3">;
+  c = mix(vec3(l), c, float(1.07)) as unknown as Node<"vec3">;
+  c = mix(c, c.mul(c).mul(vec3(3).sub(c.mul(2))), 0.26) as unknown as Node<"vec3">;
   c = c.mul(
-    mix(vec3(0.97, 0.94, 1.04), vec3(1.01, 1.0, 0.985), smoothstep(0.08, 0.7, l)),
+    mix(vec3(0.985, 0.99, 1.025), vec3(1.01, 1.0, 0.985), smoothstep(0.08, 0.7, l)),
   ) as unknown as Node<"vec3">;
   if (marks)
     c = marks.draw(

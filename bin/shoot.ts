@@ -3,6 +3,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { launch, serve } from "#/darkroom/index.ts";
+import { freshen } from "#/forge/index.ts";
 import { HEROES } from "#/rules/index.ts";
 import type { HeroId, Slot } from "#/rules/index.ts";
 
@@ -24,10 +25,13 @@ const { values } = parseArgs({
     clip: { type: "string" },
     fps: { type: "string", default: "30" },
     sheet: { type: "string" },
+    view: { type: "string" },
   },
 });
 
 const SLOTS: readonly Slot[] = ["attack", "a", "b", "ult", "leap"];
+const DRIVES = ["idle", "walk", "hurt", "flung", "fall"] as const;
+type Deed = Slot | (typeof DRIVES)[number];
 
 function ticksOf(text: string): number[] {
   return text.split(",").flatMap((part) => {
@@ -40,14 +44,15 @@ function ticksOf(text: string): number[] {
   });
 }
 
-function trialsOf(text: string): [HeroId, Slot, HeroId][] {
+function trialsOf(text: string): [HeroId, Deed, HeroId][] {
   return text.split(",").flatMap((part) => {
     const [who = "", slot, foe] = part.split(":");
     const heroes = HEROES.filter((hero) => who === "all" || hero === who);
-    const slots = SLOTS.filter((each) => !slot || slot === "all" || each === slot);
+    const all = !slot || slot === "all";
+    const slots: Deed[] = all ? [...SLOTS] : [...SLOTS, ...DRIVES].filter((each) => each === slot);
     if (heroes.length * slots.length === 0) throw new Error(`知らない巨獣か技 ${part}`);
     return heroes.flatMap((hero, n) =>
-      slots.map((each): [HeroId, Slot, HeroId] => [
+      slots.map((each): [HeroId, Deed, HeroId] => [
         hero,
         each,
         HEROES.find((id) => id === foe) ?? HEROES[(n + 1) % HEROES.length]!,
@@ -56,6 +61,7 @@ function trialsOf(text: string): [HeroId, Slot, HeroId][] {
   });
 }
 
+for (const line of await freshen()) console.log(line);
 const [browser, served] = await Promise.all([launch(), serve()]);
 const [width = 1280, height = 720] = values.size.split("x").map(Number);
 const page = await browser.newPage({ viewport: { width, height } });
@@ -66,7 +72,12 @@ page.on("pageerror", (error) => {
   console.log(error.stack ?? error.message);
 });
 
-const take = { width, height, hour: values.hour, quality: values.quality };
+const [turn = 90, tilt = 8, far = 2.8, aim = 0.5, wide = 34] = (values.view ?? "")
+  .split(":")
+  .filter(Boolean)
+  .map(Number);
+const orbit = values.view ? { turn, tilt, far, aim, wide } : undefined;
+const take = { width, height, hour: values.hour, quality: values.quality, orbit };
 
 async function open(plan: object): Promise<void> {
   await page.goto(served.url + "film.html");

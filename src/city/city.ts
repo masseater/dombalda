@@ -14,8 +14,6 @@ import {
 } from "three/tsl";
 import {
   BoxGeometry,
-  Color,
-  CylinderGeometry,
   Group,
   InstancedMesh,
   Matrix4,
@@ -25,10 +23,10 @@ import {
   Quaternion,
   Vector3,
 } from "three/webgpu";
-import type { Node, Object3D } from "three/webgpu";
+import type { Node, Object3D, WebGPURenderer } from "three/webgpu";
 import type { Effects } from "#/effects/index.ts";
-import { AVENUE, LOTS, POST_IDS, POSTS_AT, RAIL } from "#/rules/index.ts";
-import type { PostState } from "#/rules/index.ts";
+import { AVENUE, LOTS, RAIL } from "#/rules/index.ts";
+import type { HourLook } from "#/sky/index.ts";
 
 function facade(): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial({ roughness: 0.82 });
@@ -73,29 +71,20 @@ const none = new Matrix4().makeScale(0, 0, 0);
 export class City {
   readonly object: Object3D = new Group();
   readonly #blocks: InstancedMesh;
-  readonly #posts = new Map<number, Mesh>();
   readonly #effects: Effects;
 
-  constructor(effects: Effects) {
+  private constructor(effects: Effects) {
     this.#effects = effects;
     this.#blocks = new InstancedMesh(new BoxGeometry(1, 1, 1), facade(), LOTS.length);
     this.#blocks.castShadow = this.#blocks.receiveShadow = true;
     const ground = new Mesh(new PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), street());
     ground.receiveShadow = true;
     this.object.add(this.#blocks, ground);
-    POSTS_AT.forEach((spot, n) => {
-      const high = spot.post === "tower" ? 210 : 64;
-      const wide = spot.post === "tower" ? 17 : 7;
-      const mesh = new Mesh(
-        new CylinderGeometry(wide * 0.12, wide, high, 4),
-        new MeshStandardNodeMaterial({ color: new Color(0xb0452f), roughness: 0.6 }),
-      );
-      mesh.position.set(spot.x, high / 2, spot.z);
-      mesh.castShadow = true;
-      this.#posts.set(POST_IDS + n, mesh);
-      this.object.add(mesh);
-    });
     this.sync(new Uint8Array(LOTS.length).fill(255));
+  }
+
+  static async open(_renderer: WebGPURenderer, _look: HourLook, effects: Effects): Promise<City> {
+    return await Promise.resolve(new City(effects));
   }
 
   sync(town: Uint8Array): void {
@@ -119,36 +108,18 @@ export class City {
     this.#blocks.setMatrixAt(id, put);
   }
 
-  crack(lot: number, x: number, z: number, face: number, power: number): void {
+  crack(_lot: number, x: number, z: number, _face: number, power: number): void {
     this.#effects.puff({ x, y: 12, z, size: 6 + power * 0.03 });
-    [lot, face];
   }
 
-  crumble(lot: number, face: number, power: number): void {
+  crumble(lot: number, _face: number, _power: number): void {
     const at = LOTS[lot]!;
     this.#stand(lot, 0.06);
     this.#blocks.instanceMatrix.needsUpdate = true;
     this.#effects.puff({ x: at.x, y: at.h * 0.3, z: at.z, size: Math.max(at.w, at.d) });
-    [face, power];
   }
 
-  posts(states: readonly PostState[]): void {
-    for (const post of states) this.#posts.get(post.id)!.visible = post.hp > 0;
-  }
+  clear(_eye: Vector3, _subject: Vector3, _wide: number): void {}
 
-  topple(post: number, face: number): void {
-    [post, face];
-  }
-
-  hour(share: number): void {
-    share;
-  }
-
-  clear(eye: Vector3, subject: Vector3, wide: number): void {
-    [eye, subject, wide];
-  }
-
-  step(secs: number): void {
-    secs;
-  }
+  step(_secs: number, _eye: Vector3): void {}
 }

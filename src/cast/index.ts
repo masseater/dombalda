@@ -1,0 +1,13 @@
+export { coat, LIVERY } from "./coat.ts";
+export type { Coat, Livery } from "./coat.ts";
+export { Feet } from "./feet.ts";
+export type { Foothold, Gait, Tread, Walker } from "./feet.ts";
+export { facing, level, reach } from "./limbs.ts";
+export type { Limb } from "./limbs.ts";
+export { loadModel, modelOf } from "./model.ts";
+export type { Model } from "./model.ts";
+export { CASTERS, Rig } from "./rig.ts";
+export type { Place } from "./rig.ts";
+export { Spring, Swing } from "./spring.ts";
+export { track } from "./track.ts";
+export type { Key, Pace } from "./track.ts";
