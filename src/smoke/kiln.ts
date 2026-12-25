@@ -24,6 +24,7 @@ const SWEEPS = 6;
 const CYCLES = 2;
 const SMOOTHED = 2;
 const DEEPEST = 24;
+const WHIRLED = 0.3;
 
 const cellsOf = (size: Size): number => size[0] * size[1] * size[2];
 
@@ -213,13 +214,13 @@ export class Kiln {
   }
 
   #beam(slice: number, axis: number, way: number): ArrayBuffer {
-    const { thick, shade, spread, tilt, flat, fire } = this.#book.gaze;
+    const { thick, shade, spread, tilt, flat, fire, side } = this.#book.gaze;
     const { scope, heart } = poseAt(this.#name, Math.max(0, this.#time - 1));
     const data = new ArrayBuffer(64);
     new Int32Array(data).set([slice, axis, way, this.#res]);
     const unit = this.#unit;
     new Float32Array(data).set(
-      [thick / unit, shade, spread, 1 / scope, 0.5, heart, 0.5, tilt, fire / unit, flat],
+      [thick / unit, shade, spread, 1 / scope, side, heart, 0.5, tilt, fire / unit, flat],
       4,
     );
     return data;
@@ -261,7 +262,8 @@ export class Kiln {
   async advance(): Promise<void> {
     const { law, seed } = this.#book;
     const unit = this.#unit;
-    const told = [law.lift * unit, law.weigh * unit, law.curl * unit, law.cool, law.chill];
+    const curl = Math.min(WHIRLED, law.curl * unit);
+    const told = [law.lift * unit, law.weigh * unit, curl, law.cool, law.chill];
     told.push(law.thin, law.fade, law.drag, law.shut ? 1 : 0);
     told.push(this.#time, seed, Math.min(0.16, law.bleed * unit * unit));
     told.push(this.#book.wide);

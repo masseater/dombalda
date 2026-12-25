@@ -25,6 +25,7 @@ import {
   type V,
 } from "#/render/index.ts";
 import type { Dice } from "./dice.ts";
+import { farFrom, kept } from "./near.ts";
 
 export interface Spark {
   at: V;
@@ -37,6 +38,7 @@ export interface Spark {
 }
 
 interface Flying {
+  whole: boolean;
   x: number;
   y: number;
   z: number;
@@ -59,7 +61,7 @@ interface Glow {
   age: number;
 }
 
-const SHUTTER = 1 / 38;
+const SHUTTER = 1 / 26;
 const FINE = 0.0011;
 const DAZZLE = 0.02;
 const WHITE: V = [13, 9.2, 5];
@@ -115,12 +117,12 @@ export class Glints {
     this.mesh = batch.mesh;
   }
 
-  spark({ at, way, size, secs, drag = 0.7, fall = 9.8 }: Spark): void {
+  spark({ at, way, size, secs, drag = 1.7, fall = 15 }: Spark, whole = true): void {
     if (this.#sparks.length >= this.#limit - 40) this.#sparks.shift();
     const [x, y, z] = at;
     const [vx, vy, vz] = way;
     const heat = this.#dice.roll(0.5, 1);
-    this.#sparks.push({ x, y, z, vx, vy, vz, size, secs, drag, fall, heat, age: 0 });
+    this.#sparks.push({ x, y, z, vx, vy, vz, size, secs, drag, fall, heat, whole, age: 0 });
   }
 
   glow(at: V, size: number, tint: V, secs: number): void {
@@ -128,8 +130,29 @@ export class Glints {
     if (this.#glows.length > 40) this.#glows.shift();
   }
 
+  #scattered({ x, z, vx, vz, size, secs, age }: Flying, speed: number): void {
+    const dice = this.#dice;
+    for (let n = 0; n < 2; n++) {
+      const [dx, dy, dz] = dice.way();
+      this.spark(
+        {
+          at: [x, 0.15, z],
+          way: [
+            vx * 0.5 + dx * speed * 0.4,
+            Math.abs(dy) * speed * 0.5,
+            vz * 0.5 + dz * speed * 0.4,
+          ],
+          size: size * 0.7,
+          secs: Math.min(0.24, (secs - age) * dice.roll(0.4, 0.8)),
+        },
+        false,
+      );
+    }
+  }
+
   step(secs: number): void {
     let kept = 0;
+    const struck: (() => void)[] = [];
     for (const s of this.#sparks) {
       s.age += secs;
       if (s.age >= s.secs) continue;
@@ -141,6 +164,12 @@ export class Glints {
       s.y += s.vy * secs;
       s.z += s.vz * secs;
       if (s.y < 0.1 && s.vy < 0) {
+        const speed = -s.vy;
+        if (s.whole && speed > 12)
+          struck.push(() => {
+            this.#scattered(s, speed);
+          });
+        s.whole = false;
         s.y = 0.1;
         s.vy *= -0.38;
         s.vx *= 0.72;
@@ -149,6 +178,7 @@ export class Glints {
       this.#sparks[kept++] = s;
     }
     this.#sparks.length = kept;
+    for (const scatter of struck) scatter();
     kept = 0;
     for (const s of this.#glows) {
       s.age += secs;
@@ -174,12 +204,14 @@ export class Glints {
     }
     for (const s of this.#sparks) {
       const t = s.age / s.secs;
-      const far = Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z);
+      const far = farFrom(eye, s);
+      const shown = kept(far);
+      if (shown <= 0) continue;
       const cool = Math.min(1, t * 1.5 * (1.4 - s.heat * 0.6));
       const [from, to] = cool < 0.4 ? [WHITE, GOLD] : [GOLD, RED];
       const k = cool < 0.4 ? cool / 0.4 : (cool - 0.4) / 0.6;
       const thin = Math.max(s.size, far * FINE);
-      const dim = Math.min(1, (s.size / thin) * 1.4) * (1 - t ** 4);
+      const dim = Math.min(1, (s.size / thin) * 1.4) * (1 - t ** 4) * shown;
       batch.put(
         [s.x, s.y, s.z, thin],
         [

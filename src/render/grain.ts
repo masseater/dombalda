@@ -28,7 +28,7 @@ function rungs(n: number): { near: Int32Array; next: Int32Array; mix: Float64Arr
   return { near, next, mix };
 }
 
-function fractal(seed: number, from: number, octaves: number, fade = 0.5): Float32Array {
+export function fractal(seed: number, from: number, octaves: number, fade = 0.5): Float32Array {
   const sums = new Float64Array(SIZE * SIZE);
   let all = 0;
   for (let k = 0; k < octaves; k++) {

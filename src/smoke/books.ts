@@ -22,6 +22,7 @@ export interface Gaze {
   flat: number;
   fire: number;
   scope: Span;
+  side: number;
   heart: Span;
   slow: number;
 }
@@ -62,8 +63,9 @@ export const BOOKS = {
       tilt: 0,
       flat: 1,
       fire: 0,
-      scope: [0.42, 0.92],
-      heart: [0.455, 0.435],
+      scope: [0.45, 0.94],
+      side: 0.54,
+      heart: [0.46, 0.485],
       slow: 13,
     },
   },
@@ -91,9 +93,10 @@ export const BOOKS = {
       tilt: 0.28,
       flat: 2.4,
       fire: 0,
-      scope: [0.42, 1],
-      heart: [0.06, 0.16],
-      slow: 22,
+      scope: [0.36, 0.97],
+      side: 0.4825,
+      heart: [0.045, 0.135],
+      slow: 20,
     },
   },
   blast: {
@@ -120,9 +123,10 @@ export const BOOKS = {
       tilt: 0,
       flat: 1,
       fire: 0.35,
-      scope: [0.45, 0.94],
-      heart: [0.39, 0.44],
-      slow: 14,
+      scope: [0.49, 0.97],
+      side: 0.545,
+      heart: [0.38, 0.55],
+      slow: 24,
     },
   },
 } satisfies Record<string, Book>;

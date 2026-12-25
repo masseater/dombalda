@@ -1,3 +1,5 @@
+import type { Vector3 } from "three/webgpu";
+import { kept } from "./near.ts";
 import { SOFT, type Knot, type Ribbons } from "./ribbons.ts";
 import { air, lin, type V } from "#/render/index.ts";
 
@@ -11,20 +13,30 @@ interface Swept {
   steps: Step[];
   fed: boolean;
   seed: number;
+  cloth: Cloth;
 }
 
-const SMOKE = lin(0xb09c80);
-const LIFE = 0.75;
+interface Cloth {
+  soil: V;
+  life: number;
+  thick: number;
+  spread: number;
+}
+
+export const EARTH: Cloth = { soil: lin(0x9a8a72), life: 0.8, thick: 0.62, spread: 0.9 };
+export const POWDER: Cloth = { soil: lin(0x9d978b), life: 0.5, thick: 0.42, spread: 2.6 };
 const GAP = 0.6;
 
 export class Trails {
   readonly #swept = new Map<object, Swept>();
   #count = 0;
 
-  add(owner: object, at: V, wide: number): V | null {
+  add(owner: object, at: V, wide: number, cloth = EARTH): V | null {
     let swept = this.#swept.get(owner);
-    if (!swept)
-      this.#swept.set(owner, (swept = { steps: [], fed: true, seed: this.#count++ * 0.37 }));
+    if (!swept) {
+      swept = { steps: [], fed: true, seed: this.#count++ * 0.37, cloth };
+      this.#swept.set(owner, swept);
+    }
     swept.fed = true;
     const last = swept.steps.at(-1);
     const gone: V | null = last
@@ -38,23 +50,27 @@ export class Trails {
     for (const [owner, swept] of this.#swept) {
       for (const each of swept.steps) {
         each.age += secs;
-        each.wide += each.wide * 0.9 * secs;
+        each.wide += each.wide * swept.cloth.spread * secs;
       }
-      while (swept.steps[0] && swept.steps[0].age > LIFE) swept.steps.shift();
+      while (swept.steps[0] && swept.steps[0].age > swept.cloth.life) swept.steps.shift();
       if (!swept.steps.length && !swept.fed) this.#swept.delete(owner);
       swept.fed = false;
     }
   }
 
-  draw(ribbons: Ribbons): void {
-    const tint = air.lit(SMOKE);
-    for (const { steps, seed } of this.#swept.values()) {
+  draw(ribbons: Ribbons, eye: Vector3): void {
+    for (const { steps, seed, cloth } of this.#swept.values()) {
+      const tint = air.lit(cloth.soil);
       const n = steps.length - 1;
       const knots = steps.map(({ at, wide, age }, i): Knot => ({
         at,
         wide,
         tint,
-        alpha: 0.5 * (1 - age / LIFE) ** 1.4 * Math.min(1, i / 2, (n - i) / 2 + 0.35),
+        alpha:
+          cloth.thick *
+          (1 - age / cloth.life) *
+          Math.min(1, i / 3, (n - i) / 2 + 0.35) *
+          kept(Math.hypot(at[0] - eye.x, at[1] - eye.y, at[2] - eye.z)),
       }));
       ribbons.lay(knots, SOFT, seed);
     }

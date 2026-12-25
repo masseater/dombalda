@@ -1,5 +1,6 @@
-import { BufferAttribute, BufferGeometry } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, IcosahedronGeometry } from "three/webgpu";
 import type { V } from "#/render/index.ts";
+import { TAU } from "#/math.ts";
 import { cross as crossed, dot, sub, unit as united } from "#/vec.ts";
 import type { Dice } from "./dice.ts";
 
@@ -20,19 +21,6 @@ const between = (a: V, b: V, t: number): V => [
   a[1] + (b[1] - a[1]) * t,
   a[2] + (b[2] - a[2]) * t,
 ];
-export function box([w, h, d]: V, faced: readonly number[] = []): Face[] {
-  const corner = (i: number, j: number, k: number): V => [w * i, h * j, d * k];
-  const sides: V[][] = [
-    [corner(-1, 1, -1), corner(-1, 1, 1), corner(1, 1, 1), corner(1, 1, -1)],
-    [corner(-1, -1, 1), corner(-1, -1, -1), corner(1, -1, -1), corner(1, -1, 1)],
-    [corner(1, -1, 1), corner(1, -1, -1), corner(1, 1, -1), corner(1, 1, 1)],
-    [corner(-1, -1, -1), corner(-1, -1, 1), corner(-1, 1, 1), corner(-1, 1, -1)],
-    [corner(-1, -1, 1), corner(1, -1, 1), corner(1, 1, 1), corner(-1, 1, 1)],
-    [corner(1, -1, -1), corner(-1, -1, -1), corner(-1, 1, -1), corner(1, 1, -1)],
-  ];
-  return sides.map((points, at) => ({ points, skin: faced.includes(at) ? FACED : RAW }));
-}
-
 export function broken(from: readonly Face[], way: V, depth: number): Face[] {
   const n = unit(way);
   const rim: V[] = [];
@@ -78,6 +66,98 @@ export function chipped(from: readonly Face[], cuts: number, deep: number, dice:
     now = broken(now, way, far * dice.roll(1 - deep, 1 - deep * 0.25));
   }
   return now;
+}
+
+export const faced = (from: readonly Face[]): Face[] =>
+  from.map((face, i) => (i === from.length - 1 ? { ...face, skin: FACED } : face));
+
+export function column(
+  [w, d]: readonly [number, number],
+  cuts: readonly number[],
+  dice: Dice,
+): Face[] {
+  const last = cuts.length - 1;
+  const rows = cuts.map((x, row): V[] => {
+    const torn = row === 0 || row === last;
+    const edge = (y: number, z: number): V => {
+      const k = torn ? dice.roll(0.35, 0.8) : 1;
+      return [x + (torn ? dice.roll(-0.2, 0.2) : dice.roll(-0.1, 0.1)), y * w * k, z * d * k];
+    };
+    return [
+      edge(-1, -1),
+      edge(-1, 0),
+      edge(-1, 1),
+      edge(0, 1),
+      edge(1, 1),
+      edge(1, 0),
+      edge(1, -1),
+      edge(0, -1),
+    ];
+  });
+  const sides = rows.slice(1).flatMap((next, row) => {
+    const was = rows[row]!;
+    const skin = row === 0 || row === last - 1 ? RAW : FACED;
+    return was.flatMap((_, i): Face[] => {
+      const j = (i + 1) % was.length;
+      return [
+        { points: [was[i]!, next[i]!, next[j]!], skin },
+        { points: [was[i]!, next[j]!, was[j]!], skin },
+      ];
+    });
+  });
+  const cap = (points: V[], x: number): Face[] =>
+    points.map((p, i) => ({ points: [[x, 0, 0], p, points[(i + 1) % points.length]!], skin: RAW }));
+  return [
+    ...sides,
+    ...cap(rows[0]!, cuts[0]! - 0.1),
+    ...cap(rows[last]!.toReversed(), cuts[last]! + 0.1),
+  ];
+}
+
+export function rock([w, h, d]: V, rough: number, detail: number, dice: Dice): Face[] {
+  const ball = new IcosahedronGeometry(1, detail).getAttribute("position");
+  const moved = new Map<string, V>();
+  const corner = (i: number): V => {
+    const at: V = [ball.getX(i), ball.getY(i), ball.getZ(i)];
+    const key = at.map((v) => Math.round(v * 1000)).join();
+    const known = moved.get(key);
+    if (known) return known;
+    const far = dice.roll(1 - rough, 1);
+    const made: V = [at[0] * far * w, at[1] * far * h, at[2] * far * d];
+    moved.set(key, made);
+    return made;
+  };
+  return Array.from({ length: ball.count / 3 }, (_, i) => ({
+    points: [corner(i * 3), corner(i * 3 + 1), corner(i * 3 + 2)],
+    skin: RAW,
+  }));
+}
+
+export function plate([w, h, d]: V, sides: number, rough: number, dice: Dice): Face[] {
+  const rim = Array.from({ length: sides }, (_, i) => {
+    const turn = ((i + dice.roll(-0.32, 0.32)) / sides) * TAU;
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const far = dice.roll(1 - rough, 1) / Math.max(Math.abs(c), Math.abs(s)) ** 0.7;
+    return [c * far * w, s * far * d] as const;
+  });
+  const ring = (y: number, sway: number): V[] =>
+    rim.map(([x, z]) => {
+      const k = 1 + dice.roll(-sway, sway);
+      return [x * k, y * h, z * k];
+    });
+  const rows = [ring(1, 0.03), ring(dice.roll(-0.4, 0.4), 0.13), ring(-1, 0.05)] as const;
+  const [top, mid, foot] = rows;
+  return rim.flatMap((_, i): Face[] => {
+    const j = (i + 1) % sides;
+    return [
+      { points: [[0, h, 0], top[j]!, top[i]!], skin: FACED },
+      { points: [[0, -h, 0], foot[i]!, foot[j]!], skin: RAW },
+      { points: [mid[j]!, mid[i]!, top[i]!], skin: RAW },
+      { points: [mid[j]!, top[i]!, top[j]!], skin: RAW },
+      { points: [foot[j]!, foot[i]!, mid[i]!], skin: RAW },
+      { points: [foot[j]!, mid[i]!, mid[j]!], skin: RAW },
+    ];
+  });
 }
 
 export function rod(path: readonly V[], thick: number): Face[] {

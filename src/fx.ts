@@ -191,8 +191,8 @@ async function open(show: Show): Promise<void> {
   const size = [show.width, show.height] as const;
   const renderer = await rendererOn(document.querySelector("canvas")!, size);
   const scene = new Scene();
-  new Daylight(renderer, scene, 120, show.hour);
-  const effects = await Effects.open(renderer, show.quality);
+  const daylight = new Daylight(renderer, scene, 120, show.hour);
+  const effects = await Effects.open(renderer, show.quality, daylight.sun);
   scene.add(...scenery(), effects.object);
   Object.assign(window, { booth: new Booth(renderer, scene, effects, show) });
 }

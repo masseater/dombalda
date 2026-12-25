@@ -13,13 +13,14 @@ interface Bolt {
 }
 
 const BEAT = 0.042;
-const CORE: V = [15, 16.5, 17];
-const HALO: V = [2.2, 3.4, 4];
+const CORE: V = [14, 15, 15.5];
+const HALO: V = [1.5, 2, 2.3];
+const STRANDS = 2;
 
-function jagged(from: V, to: V, dice: Dice, rough: number): V[] {
+function jagged(from: V, to: V, dice: Dice, rough: number, rounds = 5): V[] {
   let path: V[] = [from, to];
   let sway = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * rough;
-  for (let round = 0; round < 5; round++) {
+  for (let round = 0; round < rounds; round++) {
     path = path.flatMap((p, i): V[] => {
       const q = path[i + 1];
       if (!q) return [p];
@@ -34,7 +35,7 @@ function jagged(from: V, to: V, dice: Dice, rough: number): V[] {
         ],
       ];
     });
-    sway *= 0.52;
+    sway *= 0.57;
   }
   return path;
 }
@@ -63,7 +64,7 @@ export class Bolts {
 
   #forked({ from, to }: Bolt): V[][] {
     const dice = this.#dice;
-    const trunk = jagged(from, to, dice, 0.085);
+    const trunk = jagged(from, to, dice, 0.075, 6);
     const twigs = Array.from({ length: 3 + Math.floor(dice.roll(0, 3)) }, () => {
       const at = Math.floor(dice.roll(4, trunk.length - 6));
       const root = trunk[at]!;
@@ -78,7 +79,8 @@ export class Bolts {
       ];
       return jagged(root, tip, dice, 0.11);
     });
-    return [trunk, ...twigs];
+    const strands = Array.from({ length: STRANDS }, () => jagged(from, to, dice, 0.05));
+    return [trunk, ...strands, ...twigs];
   }
 
   draw(ribbons: Ribbons): void {
@@ -90,16 +92,16 @@ export class Bolts {
       }
       const flicker = (beat % 2 ? 1 : 0.45) * (1 - bolt.age / bolt.secs) ** 0.6;
       bolt.shapes.forEach((path, n) => {
-        const thin = n ? 0.4 : 1;
+        const thin = n === 0 ? 1 : n <= STRANDS ? 0.5 : 0.35;
         const knots = (wide: number, tint: V, alpha: number): Knot[] =>
           path.map((at, i) => ({
             at,
-            wide: bolt.wide * wide * thin * (n ? 1 - (i / path.length) * 0.8 : 1),
+            wide: bolt.wide * wide * thin * (n > STRANDS ? 1 - (i / path.length) * 0.8 : 1),
             tint,
             alpha: alpha * flicker,
           }));
-        ribbons.lay(knots(1.5, HALO, 0.3), HOT, 0);
-        ribbons.lay(knots(0.26, CORE, 1), HOT, 0);
+        if (n === 0) ribbons.lay(knots(0.55, HALO, 0.3), HOT, 0);
+        ribbons.lay(knots(0.1, CORE, 1), HOT, 0);
       });
     }
   }

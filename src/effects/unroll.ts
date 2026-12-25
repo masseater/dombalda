@@ -1,10 +1,12 @@
-export const FRAMES = 64;
-export const RES = 144;
+import { FRAMES } from "#/smoke/index.ts";
+
+export const RES = 192;
 const COLS = 8;
 const PLANES = 8;
 const TEXEL = 4;
 const PAIR = 0x00ff00ff;
 const HALF = 0x00020002;
+const COVER = 3;
 
 export type Levels = Uint8Array<ArrayBuffer>[];
 
@@ -33,13 +35,25 @@ function halved(from: Uint32Array, size: number): Uint32Array<ArrayBuffer> {
   return to;
 }
 
-function levelsOf(sheet: Uint8Array<ArrayBuffer>): Levels {
+function levelsOf(sheet: Uint8Array<ArrayBuffer>, skip: number): Levels {
   const levels = [new Uint32Array(sheet.buffer)];
   for (let size = RES; size > 1; size >>= 1) levels.push(halved(levels.at(-1)!, size));
-  return levels.map((level) => new Uint8Array(level.buffer));
+  return levels.slice(skip).map((level) => new Uint8Array(level.buffer));
 }
 
-export async function unroll(books: readonly Blob[]): Promise<Levels[]> {
+function framed(sheet: Uint8Array, start: number): void {
+  const [row, last] = [RES * TEXEL, RES - 1];
+  for (let i = 0; i < RES; i++)
+    for (const at of [i * TEXEL, last * row + i * TEXEL, i * row, i * row + last * TEXEL])
+      sheet[start + at] = 0;
+}
+
+export interface Rolled {
+  books: readonly Blob[];
+  skip: number;
+}
+
+export async function unroll({ books, skip }: Rolled): Promise<Levels[]> {
   const page = RES * RES * TEXEL;
   const sheets = [0, 1].map(() => new Uint8Array(page * FRAMES * books.length));
   await Promise.all(
@@ -60,10 +74,11 @@ export async function unroll(books: readonly Blob[]): Promise<Levels[]> {
           for (let y = 0; y < RES; y++)
             for (let x = 0, o = (oy + y) * w + ox; x < RES; x++, o++, at += TEXEL)
               to[at] = from[o]!;
+          if (plane === COVER) framed(to, (book * FRAMES + k) * page + COVER);
         }
       }
       image.close();
     }),
   );
-  return sheets.map(levelsOf);
+  return sheets.map((sheet) => levelsOf(sheet, skip));
 }

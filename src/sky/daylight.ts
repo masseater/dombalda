@@ -33,6 +33,10 @@ export class Daylight {
     this.follow(new Vector3());
   }
 
+  get sun(): DirectionalLight {
+    return this.#sun;
+  }
+
   turn(clock: number): void {
     if (!this.#moves) return;
     this.#set(lookAt(clock));

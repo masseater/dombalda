@@ -1,10 +1,11 @@
 import {
   attribute,
   float,
+  floor,
+  fract,
   mix,
-  normalLocal,
+  normalGeometry,
   positionGeometry,
-  smoothstep,
   step,
   texture,
   vec2,
@@ -21,9 +22,21 @@ import {
   Vector3,
 } from "three/webgpu";
 import type { BufferGeometry, Material, Object3D } from "three/webgpu";
-import { f1, f3, f4, grainTexture, lin, type V } from "#/render/index.ts";
+import { f1, f2, f3, f4, grainTexture, gravelAt, lin, type V } from "#/render/index.ts";
 import { Dice } from "./dice.ts";
-import { FACED, STEEL, box, broken, chipped, geometryOf, rod } from "./solid.ts";
+import { farFrom, kept } from "./near.ts";
+import {
+  FACED,
+  STEEL,
+  broken,
+  chipped,
+  column,
+  faced,
+  geometryOf,
+  plate,
+  rock,
+  rod,
+} from "./solid.ts";
 
 export const CHUNK = { lump: 0, slab: 1, post: 2, crumb: 3, pane: 4 } as const;
 export type Chunk = (typeof CHUNK)[keyof typeof CHUNK];
@@ -44,22 +57,35 @@ interface Loose {
   tint: V;
   grain: number;
   rest: boolean;
-  dusty: number;
+  dusty: boolean;
 }
 
-export type Landed = (x: number, z: number, size: number, speed: number) => void;
+export type Landed = (x: number, z: number, long: number, speed: number) => void;
 
-const GRAVITY = 9.8;
+export interface Hurled {
+  kind: Chunk;
+  at: V;
+  way: V;
+  long: number;
+  stay: number;
+  tint?: V | undefined;
+  dusty?: boolean;
+}
+
+const GRAVITY = 19;
 const SINK = 1.4;
-const SHARES = [0.2, 0.16, 0.1, 0.34, 0.2] as const;
+const LARGEST = 0.09;
+const SHARES = [0.15, 0.13, 0.08, 0.46, 0.18] as const;
+const LENGTHS = [2.2, 2.3, 2.6, 1.5, 1.4] as const;
+const FINE = 100;
 
 export const FACINGS: readonly V[] = [
-  lin(0xd8d2c4),
-  lin(0xb9b4a8),
-  lin(0xa9795c),
-  lin(0xe6e3da),
-  lin(0x8d8f8c),
-  lin(0xc7b89c),
+  lin(0xb4afa4),
+  lin(0x9b978e),
+  lin(0x86695a),
+  lin(0xc3c0b7),
+  lin(0x7b7d7a),
+  lin(0xa79d8b),
 ];
 
 const rebar = (from: V, way: V, bend: V): V[] =>
@@ -70,24 +96,18 @@ const rebar = (from: V, way: V, bend: V): V[] =>
   ]);
 
 function shapes(dice: Dice): BufferGeometry[] {
-  const lump = chipped(box([0.9, 0.7, 0.8], [0]), 9, 0.42, dice);
+  const lump = faced(
+    broken(chipped(rock([1.15, 0.8, 0.95], 0.4, 1, dice), 4, 0.42, dice), [0.2, 1, 0.1], 0.4),
+  );
   const slab = [
-    ...broken(
-      broken(chipped(box([1.3, 0.16, 1], [0, 1]), 3, 0.3, dice), [1, 0.25, 0.7], 0.95),
-      [-1, -0.2, 0.55],
-      0.98,
-    ),
+    ...plate([1.2, 0.15, 0.95], 13, 0.34, dice),
     ...[-0.5, -0.12, 0.3].flatMap((z, n) =>
       rod(rebar([0.7, 0, z], [0.75 + n * 0.13, 0.05, 0.05], [0, 0.34 - n * 0.3, 0.12]), 0.022),
     ),
     ...[-0.35, 0.2].flatMap((z) => rod(rebar([-0.7, 0, z], [-0.6, 0, 0.06], [0, -0.28, 0]), 0.022)),
   ];
   const post = [
-    ...broken(
-      broken(chipped(box([1.5, 0.3, 0.3], [0, 1, 4, 5]), 2, 0.12, dice), [1, 0.35, 0.2], 1.15),
-      [-1, 0.4, -0.25],
-      1.05,
-    ),
+    ...column([0.3, 0.3], [-1.25, -0.9, 0.8, 1.3], dice),
     ...([-1, 1] as const).flatMap((y) =>
       ([-1, 1] as const).flatMap((z) =>
         rod(
@@ -97,8 +117,8 @@ function shapes(dice: Dice): BufferGeometry[] {
       ),
     ),
   ];
-  const crumb = chipped(box([0.8, 0.6, 0.7]), 4, 0.5, dice);
-  const pane = broken(broken(box([1, 0.012, 0.8]), [1, 0, 0.5], 0.55), [-0.6, 0, 1], 0.5);
+  const crumb = rock([0.85, 0.6, 0.75], 0.42, 1, dice);
+  const pane = plate([0.8, 0.01, 0.6], 5, 0.55, dice);
   return [lump, slab, post, crumb, pane].map(geometryOf);
 }
 
@@ -106,23 +126,15 @@ function concrete(): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial();
   const own = f4(attribute("own", "vec4"));
   const skin = f1(attribute("skin", "float"));
-  const p = positionGeometry;
-  const n = normalLocal.abs();
-  const flat = vec2(
-    mix(p.x, p.z, step(0.6, n.x)).mul(0.23).add(own.w),
-    mix(p.y, p.z, step(0.6, n.y)).mul(0.23).add(own.w.mul(2.7)),
-  );
-  const grain = f4(texture(grainTexture(), flat));
-  const stone = f1(smoothstep(0.52, 0.6, grain.y));
-  const raw = f3(
-    mix(vec3(0.44, 0.42, 0.385), vec3(0.62, 0.6, 0.56), grain.x).mul(
-      mix(float(1), float(0.66), stone),
-    ),
-  );
-  const faced = f3(own.xyz.mul(mix(float(0.72), float(1.05), grain.w)));
-  const rust = f3(mix(vec3(0.07, 0.045, 0.034), vec3(0.2, 0.09, 0.045), grain.w));
-  const color = mix(mix(raw, faced, step(FACED - 0.5, skin)), rust, step(STEEL - 0.5, skin));
-  m.colorNode = color;
+  const [scale, seed] = [f1(floor(own.w).div(FINE)), f1(fract(own.w))];
+  const metres = f3(positionGeometry.mul(scale));
+  const wall = f4(texture(grainTexture(), f2(vec2(metres.x, metres.z).mul(0.21).add(seed))));
+  const [side, top] = [step(0.6, normalGeometry.x.abs()), step(0.6, normalGeometry.y.abs())];
+  const flat = vec2(mix(metres.x, metres.z, side), mix(metres.y, metres.z, top));
+  const raw = gravelAt(f2(flat.add(vec2(seed.mul(3.2), seed.mul(23.4)))));
+  const painted = f3(own.xyz.mul(wall.w.mul(0.3).add(0.72)).mul(wall.y.mul(0.14).add(0.93)));
+  const rust = f3(mix(vec3(0.07, 0.045, 0.034), vec3(0.2, 0.09, 0.045), wall.w));
+  m.colorNode = mix(mix(raw, painted, step(FACED - 0.5, skin)), rust, step(STEEL - 0.5, skin));
   m.roughnessNode = mix(float(0.94), float(0.6), step(STEEL - 0.5, skin));
   return m;
 }
@@ -173,10 +185,11 @@ export class Chunks {
     return this.meshes;
   }
 
-  add(kind: Chunk, at: V, way: V, size: number, stay: number, dusty = 0): void {
+  add({ kind, at, way, long, stay, tint, dusty = false }: Hurled): void {
     const dice = this.#dice;
     const same = this.#list.filter((each) => each.kind === kind);
     if (same.length >= this.#limits[kind]!) this.#list.splice(this.#list.indexOf(same[0]!), 1);
+    const size = long / LENGTHS[kind];
     const quick = 5.5 / Math.sqrt(Math.max(0.35, size));
     this.#list.push({
       kind,
@@ -187,16 +200,16 @@ export class Chunks {
       vy: way[1],
       vz: way[2],
       size: [
-        size * dice.roll(0.75, 1.3),
+        size * dice.roll(0.75, 1.15),
         size * dice.roll(0.75, 1.25),
-        size * dice.roll(0.75, 1.3),
+        size * dice.roll(0.75, 1.25),
       ],
       turn: new Quaternion().setFromAxisAngle(new Vector3(...dice.way()), dice.roll(0, 6.28)),
       spin: new Vector3(...dice.way()).multiplyScalar(dice.roll(0.3, 1) * quick),
       age: 0,
       stay,
-      tint: dice.pick(FACINGS),
-      grain: dice.roll(),
+      tint: tint ?? dice.pick(FACINGS),
+      grain: Math.round(size * FINE) + dice.roll(0, 0.98),
       rest: false,
       dusty,
     });
@@ -209,7 +222,7 @@ export class Chunks {
       if (s.age > s.stay + SINK) continue;
       this.#list[kept++] = s;
       if (s.rest) continue;
-      if (s.dusty > 0) trail(s);
+      if (s.dusty) trail(s);
       this.#fly(s, secs, landed);
     }
     this.#list.length = kept;
@@ -234,7 +247,7 @@ export class Chunks {
     if (s.y > low || s.vy > 0) return;
     s.y = low;
     const speed = -s.vy;
-    if (speed > 5) landed(s.x, s.z, big, speed);
+    if (speed > 5) landed(s.x, s.z, big * LENGTHS[s.kind], speed);
     if (speed < 2.4 || s.kind === CHUNK.pane) {
       s.rest = true;
       if (s.kind === CHUNK.slab || s.kind === CHUNK.pane) this.#lie(s);
@@ -252,13 +265,16 @@ export class Chunks {
     s.turn.premultiply(this.#spun.setFromUnitVectors(up, flat));
   }
 
-  write(): void {
+  write(eye: Vector3): void {
     const counts = this.meshes.map(() => 0);
     for (const s of this.#list) {
+      const [far, big] = [farFrom(eye, s), Math.max(...s.size)];
+      const shown = kept(far - big) * Math.min(1, (LARGEST * far) / big);
+      if (shown < 0.02) continue;
       const n = counts[s.kind]!++;
       const gone = Math.max(0, s.age - s.stay) / SINK;
       this.#at.set(s.x, s.y - gone * gone * s.size[1] * 2.2, s.z);
-      this.#matrix.compose(this.#at, s.turn, this.#size.set(...s.size));
+      this.#matrix.compose(this.#at, s.turn, this.#size.set(...s.size).multiplyScalar(shown));
       this.meshes[s.kind]!.setMatrixAt(n, this.#matrix);
       this.#own[s.kind]!.setXYZW(n, s.tint[0], s.tint[1], s.tint[2], s.grain);
     }

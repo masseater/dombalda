@@ -3,6 +3,7 @@ export { air, lin, type SkyLook, type V } from "./air.ts";
 export { bake } from "./bake.ts";
 export { Batch, billboard, shining } from "./batch.ts";
 export { grainTexture } from "./grain.ts";
+export { gravelAt } from "./gravel.ts";
 export { lamps } from "./lamps.ts";
 export {
   either,

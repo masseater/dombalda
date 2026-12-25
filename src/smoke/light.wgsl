@@ -140,6 +140,11 @@ fn look(@builtin(global_invocation_id) id: vec3u) {
         dust += stuff[spot.base + o[n]] * w[n];
         heat += stuff[spot.base + o[n] + cells()] * w[n];
       }
+      let aside = (p - heart) * 2.0 / span;
+      let out = vec2f(aside.x, dot(aside, up) * beam.flat);
+      let worn = smoothstep(0.9, 1.0, sqrt(sqrt(dot(out * out, out * out))));
+      dust = max(0.0, dust - worn * 1.15);
+      heat = max(0.0, heat - worn * 1.15);
       let body = dust * beam.thick;
       if (body + heat * beam.fire < 1e-4) {
         continue;

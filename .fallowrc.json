@@ -101,7 +101,7 @@
       },
       {
         "from": "module/effects",
-        "allow": ["math", "module/render", "module/sky"]
+        "allow": ["math", "module/render", "module/sky", "module/smoke"]
       },
       {
         "from": "module/beasts",

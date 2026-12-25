@@ -4,6 +4,9 @@ import {
   cameraPosition,
   clamp,
   cross,
+  dot,
+  float,
+  mix,
   normalize,
   smoothstep,
   texture,
@@ -68,25 +71,25 @@ export class Ribbons {
       ReturnType<typeof f1>,
     ];
     const cloth = f4(
-      texture(grainTexture(), vec2(run.mul(0.018).add(seed), across.mul(0.16).add(seed.mul(3)))),
+      texture(grainTexture(), vec2(run.mul(0.03).add(seed), across.mul(0.1).add(seed.mul(3)))),
     );
+    const fray = f1(cloth.x.mul(0.65).add(cloth.w.mul(0.35)));
+    const heart = f1(across.mul(across).oneMinus());
     const torn = f1(
-      smoothstep(
-        0.3,
-        0.75,
-        cloth.x.mul(0.6).add(cloth.w.mul(0.4)).add(0.35).sub(abs(across).mul(0.55)),
+      smoothstep(0, 0.7, fray.add(heart.mul(0.8)).add(tone.w).sub(1.3)).mul(
+        smoothstep(0, 0.6, heart),
       ),
     );
     const wire = f1(smoothstep(1, 0.1, abs(across)));
-    const shape = f1(
-      torn
-        .mul(smoothstep(1, 0.5, abs(across)))
-        .mul(hot.oneMinus())
-        .add(wire.mul(hot)),
-    );
+    const shape = f1(mix(torn.mul(tone.w), wire.mul(tone.w), hot));
     const mist = f1(varying(air.fade(at), "vRibbonMist"));
-    const k = f1(clamp(tone.w.mul(shape), 0, 1).mul(mist.mul(0.6).oneMinus()));
-    material.outputNode = vec4(tone.xyz.mul(k), k.mul(hot.mul(0.6).oneMinus())) as unknown as F4;
+    const k = f1(clamp(shape, 0, 1).mul(mist.mul(0.6).oneMinus()));
+    const round = f1(varying(dot(side, f3(air.sun)), "vRibbonSun").mul(across));
+    const body = f1(round.mul(0.3).add(fray.mul(0.5)).add(0.62));
+    material.outputNode = vec4(
+      tone.xyz.mul(k).mul(mix(body, float(1), hot)),
+      k.mul(hot.mul(0.6).oneMinus()),
+    ) as unknown as F4;
     this.mesh = new Mesh(this.#shape, material);
     this.mesh.visible = this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;

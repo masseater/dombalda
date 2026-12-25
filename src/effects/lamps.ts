@@ -48,6 +48,7 @@ Flash.registerNode(FlashNode as unknown as Parameters<typeof Flash.registerNode>
 export class Lamps {
   readonly #flashes: Flash[];
   readonly #list: Burst[] = [];
+  readonly #steady: Lamp[] = [];
 
   constructor(count: number) {
     this.#flashes = Array.from({ length: count }, () => new Flash(0xffffff, 0, REACH, 2));
@@ -59,7 +60,15 @@ export class Lamps {
   }
 
   get shone(): readonly Lamp[] {
-    return this.#list;
+    return [...this.#list, ...this.#steady];
+  }
+
+  shine(lamp: Lamp): void {
+    this.#steady.push(lamp);
+  }
+
+  dim(): void {
+    this.#steady.length = 0;
   }
 
   add([x, y, z]: V, tint: V, force: number, secs: number): void {
@@ -102,6 +111,6 @@ export class Lamps {
   }
 
   clear(): void {
-    this.#list.length = 0;
+    this.#list.length = this.#steady.length = 0;
   }
 }
