@@ -77,10 +77,12 @@ function icebox(k: Kit, kind: Cooler, deep: number): Piece {
   );
 }
 
+const SKINS = [0xcfd2d1, 0xd3ccb8, 0xc2c7c6, 0xcfd2d1, 0xaeb9b4] as const;
+
 export function chiller(k: Kit, kind: Cooler, serial: number, deep = 4.2, still = true): Piece {
   if (!k.fine) return icebox(k, kind, deep);
-  const hues = huesOf(k);
-  const { silver, ink, steel, bare, lamp, rope, gold } = hues;
+  const { ink, steel, bare, lamp, rope, gold } = huesOf(k);
+  const silver = k.paint({ color: SKINS[serial % SKINS.length]!, rough: 0.42 });
   const wall = k.paint({ color: 0xb9bdbd, rough: 0.5 });
   const code = numbered("GHRU", serial);
   const [owner = "", digits = "", check = ""] = code.split(" ");
@@ -256,13 +258,18 @@ export function tarped(k: Kit, box: Box, cloth: number): Piece {
   );
 }
 
-export function gaping(k: Kit, box: Box): Piece {
+export function gaping(k: Kit, box: Box, swing: number): Piece {
   const { ink } = huesOf(k);
   const x = box.long / 2;
+  const open = doorLeaf(k, box.paint)
+    .at(0, 0, 0.1 - WIDE / 4)
+    .turn(0, -swing, 0)
+    .at(x - 0.05, 0.02, WIDE / 2 - 0.1);
   return joined(
     container(k, { ...box, hide: [...(box.hide ?? []), "door"] }),
     k.fine && stock(k, 0.06, HIGH - 0.4, WIDE - 0.4, ink, 0).at(x - 1.6, 0, 0),
     k.fine && doorLeaf(k, box.paint).at(x - 0.09, 0.02, 0.04 - WIDE / 4),
+    k.fine && open,
   );
 }
 
@@ -300,7 +307,7 @@ export function boat(k: Kit): Piece {
     { text: "救命艇 2 号", at: [2.5, 1.72], size: 0.5, fill: "#f0ece0", weight: 900 },
     { text: "24 人", at: [4.7, 1.72], size: 0.4, fill: "#f0ece0", weight: 900 },
   ]);
-  const side = () => k.stamp(k.loft(half, hull, { closed: false, caps: false, smooth: 48 }), face);
+  const side = () => k.stamp(k.loft(half, hull, { closed: false, caps: false, smooth: 74 }), face);
   return joined(
     side(),
     side().flip("z"),

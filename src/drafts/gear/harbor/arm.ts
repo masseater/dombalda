@@ -136,6 +136,7 @@ export interface Sleeve {
 }
 
 const FACE = { outer: 0, front: -90, rear: 90 } as const;
+const OVER = 180;
 
 export function sleeve(k: Kit, long: number, spec: Sleeve): Piece {
   const { firm, serial, side, shift, slip, lean = 0 } = spec;
@@ -151,7 +152,7 @@ export function sleeve(k: Kit, long: number, spec: Sleeve): Piece {
     );
   const [out, front] = side === "outer" ? [2.42, shift] : [shift, side === "front" ? 2.7 : -2.7];
   return joined(box, k.fine && band(-2.6), k.fine && band(3.1))
-    .turn(FACE[side], 0, 0)
+    .turn(side === "outer" && shift < 0 ? OVER : FACE[side], 0, 0)
     .turn(0, 0, lean)
     .at(long - 1.1 - slip - size / 2, front, out);
 }

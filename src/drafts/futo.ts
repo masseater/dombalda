@@ -20,14 +20,15 @@ const HIPS: V3 = [-4.8, 9.6, 0];
 const CHEST: V3 = [-2.6, 11.8, 0];
 const NECK: V3 = [6, 18.2, 0];
 const HEAD: V3 = [8.2, 18.8, 0];
-const JAW: V3 = [9.4, 16.6, 0];
+const JAW: V3 = [9.55, 16.35, 0];
+const FACE = 1.12;
 const GIRD: V3 = [2.4, 19, 2.6];
 const ARM: V3 = [4.2, 18.6, 7.3];
 const FORE: V3 = [3.9, 11.9, 9.1];
 const HAND: V3 = [7.4, 5, 8.4];
-const THIGH: V3 = [-5, 9.6, 3.6];
-const SHIN: V3 = [-1.4, 6.9, 5.2];
-const FOOT: V3 = [-5, 2.9, 5.1];
+const THIGH: V3 = [-5, 9.6, 3.9];
+const SHIN: V3 = [-1.4, 6.9, 5];
+const FOOT: V3 = [-5, 2.9, 4.6];
 
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const less = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -97,10 +98,10 @@ interface Row {
   kinds: readonly Cooler[];
 }
 const ROWS: readonly Row[] = [
-  { bone: "low", x: -9.4, y: 12.95, pitch: 1, kinds: ["fan", "shut"] },
-  { bone: "mid", x: -8.6, y: 15.6, pitch: 5, kinds: ["twin", "fan", "open"] },
-  { bone: "high", x: -7, y: 18.25, pitch: 9, kinds: ["fan", "twin", "fan", "shut"] },
-  { bone: "nape", x: -4.4, y: 20.8, pitch: 17, kinds: ["fan", "twin"] },
+  { bone: "low", x: -9.4, y: 12.95, pitch: -2, kinds: ["fan", "shut"] },
+  { bone: "mid", x: -9.12, y: 15.58, pitch: -10, kinds: ["twin", "fan", "open"] },
+  { bone: "high", x: -8.31, y: 18.08, pitch: -26, kinds: ["fan", "twin", "fan", "shut"] },
+  { bone: "nape", x: -6.72, y: 20.12, pitch: -50, kinds: ["twin", "fan", "twin"] },
 ];
 const SPREAD = 7.5;
 const PITCH = 2.52;
@@ -126,7 +127,7 @@ const draft: Draft = (k) => {
   joint("jaw", "head", JAW);
   on("hips", rump(k));
   on("chest", torso(k));
-  b.put("neck", throat(k)).put("head", skull(k)).put("jaw", jaw(k));
+  b.put("neck", throat(k)).put("head", skull(k).grow(FACE)).put("jaw", jaw(k).grow(FACE));
 
   const [upper, lower] = [far(ARM, FORE), far(FORE, HAND)];
   const [femur, tibia] = [far(THIGH, SHIN), far(SHIN, FOOT)];
@@ -179,9 +180,9 @@ const draft: Draft = (k) => {
   const ammo: Lashed = { what: "futo", serial: 480772, x: 3.6, column: 1, tier: 0 };
   joint("crate", "girdR", centreOf(ammo, LEAN.R));
   on("crate", lashed(k, ammo, LEAN.R));
-  joint("reel", "hips", [-5, 9.8, -6.1]);
+  joint("reel", "hips", [-5, 9.8, -6.3]);
   b.put("reel", reel(k));
-  joint("pack", "thighR", [-3.4, 8.6, 6]);
+  joint("pack", "thighR", [-4.4, 9.6, 6.3]);
   b.put("pack", genset(k).turn(0, 0, -36));
 
   let fans = 0;
@@ -218,13 +219,13 @@ const draft: Draft = (k) => {
   joint("belly", "chest", [5, 13, 0]);
   const keg = container(k, { long: LONG.twenty, ...dressed(k, "hachi", LONG.twenty, 771440) });
   on("belly", keg.turn(0, 90, 0).turn(0, 0, 12).at(6, 13.3, 0));
-  joint("mast", "head", [7, 23.4, 0]);
-  on("mast", mast(k).turn(0, 0, 14).at(7, 23.4, 0));
+  joint("mast", "head", [7, 23.6, -2.7]);
+  on("mast", mast(k).grow(0.86).turn(-13, 0, 16).at(7, 23.6, -2.7));
   joint("tail", "hips", [-8.2, 10.4, 0]);
   b.put("tail", tailBoom(k));
   joint("hook", "tail", [-11.7, 10.2, 0]);
   b.put("hook", hookBlock(k, 3.4));
-  joint("beacon", "chest", [0.2, 22.2, 2.6]);
+  joint("beacon", "chest", [-4.2, 21.2, -2.2]);
   b.put("beacon", beacon(k, lamp));
 
   b.stage("sleeve0R", "heap0L").stage("sleeve0L", "heap0R").stage("low", "sleeve1R");
@@ -232,7 +233,7 @@ const draft: Draft = (k) => {
   b.stage("pecs", "sleeve2L", "heap2R").stage("high", "heap2L", "sleeve3R");
   b.stage("nape", "heap3R", "heap3L", "sleeve3L", "pack").stage("heap4L", "heap4R", "mast");
 
-  b.spot("head", "head", [2, 2, 0]).spot("jaw", "head", [6.6, -2.8, 0]);
+  b.spot("head", "head", [2, 2, 0]).spot("jaw", "head", [7.4, -3.1, 0]);
   b.spot("chest", "chest", [9.4, 4.2, 0]).spot("back", "chest", [-5.8, 5.8, 0]);
   b.spot("fistR", "handR", [0.4, -4, 0]).spot("fistL", "handL", [0.4, -4, 0]);
   b.spot("footR", "footR", [1.4, -2.9, 0]).spot("footL", "footL", [1.4, -2.9, 0]);

@@ -14,6 +14,7 @@ export interface Box {
   paint: number;
   marks?: readonly Mark[];
   doorMarks?: readonly Mark[];
+  roofMarks?: readonly Mark[];
   door?: boolean;
   hide?: readonly Face[];
 }
@@ -69,22 +70,22 @@ function crate(k: Kit, box: Box): Piece {
 
 export function container(k: Kit, box: Box): Piece {
   if (!k.fine) return crate(k, box);
-  const { long, paint, marks, doorMarks, door = true, hide = [] } = box;
+  const { long, paint, marks, doorMarks, roofMarks, door = true, hide = [] } = box;
   const { steel } = huesOf(k);
   const [x, y, z] = [long / 2, HIGH / 2, WIDE / 2];
   const [high, wide] = [HIGH - 0.36, WIDE - 0.3];
   const seen = (face: Face) => !hide.includes(face);
   const side = () => {
-    const wall = k.corrugated(long - 0.36, high, paint, RIB, 0.12, high / 2);
+    const wall = k.corrugated(long - 0.36, high, paint, RIB, 0.09, high / 2);
     if (marks) k.stamp(wall, sideLabel(box));
     return wall.at(0, 0.02, z - 0.03);
   };
   const blind = () => k.corrugated(wide, high, paint, RIB, 0.1, high / 2).at(0, 0.02, x - 0.06);
-  const roof = () =>
-    k
-      .corrugated(long - 0.3, wide, paint, 1.1, 0.05, wide / 2)
-      .turn(-90, 0, 0)
-      .at(0, y - 0.03, 0);
+  const roof = () => {
+    const sheet = k.corrugated(long - 0.3, wide, paint, 1.1, 0.05, wide / 2);
+    if (roofMarks) k.stamp(sheet, { wide: long - 0.3, high: wide, marks: roofMarks, fine: 36 });
+    return sheet.turn(-90, 0, 0).at(0, y - 0.03, 0);
+  };
   return joined(
     cage(k, long, paint),
     seen("right") && side(),

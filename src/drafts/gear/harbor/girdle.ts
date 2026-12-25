@@ -47,7 +47,7 @@ export function lashed(k: Kit, spec: Lashed, lean: number): Piece {
     if (what === "boat") return boat(k).at(0, 0.1, 0);
     const box = { long, ...dressed(k, what, long, serial) };
     if (kind === "tarped") return tarped(k, box, cloth);
-    return kind === "gaping" ? gaping(k, box).turn(0, 180, 0) : container(k, box);
+    return kind === "gaping" ? gaping(k, box, 102).turn(0, 180, 0) : container(k, box);
   };
   const piece = load()
     .turn(0, yaw + (serial % 2 ? 180 : 0), 0)

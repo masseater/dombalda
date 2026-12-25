@@ -176,7 +176,7 @@ export function dressed(
   name: FirmName,
   long: number,
   serial: number,
-): Required<Pick<Box, "paint" | "marks" | "doorMarks">> {
+): Required<Pick<Box, "paint" | "marks" | "doorMarks" | "roofMarks">> {
   const firm: Firm = FIRMS[name];
   const say = inked(firm.ink);
   const code = numbered(firm.owner, serial);
@@ -185,8 +185,20 @@ export function dressed(
   const wide = long - 0.36;
   const small = { ...LATIN, align: "right" } as const;
   const face = long >= LONG.forty ? firm.long(say) : firm.short(say);
+  const roof = long - 0.3;
+  const stripe = (x: number): Mark => ({
+    path: `M${x} 0h.3l-.5 .5h-.3zM${x + 0.6} 0h.3l-.5 .5h-.3z`,
+    fill: "#17181a",
+  });
   return {
     paint: firm.paint(k),
+    roofMarks: [
+      say(code, roof / 2, 1.1, roof / 10.5, LATIN),
+      { rect: [0, 0, 1.6, 0.5], fill: "#d79a12" },
+      { rect: [roof - 1.6, 0, 1.6, 0.5], fill: "#d79a12" },
+      stripe(0.5),
+      stripe(roof - 1.1),
+    ],
     marks: [
       ...face,
       say(code, wide - 0.2, 0.24, 0.27, small),

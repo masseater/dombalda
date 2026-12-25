@@ -4,7 +4,6 @@ import { hazard, told } from "./livery.ts";
 import {
   bend,
   disc,
-  flood,
   hoses,
   huesOf,
   ladder,
@@ -15,6 +14,7 @@ import {
   strut,
 } from "./steel.ts";
 
+const moss = (k: Kit) => k.paint({ color: 0x5c6f52, rough: 0.6 });
 const RISE = 38;
 const BASE: V3 = [-6, 11.1, 0];
 const spine = (piece: Piece) => piece.turn(0, 0, RISE).at(...BASE);
@@ -59,7 +59,7 @@ function rib(k: Kit, x: number, half: number, deep: number): Piece {
 }
 
 export function torso(k: Kit): Piece {
-  const { bone, steel, ink, bare, rope, ballast, gold, lamp } = huesOf(k);
+  const { bone, steel, ink, bare, rope, ballast, gold } = huesOf(k);
   const girder = (z: number) => k.block(14.2, 1.7, 0.95, bone, 0.08, 0.2).at(6.9, 0, z);
   const ties = [0.6, 4.3, 8, 11.8].map((x) => stock(k, 0.6, 0.9, 4, bone).at(x, 0, 0));
   const flank = (s: number) =>
@@ -95,13 +95,27 @@ export function torso(k: Kit): Piece {
     k.block(1.4, 4.8, 7.4, ink, 0.1, 0).at(4.7, 15.8, 0),
     k.fine && louver(k, 3, 2, steel).turn(0, 90, 0).at(5.44, 14.6, 0),
   );
-  const lights = [-1, 1].flatMap((s) => [
-    flood(k, 0.55, ink, lamp)
-      .turn(0, 180, 0)
-      .turn(0, 0, 14)
-      .at(-0.2, 21.9, s * 3),
-    strut(k, [0.2, 20.2, s * 3], [0.2, 21.8, s * 3], 0.18, 0.18, steel),
-  ]);
+  const deck = joined(
+    stock(k, 9, 0.16, 5.7, steel, 0.2).at(-0.6, 20.1, 0),
+    k.fine && k.plate(hazard(5.6, 0.34)).turn(0, -90, 0).at(-5.12, 20, 0),
+    disc(k, 1.25, 4, rope, 18).at(1.4, 21.3, 0),
+    ...(k.fine ? [-1.95, 0.2, 1.95] : [0]).map((z) => disc(k, 1.6, 0.2, bone, 18).at(1.4, 21.3, z)),
+    k.fine && k.rod([-0.9, 20.9, 0.4], [-0.9, 20.9, 2.4], 0.62, bare, 12),
+    k.fine && k.block(1.1, 1.2, 1, gold, 0.08, 0.14).at(-0.9, 20.8, -0.3),
+    k.block(1.7, 1, 1.4, ink, 0.08, 0).at(-3.2, 20.7, -1.2),
+    k.block(1.2, 1.3, 1.2, moss(k), 0.08, 0.14).at(-3, 20.8, 1.3),
+    hoses(
+      k,
+      [-1.6, -0.6, 0.6, 1.6].map((z, i) => [
+        [-3.6, 20.4, z * 0.5],
+        [-1.6, 20.5 + (i % 2) * 0.2, z * 1.4],
+        [1.6, 20.4, z * 1.75],
+        [4.6, 19.6, z * 1.5],
+      ]),
+      0.2,
+      rope,
+    ),
+  );
   return joined(
     spine(
       joined(
@@ -118,12 +132,12 @@ export function torso(k: Kit): Piece {
       ),
     ),
     portal,
-    ...(k.fine ? lights : []),
+    deck,
   );
 }
 
 export function rump(k: Kit): Piece {
-  const { first, deep, steel, ink, rope, gold } = huesOf(k);
+  const { first, deep, steel, ink, rope, gold, lamp } = huesOf(k);
   const skin = k.paint({ color: 0x6f7674, rough: 0.7 });
   const plate = told(3.2, 1.05, [
     { rect: [0, 0, 3.2, 1.05], fill: "#e6b02a" },
@@ -148,14 +162,22 @@ export function rump(k: Kit): Piece {
         .at(-8.8, high - 0.6, z),
     );
   return joined(
-    k.block(4.8, 3.1, 6, first, 0.14, 0.24).at(-5.7, 9.4, 0),
-    k.block(0.7, 1.3, 7.2, deep, 0.08, 0.16).at(-7.9, 8.9, 0),
-    k.plate(plate).turn(0, -90, 0).at(-8.3, 8.9, 0),
-    k.fine && k.plate(hazard(7, 0.4)).turn(0, -90, 0).at(-8.27, 8.05, 0),
+    k.block(5, 3.3, 5, first, 0.16, 0.26).at(-5.7, 9.3, 0),
+    k.block(1.1, 2.1, 8.4, first, 0.16, 0.24).at(-7.8, 8.9, 0),
+    k.block(0.5, 0.7, 7.6, deep, 0.08, 0.16).at(-8.1, 7.6, 0),
+    k.plate(plate).turn(0, -90, 0).at(-8.38, 9, 0),
+    k.fine && k.plate(hazard(7.4, 0.5)).turn(0, -90, 0).at(-8.36, 7.6, 0),
+    ...[-1, 1].map((s) =>
+      joined(
+        k.block(0.24, 0.7, 1.3, ink, 0.05, 0),
+        stock(k, 0.08, 0.44, 0.5, lamp, 0).at(-0.14, 0, s * 0.3),
+        stock(k, 0.08, 0.44, 0.44, gold, 0).at(-0.14, 0, s * -0.28),
+      ).at(-8.42, 9, s * 3.1),
+    ),
     k.block(3, 2.3, 4.6, skin, 0.1, 0.2).at(-6.6, 11.8, 0),
     louver(k, 3.6, 1.5, ink).turn(0, -90, 0).at(-8.14, 11.8, 0),
     ...[-1, 1].flatMap((s) => [
-      disc(k, 1.55, 1, steel, 18).at(-5, 9.6, s * 3.2),
+      disc(k, 1.75, 0.9, steel, 18).at(-5, 9.6, s * 2.4),
       stack(s * 2.75, s > 0 ? 15.2 : 14.6),
     ]),
     hoses(

@@ -25,6 +25,17 @@ const HOOK: readonly P2[] = [
   [0.6, -1.92],
 ];
 
+const PLAIN: readonly P2[] = [
+  [0.6, -1.2],
+  [2.1, -1.3],
+  [2.42, -3.7],
+  [1.6, KNUCKLE],
+  [0.7, KNUCKLE],
+  [1.44, -4.2],
+  [1.44, -2.1],
+  [0.6, -1.92],
+];
+
 function hook(k: Kit, wide: number): Piece {
   const { gold, ink, bare } = huesOf(k);
   const low =
@@ -34,7 +45,7 @@ function hook(k: Kit, wide: number): Piece {
       .turn(0, 90, 0)
       .at(2.44, -2.95, 0);
   return joined(
-    k.prism(HOOK, wide, gold, { bevel: 0.1, wear: 0.16 }),
+    k.prism(k.fine ? HOOK : PLAIN, wide, gold, { bevel: 0.1, wear: 0.16 }),
     low,
     disc(k, 0.4, wide + 0.2, ink, 10).at(1.42, -1.5, 0),
     k.fine &&

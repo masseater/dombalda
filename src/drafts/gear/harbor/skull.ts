@@ -15,97 +15,91 @@ import {
   strut,
 } from "./steel.ts";
 
+const DOME: readonly (readonly [
+  x: number,
+  foot: number,
+  top: number,
+  wide: number,
+  ridge: number,
+])[] = [
+  [-3.3, 0.5, 2.5, 1.7, 0.8],
+  [-2.4, 0, 4.2, 2.5, 1],
+  [-0.4, 0, 5.6, 2.8, 1.05],
+  [1.9, 1, 5.6, 2.85, 1.1],
+  [3.7, 1.9, 4.5, 2.75, 1.35],
+];
+
+function dome(k: Kit): Piece {
+  const { gold } = huesOf(k);
+  const rings = DOME.map(([x, foot, top, wide, ridge]): V3[] => {
+    const at = (share: number) => foot + (top - foot) * share;
+    const half: readonly P2[] = [
+      [foot, wide * 0.84],
+      [at(0.3), wide],
+      [at(0.66), wide * 0.9],
+      [top - 0.12, ridge],
+    ];
+    const other = half.toReversed().map(([y, z]): P2 => [y, -z]);
+    return [...half, ...other].map(([y, z]): V3 => [x, y, z]);
+  });
+  return k.hull(rings, gold, { bevel: 0.1, wear: 0.24 });
+}
+
 function crown(k: Kit): Piece {
-  const { bone, ink, steel, rope, gold, bare, lamp } = huesOf(k);
+  const { bone, ink, steel, gold, lamp } = huesOf(k);
   const side: P2[] = [
     [-2, -0.6],
-    [-2.3, 1.6],
-    [-1.6, 3.6],
-    [-0.4, 4.6],
-    [1.6, 4.9],
-    [3.4, 4.2],
-    [4.3, 3.2],
+    [-2.5, 1],
+    [-1.8, 1.9],
+    [3.7, 2.5],
+    [4.3, 2.3],
     [4.2, 0.9],
     [2.4, 0.1],
     [1.4, -1.2],
   ];
-  const drum = k
-    .turn(
-      [
-        [0, -2.3],
-        [1.42, -2.3],
-        [1.42, -2.1],
-        [1.04, -2.08],
-        [1.04, 2.08],
-        [1.42, 2.1],
-        [1.42, 2.3],
-        [0, 2.3],
-      ],
-      rope,
-      { sides: 18 },
-    )
-    .turn(90, 0, 0);
-  const back: readonly Mark[] = [
-    { rect: [0, 0, 1.5, 1.5], fill: "#23282b" },
-    { text: "1", at: [0.75, 0.8], size: 1.45, fill: "#f0ece0", letters: "latin", weight: 900 },
-  ];
-  return joined(
-    ...[-1, 1].map((s) => k.prism(side, 0.3, bone, { bevel: 0.07, wear: 0.2 }).at(0, 0, s * 2.6)),
-    k.block(5.9, 2.4, 4.9, ink, 0.12, 0).at(1.1, 1, 0),
-    drum.at(0.5, 3.3, 0),
-    k.rod([-1.2, 2.7, 0.3], [-1.2, 2.7, 2.3], 0.5, bare, 12),
-    k.block(0.9, 1.1, 0.9, gold, 0.08, 0.12).at(-1.2, 2.7, -0.4),
-    k.block(1.7, 0.9, 4.9, bone, 0.1, 0.2).at(3.1, 3.7, 0),
-    louver(k, 2.6, 1.6, steel).turn(0, -90, 0).at(-1.94, 0.9, 0.9),
-    k
-      .plate(told(1.5, 1.5, back))
-      .turn(0, -90, 0)
-      .at(-1.95, 0.9, -1.3),
-    ...[-1, 1].flatMap((s) => [
-      flood(k, 0.4, ink, lamp)
-        .turn(0, 180, 0)
-        .at(-2.2, 2.9, s * 1.9),
-      k.fine && stock(k, 0.2, 0.2, 0.9, steel).at(-2, 2.9, s * 2.2),
-    ]),
+  const number = told(1.8, 1.8, [
+    { text: "01", at: [0.9, 0.94], size: 1.7, fill: "#1b1c1e", letters: "latin", weight: 900 },
+  ]);
+  const cheekSide = (s: number) =>
     joined(
-      ...[0, 1, 2].map((i) =>
-        sheaves(k, 2, 0.66, 0.36, steel).at(-0.9 + i * 1.5, 5.25 + (i % 2) * 0.12, 0),
+      k.prism(side, 0.3, bone, { bevel: 0.07, wear: 0.2 }).at(0, 0, s * 2.75),
+      k.block(0.9, 1.3, 0.5, gold, 0.08, 0.14).at(-1.9, 2.5, s * 2.75),
+      flood(k, 0.6, ink, lamp)
+        .turn(0, 180, 0)
+        .at(-2.45, 2.55, s * 2.8),
+      railing(
+        k,
+        [
+          [3.4, 4, s * 2.35],
+          [1.8, 4.6, s * 2.45],
+          [-0.6, 4.6, s * 2.4],
+        ],
+        bone,
+        0.95,
       ),
-      ...[-1, 1].map((s) =>
-        k
-          .prism(
-            [
-              [-1.9, 4.4],
-              [-1.2, 5.4],
-              [2.2, 5.6],
-              [3.1, 4.5],
-            ],
-            0.12,
-            gold,
-            { bevel: 0, wear: 0 },
-          )
-          .at(0, 0, s * 0.52),
-      ),
-    ),
-    railing(
-      k,
-      [
-        [3.5, 4.15, 2.5],
-        [1.6, 4.9, 2.55],
-        [-0.4, 4.6, 2.55],
-      ],
-      gold,
-      0.95,
-    ),
-    railing(
-      k,
-      [
-        [3.5, 4.15, -2.5],
-        [1.6, 4.9, -2.55],
-        [-0.4, 4.6, -2.55],
-      ],
-      gold,
-      0.95,
+    );
+  return joined(
+    dome(k),
+    cheekSide(1),
+    cheekSide(-1),
+    k.block(5.9, 2.4, 4.9, ink, 0.12, 0).at(1.1, 0.8, 0),
+    k.fine && k.plate(number).dye(gold).turn(0, -90, 0).turn(0, 0, -55).at(-1.45, 5, 0),
+    louver(k, 2.3, 1.2, ink).turn(0, -90, 0).turn(0, 0, -28).at(-2.98, 3.2, 0),
+    ...[0, 1, 2].map((i) => sheaves(k, 2, 0.7, 0.34, steel).at(0.5 + i * 1.15, 5.62 - i * 0.06, 0)),
+    ...[-1, 1].map((s) =>
+      k
+        .prism(
+          [
+            [-0.3, 5.3],
+            [0.1, 6],
+            [3.1, 5.9],
+            [3.5, 4.6],
+          ],
+          0.12,
+          ink,
+          { bevel: 0, wear: 0 },
+        )
+        .at(0, 0, s * 0.5),
     ),
   );
 }
@@ -379,6 +373,7 @@ export function jaw(k: Kit): Piece {
             { text: "グラブ 12 m3", at: [1.3, 0.36], size: 0.4, fill: "#e8e2d2", weight: 900 },
           ]),
         )
+        .dye(steel)
         .turn(0, 90, 0)
         .turn(0, 0, -22)
         .at(5.86, -1.35, 0),
