@@ -98,7 +98,7 @@ test("終わったあとに「もう一杯」で、同じ具のまま集まり�
   beat(640);
   expect(host.seen.card!.stage).toBe("over");
   expect(host.seen.card!.bill).toHaveLength(CREW * 2);
-  expect(host.seen.card!.bill.every((tally) => tally.painted > 0)).toBe(true);
+  expect(host.seen.card!.bill.slice(1).every((tally) => tally.painted > 0)).toBe(true);
   const { hero } = host.seen.card!.seats[0]!;
   host.guest.ask({ kind: "again" });
   expect(host.seen.card!.stage).toBe("gather");

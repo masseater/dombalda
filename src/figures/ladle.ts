@@ -1,6 +1,6 @@
 import { Group, Mesh } from "three/webgpu";
 import { chase, clamp, ease, mix } from "#/math.ts";
-import { Flock, SOUPS, Stance } from "#/flock/index.ts";
+import { Flock, Stance } from "#/flock/index.ts";
 import { coated, paintOf } from "#/gloss/index.ts";
 import { geometryOf, joined, lathe, tube } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
@@ -8,7 +8,7 @@ import { LADLE_RULE, TICKS } from "#/rules/index.ts";
 import type { FlowState } from "#/rules/index.ts";
 
 const STEEL: Coat = { raw: paintOf(0xc9ccc8), done: paintOf(0xc9ccc8), shine: 2.2 };
-const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: -1.5 };
+const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: true };
 const HIGH = 17;
 
 function scoop(): Cast {
@@ -49,7 +49,6 @@ export class Ladle {
       10,
     ),
     1,
-    SOUPS,
   );
   readonly #stance = new Stance();
   readonly #turn: () => number;

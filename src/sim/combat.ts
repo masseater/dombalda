@@ -21,7 +21,7 @@ import {
 } from "#/rules/index.ts";
 import type { Blow, Camp, Side } from "#/rules/index.ts";
 import { interrupt } from "./body.ts";
-import { alive, cue, freshId } from "./world.ts";
+import { alive, cue, freshId, reachable } from "./world.ts";
 import type { Hero, Mob, Post, World } from "./world.ts";
 
 export function has(hero: Hero, spice: Hero["spice1"]): boolean {
@@ -34,7 +34,8 @@ export function mightOf(hero: Hero): number {
 
 function earn(world: World, hero: Hero, amount: number): void {
   if (hero.level >= LEVELS.most) return;
-  let points = hero.xp * xpTo(hero.level) + amount;
+  const lead = Math.max(...world.heroes.map((each) => each.level)) - hero.level;
+  let points = hero.xp * xpTo(hero.level) + amount * (1 + LEVELS.chase * lead);
   while (hero.level < LEVELS.most && points >= xpTo(hero.level)) {
     points -= xpTo(hero.level);
     hero.level += 1;
@@ -122,8 +123,23 @@ export function hurtHero(
   heavy: boolean,
 ): void {
   if (!alive(hero) || hero.dive > 0 || harm <= 0) return;
-  let dealt = harm;
-  if (doneOf(hero.done) === "over" && !has(hero, "oroshi")) dealt *= DONENESS.frail;
+  const cover = hero.wardLeft > 0 ? world.heroes[hero.wardBy] : undefined;
+  const moved = cover && reachable(cover) ? hero.ward : 0;
+  if (cover && moved > 0) wound(world, cover, harm * moved, by, from, false);
+  wound(world, hero, harm * (1 - moved), by, from, heavy);
+}
+
+function wound(
+  world: World,
+  hero: Hero,
+  harm: number,
+  by: Hero | undefined,
+  from: number,
+  heavy: boolean,
+): void {
+  const done = doneOf(hero.done);
+  let dealt = harm * (kitOf(hero.hero).crust?.[done] ?? 1);
+  if (done === "over" && !has(hero, "oroshi")) dealt *= DONENESS.frail;
   if (hero.steelLeft > 0) dealt *= 1 - hero.steel;
   if (by && has(by, "momiji") && hero.price > by.price) dealt *= 1.14;
   dealt = Math.max(1, Math.round(dealt));
@@ -178,12 +194,14 @@ export function hurtMob(world: World, mob: Mob, harm: number, by: Hero | undefin
 
 function guardedHarm(world: World, post: Post, harm: number): number {
   if (post.post === "naruto") return harm;
-  const escorted = world.mobs.some(
-    (mob) =>
-      mob.side === rival(post.side) &&
-      mob.health > 0 &&
-      gap(mob.x, mob.z, post.x, post.z) < POST_BODY.escort,
-  );
+  const escorted =
+    (world.flow.ladle === "pour" && world.ladleTo === post.id) ||
+    world.mobs.some(
+      (mob) =>
+        mob.side === rival(post.side) &&
+        mob.health > 0 &&
+        gap(mob.x, mob.z, post.x, post.z) < POST_BODY.escort,
+    );
   const alone = escorted ? 1 : POST_BODY.alone;
   const tender = world.flow.clock < world.arena.times.tender ? POST_BODY.tender : 1;
   return harm * alone * tender * (world.flow.phase === "shime" ? POST_BODY.shime : 1);
@@ -245,6 +263,11 @@ export function hurtPost(
 
 export function afflict(hero: Hero, blow: Blow, by: Hero | undefined, face: number): void {
   if (!alive(hero) || hero.dive > 0) return;
+  if (by)
+    by.snared +=
+      (blow.stun ?? 0) +
+      (blow.root ?? 0) +
+      (blow.slow ? blow.slow.share * blow.slow.secs * 0.5 : 0);
   if (blow.slow && blow.slow.share >= (hero.slowLeft > 0 ? hero.slow : 0)) {
     hero.slow = blow.slow.share;
     hero.slowLeft = ticks(blow.slow.secs);
@@ -253,7 +276,16 @@ export function afflict(hero: Hero, blow: Blow, by: Hero | undefined, face: numb
     hero.held = Math.max(hero.held, ticks(blow.stun));
     if (hero.act !== "ult" || !hero.fired) interrupt(hero);
   }
-  if (blow.cook) hero.done = clamp(hero.done + blow.cook, 0, DONENESS.most);
+  if (blow.cook) {
+    const before = hero.done;
+    hero.done = clamp(hero.done + blow.cook, 0, DONENESS.most);
+    if (by) by.stewed += Math.abs(hero.done - before);
+  }
+  if (blow.tag && by) {
+    const moved = Math.round(by.price * blow.tag);
+    by.price -= moved;
+    hero.price += moved;
+  }
   if (blow.root) hero.rooted = Math.max(hero.rooted, ticks(blow.root));
   if (blow.burn) {
     hero.burn = blow.burn.harm / ticks(blow.burn.secs);
@@ -280,7 +312,8 @@ export function marksOf(hero: Hero): number {
     (hero.dive > 0 ? MARK.dive : 0) |
     (hero.lift > 0.05 ? MARK.air : 0) |
     (hero.steelLeft > 0 ? MARK.steel : 0) |
-    (hero.grabbed ? MARK.held : 0)
+    (hero.grabbed ? MARK.held : 0) |
+    (hero.wardLeft > 0 ? MARK.ward : 0)
   );
 }
 

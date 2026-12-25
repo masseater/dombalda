@@ -40,14 +40,14 @@
 
 ## 分担
 
-| 領域          | 受け持つ場所                                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ルールと通信  | `src/wire`、`src/net`、`src/table`、`src/play`、`src/friends`、`verbs.ts` を除く `src/sim`、`bin/guests.ts`                                      |
-| ヒーローと AI | `src/heroes`、`src/sim/verbs.ts`、`src/brains`、`src/ledger`、`bin/bout.ts`、数値（`src/rules/tuning.ts`、`arena.ts`）                           |
-| 画            | `src/gloss`、`src/mold`、`src/flock`、`src/broth`、`src/figures`、`src/pot`、`src/effects`、`src/stage`                                          |
-| 操作と画面    | `src/controls`、`src/hud`、`src/menus`、`src/shop`、`src/match`、`src/main.*`、`index.html`、`public`                                            |
-| 音            | `src/sound` と、曲を書き出す道具                                                                                                                 |
-| ディレクター  | 契約、`src/darkroom`、`src/film.ts`、`film.html`、`bin/shoot.ts`、`bin/visit.ts`、`bin/lab.ts`、`AGENTS.md`、`.github`、ルートの設定、トレーラー |
+| 領域          | 受け持つ場所                                                                                                                                                                                                |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ルールと通信  | `src/wire`、`src/net`、`src/table`、`src/play`、`src/friends`、`verbs.ts` を除く `src/sim`、`bin/guests.ts`                                                                                                 |
+| ヒーローと AI | `src/heroes`、`src/sim/verbs.ts`、`src/brains`、`src/ledger`、`bin/bout.ts`、数値（`src/rules/tuning.ts`、`arena.ts`）                                                                                      |
+| 画            | `src/gloss`、`src/mold`、`src/flock`、`src/broth`、`src/figures`、`src/pot`、`src/effects`、`src/stage`                                                                                                     |
+| 操作と画面    | `src/controls`、`src/hud`、`src/menus`、`src/shop`、`src/match`、`src/main.*`、`index.html`、`public`                                                                                                       |
+| 音            | `src/sound` と、曲を書き出す道具                                                                                                                                                                            |
+| ディレクター  | 契約、`src/darkroom`、`src/reel`、`src/film.ts`、`film.html`、`bin/shoot.ts`、`bin/visit.ts`、`bin/gauge.ts`、`bin/reel.ts`、`bin/scout.ts`、`bin/lab.ts`、`AGENTS.md`、`.github`、ルートの設定、トレーラー |
 
 契約は、`src/rules` の `names`・`state`・`cues`・`intent`・`kit`、`src/net/room.ts`、`src/play` の `Host` と `Scene`、`Stage` と `Sound` の公開メソッドを指す。項目を足すのは、必要な領域が自分の PR で行ってよい。名前の変更と削除は、先にディレクターへ伝える。
 
@@ -66,8 +66,11 @@
 
 - `vp run verify` は型、書式、使われないコード、部品の向き。`vp run ci` は試験。PR を開く前に 1 回ずつ通す。
 - `vp dev` で動かし、http://localhost:5173/dombalda/ を開く。
-- `node bin/shoot.ts --ticks 420,1500 --out out` は、同じ種の試合の静止画を撮る。`--ticks 900-960:6 --sheet 5x3` で、動きを一覧の 1 枚にする。
+- `node bin/shoot.ts --ticks 420,1500 --out out` は、同じ種の試合の静止画を撮る。`--ticks 900-960:6 --sheet 5x3` で、動きを一覧の 1 枚にする。`--trial ebi:ult` は、その具の技 1 つを本物の計算で動かして撮る。`all` なら全員、技を書かなければ全部の技。
 - `node bin/visit.ts --size 390x844 --touch --do "wait:4000,text:なべ合戦,wait:3000,shot:gather"` は、書いた順に画面を操作して静止画を撮る。
+- `node bin/gauge.ts --secs 20` は、試合の続きを画面の更新を待たずに描き、1 枚にかかる時間、描く回数、三角形の数を測る。`--webgl` で WebGL2、`--throttle 4` で遅い端末のまね。
+- `node bin/reel.ts --only sea --size 640x360 --fps 24` は、`src/reel/storyboard.ts` の場面を動画に書き出す。
+- `node bin/scout.ts --count 40 --kinds lift,brawl` は、CPU どうしの試合を回し、箸が吊る、必殺技が何体にも当たる、続けて倒れる、といった見どころを、`shoot` にそのまま渡せる形で並べる。
 - `node bin/bout.ts --count 200` は AI 同士の試合を回し、勝率と時間と逆転を数える。
 - `node bin/guests.ts --lag 80 --loss 3` は画面なしの客 3 人で、遅延と取りこぼしのある回線の試合を早回しし、予測のずれと切断からの復帰を測る。
 - `node bin/lab.ts --parts 8 -- 命令` は、push 済みの今のコミットを GitHub の機械で動かし、`out` に置いた物を下ろす。`--machine macos-15` なら本物の GPU で描く。命令の中の `$PART` が 0 からの番号になる。
@@ -78,3 +81,4 @@
 - PR はドラフトにせず開く。持ち主のマージキューがおよそ 2 分ごとに取り込むので、レビューも承認も待たない。自動マージを付けず、手でもマージしない。
 - 開く前に最新の `main` に載せる。未マージの PR を前提にする作業は、その上に積む。
 - `main` に入ると、検査のあと GitHub Pages の https://masseater.github.io/dombalda/ へ出る。
+- リポジトリの設定（公開、説明、マージ、ルールセット、GitHub Pages）は masseater.dev の `infra/repositories` で宣言する。手で変えない。

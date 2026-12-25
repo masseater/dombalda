@@ -3,10 +3,13 @@ import type { Done } from "./cues.ts";
 import type { Kit } from "./kit.ts";
 
 export const DONENESS = {
+  fresh: 0,
+  spent: 0,
   warm: 40,
   prime: 80,
   over: 100,
   most: 130,
+  linger: 1,
   might: { raw: 1, warm: 1.08, prime: 1.22, over: 1.1 },
   frail: 1.25,
   haste: 0.08,
@@ -58,9 +61,11 @@ export const LEVELS = {
   more: 42,
   near: 16,
   shared: 0.65,
+  chase: 0,
   ball: 17,
   egg: 40,
   aku: 150,
+  hashi: 60,
   naruto: 45,
   bag: 160,
   hero: 90,
@@ -164,6 +169,7 @@ export const HASHI_RULE = {
   pace: 7.3,
   settle: 1.3,
   lock: 0.8,
+  settled: 1.2,
   snap: 0.35,
   lift: 1.4,
   size: 3.3,

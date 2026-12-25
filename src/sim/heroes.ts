@@ -33,7 +33,9 @@ function cook(world: World, hero: Hero): void {
     heatAt(world.arena, hero.x, hero.z) * (world.flow.phase === "shime" ? FLOW_RULE.shimeHeat : 1);
   if (own > 0.1) {
     const rate = (100 / curve.secs) * heat * Math.min(1, own * 1.4);
-    hero.done += rate * TICK * (hero.done >= DONENESS.over ? curve.over : 1);
+    const pace =
+      hero.done >= DONENESS.over ? curve.over : hero.done >= DONENESS.prime ? DONENESS.linger : 1;
+    hero.done += rate * TICK * pace;
   } else hero.done -= curve.keep * TICK;
   hero.done = clamp(hero.done, 0, DONENESS.most);
   const after = doneOf(hero.done);
@@ -72,6 +74,7 @@ function wear(world: World, hero: Hero): void {
     "rooted",
     "guardLeft",
     "provoked",
+    "wardLeft",
     "offerLeft",
   ] as const)
     if (hero[left] > 0) hero[left] -= 1;
@@ -130,7 +133,7 @@ function rise(world: World, hero: Hero): void {
   hero.vx = 0;
   hero.vz = 0;
   hero.hp = hero.hpMax;
-  hero.done = 0;
+  hero.done = DONENESS.fresh;
   hero.grabbed = false;
   hero.slowLeft = 0;
   hero.steelLeft = 0;
@@ -142,7 +145,9 @@ function rise(world: World, hero: Hero): void {
 
 export function stepHeroes(world: World, intents: readonly Intent[], verbs: BodyVerbs): void {
   const ground = { arena: world.arena, posts: world.posts };
-  for (const hero of world.heroes) {
+  const size = world.heroes.length;
+  for (let turn = 0; turn < size; turn++) {
+    const hero = world.heroes[world.tick % 2 === 0 ? turn : size - 1 - turn]!;
     const intent = intents[hero.id]!;
     hero.seq = intent.seq;
     offer(world, hero);

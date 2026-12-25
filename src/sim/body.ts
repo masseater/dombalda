@@ -88,7 +88,7 @@ function act(body: Body, verbs: BodyVerbs): void {
   if (!body.fired && body.since >= windup) {
     body.fired = true;
     const fighter = { ...body, prime: slot === "ult" || doneOf(body.done) === "prime" };
-    if (slot === "ult") body.done = 0;
+    if (slot === "ult") body.done = DONENESS.spent;
     else body[COOLS[slot]] = Math.max(body[COOLS[slot]], ticks(move.cool));
     move.release(verbs, fighter);
     verbs.fired(body, slot, move);

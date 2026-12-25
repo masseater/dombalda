@@ -207,6 +207,8 @@ export class Table {
       healed: Math.round(hero.healed),
       toPosts: Math.round(hero.toPosts),
       painted: Math.round(hero.painted),
+      snared: Math.round(hero.snared),
+      stewed: Math.round(hero.stewed),
     }));
   }
 

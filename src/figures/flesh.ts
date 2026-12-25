@@ -1,6 +1,4 @@
 import {
-  abs,
-  attribute,
   cos,
   dot,
   faceDirection,
@@ -22,7 +20,7 @@ import {
 } from "three/tsl";
 import { Color, DoubleSide, Mesh, MeshBasicNodeMaterial, Vector2 } from "three/webgpu";
 import type { BufferGeometry, Object3D } from "three/webgpu";
-import { either, f1, f3, lit, paintOf } from "#/gloss/index.ts";
+import { CAMPS, f1, f3, lit, paints } from "#/gloss/index.ts";
 import { geometryOf } from "#/mold/index.ts";
 import type { Cast } from "#/mold/index.ts";
 import type { Side } from "#/rules/index.ts";
@@ -36,10 +34,7 @@ export interface Flesh {
   band: Color;
 }
 
-export const BANDS: readonly [Color, Color] = [
-  new Color(...paintOf(0xd6241a)),
-  new Color(...paintOf(0xfbf7ea)),
-];
+export const BANDS: readonly [Color, Color] = [new Color(...CAMPS[0]), new Color(...CAMPS[1])];
 
 export function fleshFor(side: Side, pivot = 0): Flesh {
   return { bend: new Vector2(), pivot, done: 0, char: 0, flash: 0, band: BANDS[side].clone() };
@@ -85,17 +80,13 @@ function made(): MeshBasicNodeMaterial {
   const normal = f3(
     normalize(modelWorldMatrix.mul(vec4(varying(bentNormal), 0)).xyz).mul(faceDirection),
   );
-  const raw = attribute("raw", "vec3");
-  const cooked = attribute("done", "vec3");
-  const shine = f1(attribute("shine", "float"));
-  const cloth = shine.lessThan(0);
-  const meat = mix(mix(raw, cooked, done), vec3(0.09, 0.045, 0.02), char.mul(0.62));
-  const tint = f3(mix(meat, band, either(cloth, 1, 0)));
+  const coat = paints();
+  const meat = mix(mix(coat.raw, coat.done, done), vec3(0.09, 0.045, 0.02), char.mul(0.62));
   const light = lit({
-    tint,
+    tint: f3(mix(meat, band, coat.dyed)),
     normal,
-    shine: f1(either(cloth, shine.negate(), shine.mul(done.mul(0.5).add(0.62)))),
-    blur: f1(either(abs(shine).lessThan(0.3), 3, 0.3)),
+    shine: f1(coat.shine.mul(mix(done.mul(0.5).add(0.62), 1, coat.dyed))),
+    blur: f1(mix(3, 0.3, coat.shine.mul(3).clamp(0, 1))),
   });
   material.colorNode = mix(light, vec3(1, 0.98, 0.9), flash.mul(0.75));
   material.side = DoubleSide;

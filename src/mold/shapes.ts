@@ -1,5 +1,5 @@
 import { TAU } from "#/math.ts";
-import { skin } from "./cast.ts";
+import { joined, skin } from "./cast.ts";
 import type { Cast, Coat, Point } from "./cast.ts";
 
 export type CoatOf = (u: number, v: number, at: Point) => Coat;
@@ -22,28 +22,100 @@ export function ball(radius: number, coat: CoatOf, fine = 20): Cast {
   });
 }
 
+const FACES: readonly (readonly [Point, Point, Point])[] = [
+  [
+    [1, 0, 0],
+    [0, 0, -1],
+    [0, 1, 0],
+  ],
+  [
+    [-1, 0, 0],
+    [0, 0, 1],
+    [0, 1, 0],
+  ],
+  [
+    [0, 1, 0],
+    [1, 0, 0],
+    [0, 0, -1],
+  ],
+  [
+    [0, -1, 0],
+    [1, 0, 0],
+    [0, 0, 1],
+  ],
+  [
+    [0, 0, 1],
+    [1, 0, 0],
+    [0, 1, 0],
+  ],
+  [
+    [0, 0, -1],
+    [-1, 0, 0],
+    [0, 1, 0],
+  ],
+];
+
 export function block(
   half: Point,
-  coat: CoatOf,
-  soft = 0.16,
-  dent: (x: number, y: number, z: number) => number = () => 1,
+  soft: number,
+  coat: (at: Point, face: number) => Coat,
+  fine = 12,
 ): Cast {
-  const power = (value: number) => Math.sign(value) * Math.abs(value) ** soft;
-  return skin({
-    across: 72,
-    along: 44,
-    loop: true,
-    shape: (u, v) => {
-      const a = -u * TAU;
-      const b = (v - 0.5) * Math.PI;
-      const x = power(Math.cos(a)) * Math.abs(Math.cos(b)) ** soft;
-      const y = power(Math.sin(b));
-      const z = power(Math.sin(a)) * Math.abs(Math.cos(b)) ** soft;
-      const share = dent(x, y, z);
-      return [x * half[0] * share, y * half[1] * share, z * half[2] * share];
-    },
-    coat,
-  });
+  const kept = (at: Point) =>
+    at.map((each, axis) => {
+      const inner = half[axis]! - soft;
+      return Math.max(-inner, Math.min(inner, each));
+    });
+  const lean = (at: Point): Point => {
+    const core = kept(at);
+    const off = at.map((each, axis) => each - core[axis]!);
+    const far = Math.hypot(...off) || 1;
+    return [off[0]! / far, off[1]! / far, off[2]! / far];
+  };
+  const spread = (value: number) => {
+    const s = value * 2 - 1;
+    return Math.sign(s) * (1 - (1 - Math.abs(s)) ** 1.6);
+  };
+  const whole = joined(
+    FACES.map(([out, right, up], face) =>
+      skin({
+        across: fine,
+        along: fine,
+        shape: (u, v) => {
+          const [s, t] = [spread(u), spread(v)];
+          const [x, y, z] = [0, 1, 2].map(
+            (axis) => (out[axis]! + right[axis]! * s + up[axis]! * t) * half[axis]!,
+          ) as [number, number, number];
+          const core = kept([x, y, z]);
+          const [nx, ny, nz] = lean([x, y, z]);
+          return [core[0]! + nx * soft, core[1]! + ny * soft, core[2]! + nz * soft];
+        },
+        coat: (_, __, at) => coat(at, face),
+      }),
+    ),
+  );
+  whole.normals = Array.from({ length: whole.points.length / 3 }, (_, at) =>
+    lean([whole.points[at * 3]!, whole.points[at * 3 + 1]!, whole.points[at * 3 + 2]!]),
+  ).flat();
+  return whole;
+}
+
+function curve(list: readonly number[], v: number): number {
+  const last = list.length - 1;
+  const t = v * last;
+  const at = Math.min(last - 1, Math.floor(t));
+  const s = t - at;
+  const a = list[Math.max(0, at - 1)]!;
+  const b = list[at]!;
+  const c = list[at + 1]!;
+  const d = list[Math.min(last, at + 2)]!;
+  return (
+    0.5 *
+    (2 * b +
+      (c - a) * s +
+      (2 * a - 5 * b + 4 * c - d) * s * s +
+      (3 * b - a - 3 * c + d) * s * s * s)
+  );
 }
 
 export function lathe(
@@ -51,68 +123,78 @@ export function lathe(
   coat: CoatOf,
   around = 28,
   fine = 3,
+  swell: (angle: number, v: number) => number = () => 1,
 ): Cast {
-  const last = profile.length - 1;
+  const rounds = profile.map(([r]) => r);
+  const highs = profile.map(([, y]) => y);
   return skin({
     across: around,
-    along: last * fine,
+    along: (profile.length - 1) * fine,
     loop: true,
     shape: (u, v) => {
-      const t = v * last;
-      const at = Math.min(last - 1, Math.floor(t));
-      const s = t - at;
-      const p0 = profile[Math.max(0, at - 1)]!;
-      const p1 = profile[at]!;
-      const p2 = profile[at + 1]!;
-      const p3 = profile[Math.min(last, at + 2)]!;
-      const spline = (a: number, b: number, c: number, d: number) =>
-        0.5 *
-        (2 * b +
-          (c - a) * s +
-          (2 * a - 5 * b + 4 * c - d) * s * s +
-          (3 * b - a - 3 * c + d) * s * s * s);
-      const r = Math.max(0, spline(p0[0], p1[0], p2[0], p3[0]));
-      const y = spline(p0[1], p1[1], p2[1], p3[1]);
       const a = -u * TAU;
-      return [Math.cos(a) * r, y, Math.sin(a) * r];
+      const r = Math.max(0, curve(rounds, v)) * swell(a, v);
+      return [Math.cos(a) * r, curve(highs, v), Math.sin(a) * r];
     },
     coat,
   });
 }
 
+interface Bone {
+  at: Point;
+  side: Point;
+  up: Point;
+}
+
+function bones(path: (v: number) => Point, along: number): Bone[] {
+  const list: Bone[] = [];
+  for (let j = 0; j <= along; j++) {
+    const at = path(j / along);
+    const a = path(Math.max(0, j - 0.5) / along);
+    const b = path(Math.min(along, j + 0.5) / along);
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
+    const dir: Point = [(b[0] - a[0]) / long, (b[1] - a[1]) / long, (b[2] - a[2]) / long];
+    const lean: Point = list.at(-1)?.side ?? (Math.abs(dir[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0]);
+    const along0 = lean[0] * dir[0] + lean[1] * dir[1] + lean[2] * dir[2];
+    const flat = lean.map((each, axis) => each - dir[axis]! * along0);
+    const size = Math.hypot(...flat) || 1;
+    const side: Point = [flat[0]! / size, flat[1]! / size, flat[2]! / size];
+    list.push({
+      at,
+      side,
+      up: [
+        dir[1] * side[2] - dir[2] * side[1],
+        dir[2] * side[0] - dir[0] * side[2],
+        dir[0] * side[1] - dir[1] * side[0],
+      ],
+    });
+  }
+  return list;
+}
+
 export function tube(
   path: (v: number) => Point,
-  radius: (v: number) => number,
+  radius: (v: number, angle: number) => number,
   coat: CoatOf,
   around = 8,
   along = 14,
 ): Cast {
+  const spine = bones(path, along);
   return skin({
     across: around,
     along,
     loop: true,
     shape: (u, v) => {
-      const at = path(v);
-      const a = path(Math.max(0, v - 0.01));
-      const b = path(Math.min(1, v + 0.01));
-      const dir = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-      const size = Math.hypot(dir[0]!, dir[1]!, dir[2]!) || 1;
-      const [tx, ty, tz] = [dir[0]! / size, dir[1]! / size, dir[2]! / size];
-      const flat = Math.abs(ty) > 0.95;
-      let nx = flat ? 0 : -tz;
-      const ny = 0;
-      let nz = flat ? 1 : tx;
-      const ns = Math.hypot(nx, nz) || 1;
-      nx /= ns;
-      nz /= ns;
-      const bx = ty * nz - tz * ny;
-      const by = tz * nx - tx * nz;
-      const bz = tx * ny - ty * nx;
+      const { at, side, up } = spine[Math.round(v * along)]!;
       const angle = u * TAU;
-      const r = radius(v);
+      const r = radius(v, angle);
       const c = Math.cos(angle) * r;
       const s = Math.sin(angle) * r;
-      return [at[0] + nx * c + bx * s, at[1] + ny * c + by * s, at[2] + nz * c + bz * s];
+      return [
+        at[0] + side[0] * c + up[0] * s,
+        at[1] + side[1] * c + up[1] * s,
+        at[2] + side[2] * c + up[2] * s,
+      ];
     },
     coat,
   });

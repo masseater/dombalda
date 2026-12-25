@@ -1,13 +1,19 @@
 import "@fontsource/dela-gothic-one/400.css";
 import "@fontsource/yusei-magic/400.css";
+import type { WebGPURenderer } from "three/webgpu";
 import { Touch } from "#/controls/index.ts";
 import { Hud } from "#/hud/index.ts";
-import { Rehearsal, Screening, Session, Tableau, trialOf } from "#/play/index.ts";
-import type { Drama, Pose, Scene } from "#/play/index.ts";
+import { Tableau } from "#/play/index.ts";
+import type { Pose, Scene } from "#/play/index.ts";
+import { Broadcast, EyeTrack, Rehearsal, trialOf } from "#/reel/index.ts";
+import type { Drama, Match, Shown, Track } from "#/reel/index.ts";
 import { AKA, POT, TICKS } from "#/rules/index.ts";
 import type { HeroId, MobState, Side, Slot } from "#/rules/index.ts";
 import { Stage } from "#/stage/index.ts";
-import type { Shot } from "#/stage/index.ts";
+import type { Grade, Shot } from "#/stage/index.ts";
+
+const STEP = 1000 / TICKS;
+const WARM = 75;
 
 interface Frame {
   width: number;
@@ -18,20 +24,7 @@ interface Frame {
 interface Take extends Frame {
   hud: boolean;
   shot?: Shot;
-}
-
-interface Cut extends Take {
-  seed: number;
-  heroes: readonly [readonly HeroId[], readonly HeroId[]];
-  you: number;
-}
-
-interface Trial extends Take {
-  trial: readonly [HeroId, Slot];
-}
-
-interface Staged extends Take {
-  drama: Drama;
+  track?: Track;
 }
 
 interface Still extends Frame {
@@ -41,45 +34,80 @@ interface Still extends Frame {
 }
 
 class Film {
-  readonly #next: (now: number) => Scene | undefined;
+  readonly #shown: Shown;
   readonly #stage: Stage;
   readonly #hud: Hud | undefined;
-  readonly #shot: Shot | undefined;
-  #tick = 0;
+  readonly #eye: EyeTrack | undefined;
+  #now = 0;
+  #rolled = 0;
   #scene: Scene | undefined;
 
-  constructor(
-    stage: Stage,
-    next: (now: number) => Scene | undefined,
-    hud: Hud | undefined,
-    shot: Shot | undefined,
-  ) {
+  constructor(stage: Stage, shown: Shown, hud: Hud | undefined, track: Track | undefined) {
     this.#stage = stage;
-    this.#next = next;
+    this.#shown = shown;
     this.#hud = hud;
-    this.#shot = shot;
+    this.#eye = track && new EyeTrack(track);
   }
 
-  #turn(): void {
-    this.#tick += 1;
-    this.#scene = this.#next((this.#tick * 1000) / TICKS);
+  #turn(span: number): void {
+    this.#now += span;
+    this.#shown.beat(this.#now);
+    this.#scene = this.#shown.session.frame(this.#now) ?? this.#scene;
+  }
+
+  #play(span: number): void {
+    const scene = this.#scene;
+    if (!scene) return;
+    const secs = span / 1000;
+    const you = scene.heroes.find((hero) => hero.id === scene.you) ?? { x: 0, z: 0 };
+    const focus = this.#eye?.at(this.#rolled, secs, scene) ?? you;
+    this.#stage.play(scene, secs, focus);
+    this.#hud?.draw(scene, this.#stage.eye, this.#now);
   }
 
   seek(tick: number): void {
-    while (this.#tick < tick - 75) this.#turn();
-    while (this.#tick < tick) {
-      this.#turn();
-      this.#play();
+    const goal = tick * STEP - 1e-6;
+    while (this.#now < goal - WARM * STEP) this.#turn(STEP);
+    while (this.#now < goal) {
+      this.#turn(STEP);
+      this.#play(STEP);
     }
     this.#stage.show();
   }
 
-  #play(): void {
-    const scene = this.#scene;
-    if (!scene) return;
-    const you = scene.heroes.find((hero) => hero.id === scene.you);
-    this.#stage.play(scene, 1 / TICKS, this.#shot ?? you ?? { x: 0, z: 0 });
-    this.#hud?.draw(scene, this.#stage.eye, (this.#tick * 1000) / TICKS);
+  roll(span: number, speed = 1): void {
+    this.#rolled += span / 1000;
+    this.#turn(span * speed);
+    this.#play(span * speed);
+    this.#stage.show();
+  }
+
+  async gauge(grade: Grade, from: number, count: number): Promise<object[]> {
+    const { renderer } = this.#stage;
+    this.#stage.grade(grade);
+    this.seek(from);
+    renderer.info.autoReset = false;
+    const beats = [];
+    for (let frame = 0; frame < count; frame++) {
+      renderer.info.reset();
+      const began = performance.now();
+      this.roll(1000 / 60);
+      const own = performance.now() - began;
+      const { drawCalls: calls, triangles } = renderer.info.render;
+      await drained(renderer);
+      const whole = performance.now() - began;
+      beats.push({ own, whole, calls, triangles });
+      if (frame % 30 === 29) await new Promise(requestAnimationFrame);
+    }
+    return beats;
+  }
+}
+
+async function drained({ backend }: WebGPURenderer): Promise<void> {
+  if ("device" in backend) await (backend.device as GPUDevice).queue.onSubmittedWorkDone();
+  else {
+    const { gl } = backend as unknown as { gl: WebGL2RenderingContext };
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
 }
 
@@ -116,37 +144,23 @@ async function openStill(plan: Still): Promise<void> {
   stage.show();
 }
 
-async function openFilm(cut: Cut): Promise<void> {
-  const screening = new Screening(
-    { seed: cut.seed, temper: "keen", cast: cut.heroes.flat() },
-    cut.you,
-  );
-  let session: Session | undefined;
-  let side: Side = AKA;
-  screening.host.onRoom((card) => {
-    side = card.seats[card.you]!.side;
-    session = new Session(screening.host, card, () => {
-      throw new Error("観戦中は操作しない");
-    });
-  });
-  const hud = hudFor(cut);
-  const next = (now: number) => {
-    screening.beat(now);
-    return session!.frame(now);
-  };
-  window.film = new Film(await dressed(cut, side, hud), next, hud, cut.shot);
+async function open(shown: Shown, take: Take): Promise<void> {
+  const hud = hudFor(take);
+  const stage = await dressed(take, shown.side, hud);
+  const track = take.track ?? (take.shot && { keys: [{ ...take.shot, at: 0 }] });
+  window.film = new Film(stage, shown, hud, track);
 }
 
-async function openDrama(plan: Staged): Promise<void> {
-  const { drama } = plan;
-  const rehearsal = new Rehearsal(drama);
-  const hud = hudFor(plan);
-  const stage = await dressed(plan, drama.parts[drama.you ?? 0]!.side, hud);
-  window.film = new Film(stage, () => rehearsal.step(), hud, plan.shot);
+async function openFilm(take: Take & Match): Promise<void> {
+  await open(new Broadcast(take), take);
 }
 
-async function openTrial(plan: Trial): Promise<void> {
-  await openDrama({ ...plan, drama: trialOf(...plan.trial) });
+async function openDrama(take: Take & { drama: Drama }): Promise<void> {
+  await open(new Rehearsal(take.drama), take);
+}
+
+async function openTrial(take: Take & { trial: readonly [HeroId, Slot] }): Promise<void> {
+  await open(new Rehearsal(trialOf(...take.trial)), take);
 }
 
 declare global {

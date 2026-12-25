@@ -2,7 +2,7 @@ import { TAU } from "#/math.ts";
 import { joined, skin, tube } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 
-const CLOTH: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: -0.12 };
+const CLOTH: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 0.12, dyed: true };
 
 export function headband(
   at: number,
