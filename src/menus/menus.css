@@ -37,10 +37,6 @@
   object-fit: contain;
 }
 
-.photo:not([src]) {
-  visibility: hidden;
-}
-
 .pencil {
   position: absolute;
   top: 0;
