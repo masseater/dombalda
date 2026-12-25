@@ -109,6 +109,7 @@ export class Hud {
     this.#laid = laid;
     label(this.root, "device", device);
     mark(this.root, "watching", !own);
+    mark(this.root, "down", false);
     const from = this.root.getBoundingClientRect();
     const boxOf = (element: Element): Box => {
       const box = element.getBoundingClientRect();
@@ -184,8 +185,10 @@ export class Hud {
       if (cue.kind === "call") this.#chart.hear(cue, clock, SHOUTS[cue.call].glyph);
     }
     this.#rail.draw(scene, mine);
-    if (scene.me) this.#tray.draw(scene, device);
-    this.#lay(device, scene.me !== undefined);
+    const { me } = scene;
+    if (me) this.#tray.draw(scene, device);
+    this.#lay(device, me !== undefined);
+    mark(this.root, "down", me !== undefined && me.out > 0);
     const over = scene.flow.phase === "over";
     mark(this.root, "over", over);
     if (!over) this.#overlay.draw(scene, lens, this.#water, clock, mine);
@@ -194,8 +197,6 @@ export class Hud {
     this.#fallen.draw(scene);
     this.#offers.draw(scene, device);
     this.#hints.draw(scene, lens, this.#water, device, clock);
-    const { me } = scene;
-    mark(this.root, "down", me !== undefined && me.out > 0);
     label(this.#brim, "done", me && me.out <= 0 && !over ? doneOf(me.done) : "raw");
     if (this.#link.classList.contains("lost")) return;
     write(this.#link, lag && lag.ping > SLOW ? Math.round(lag.ping).toString() + "ms" : "");
