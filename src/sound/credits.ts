@@ -1,1 +1,1 @@
-export const CREDITS: readonly string[] = [];
+export const CREDITS: readonly string[] = ["VOICEVOX:玄野武宏"];
