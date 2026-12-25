@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
+import type { Shot } from "#/fixtures/index.ts";
 import { clamp, wrapTurn } from "#/math.ts";
 
 export interface Subject {
@@ -120,6 +121,15 @@ export class Chase {
     this.#turn = wrapTurn(this.#turn + turn);
     this.#tilt = clamp(this.#tilt + tilt, ...TILTS);
     this.#held = hold;
+  }
+
+  watch({ eye, to, wide, tall }: Shot): void {
+    this.#ready = false;
+    this.camera.fov = this.camera.aspect < 1 ? tall : wide;
+    this.camera.position.copy(eye);
+    this.camera.lookAt(to);
+    this.camera.updateProjectionMatrix();
+    this.subject.copy(to);
   }
 
   follow(subject: Subject, prey: Prey | null, others: readonly Bulk[], secs: number): void {

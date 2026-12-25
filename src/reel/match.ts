@@ -1,5 +1,5 @@
 import { Brain } from "#/brains/index.ts";
-import { idle, KEY } from "#/rules/index.ts";
+import { idle, KEY, POST_BODY } from "#/rules/index.ts";
 import type { Cue, HeroId, Intent, Side, Slot, Snapshot, TemperId } from "#/rules/index.ts";
 import { Bout } from "#/sim/index.ts";
 
@@ -39,14 +39,19 @@ export function still(world: Snapshot): Snapshot {
 }
 
 const FROM = 15;
+const STANDS = 11;
 
 function lastBlow({ world }: Bout, x: number, share: number): void {
-  const near = world.posts
-    .filter(({ side }) => side === 1)
-    .toSorted((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]!;
+  const theirs = world.posts.filter(({ side }) => side === 1);
+  const near =
+    x > 0
+      ? theirs.toSorted((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]!
+      : theirs.find(({ post }) => post === "tower")!;
   for (const post of world.posts)
     if (post === near) Object.assign(post, { hp: Math.ceil(post.hpMax * share), shut: false });
     else if (near.post === "tower" && post.side === near.side) post.hp = 0;
+  Object.assign(world.heroes[0]!, { x: near.x - POST_BODY[near.post].radius - STANDS });
+  Object.assign(world.heroes[1]!, { x: near.x - 40, z: near.z + 90 });
 }
 
 function driven(slot: Slot | Drive, tick: number, far: number, step: number): Intent[] {
@@ -101,10 +106,7 @@ export class Match {
     place(0, x, 0);
     place(1, x + far, Math.PI);
     if (slot === "fall") world.heroes[0]!.mass = 60;
-    if (slot === "break") {
-      Object.assign(world.heroes[1]!, { x, z: z + 90 });
-      lastBlow(bout, x, step ? step / 100 : 0.002);
-    }
+    if (slot === "break") lastBlow(bout, x, step ? step / 100 : 0.002);
     return new Match(bout, (_, tick) => driven(slot, tick, far, step));
   }
 

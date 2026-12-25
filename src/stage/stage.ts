@@ -143,12 +143,18 @@ export class Stage {
     fixtures.mobs(was.mobs, now.mobs, share);
     for (const { x, z, lift, out, mass } of all)
       if (out === 0 && lift < 3) fixtures.tread(x, z, FOOT * sizeOf(mass));
-    this.#follow(all, subject, prey, secs);
+    const shot = this.chase.orbit ? null : fixtures.shot();
+    if (shot) this.chase.watch(shot);
+    else this.#follow(all, subject, prey, secs);
+    this.chase.jolt(effects.shake, this.#clock);
     city.clear(eye, this.chase.subject, tallOf(all[subject]!) * 0.55);
     fixtures.clear(eye, this.chase.subject, tallOf(all[subject]!) * 0.55);
     city.step(secs, eye);
     fixtures.step(secs, eye);
-    effects.step(secs, this.chase.camera, this.chase.subject, tallOf(all[subject]!) * 0.55);
+    for (const { lot, face } of fixtures.razed())
+      if (now.town[lot]! > 0) city.crumble(lot, face, 100);
+    const near = shot ? null : this.chase.subject;
+    effects.step(secs, this.chase.camera, near, tallOf(all[subject]!) * 0.55);
     this.#daylight.turn(now.flow.clock);
     this.#daylight.follow(this.chase.subject);
   }
@@ -170,7 +176,6 @@ export class Stage {
       .filter((each) => each !== own && each.out === 0)
       .map((each) => ({ x: each.x, z: each.z, high: tallOf(each), wide: wideOf(each) }));
     this.chase.follow(at, target, others, secs);
-    this.chase.jolt(this.#players.effects.shake, this.#clock);
   }
 
   above(id: number): { x: number; y: number; far: number } | undefined {
