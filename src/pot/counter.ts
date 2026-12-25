@@ -11,10 +11,22 @@ import {
   reflect,
   smoothstep,
 } from "three/tsl";
-import { DoubleSide, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from "three/webgpu";
-import type { Camera } from "three/webgpu";
+import { Group, Mesh, Vector3 } from "three/webgpu";
+import type { Camera, MeshBasicNodeMaterial } from "three/webgpu";
 import { mix, TAU } from "#/math.ts";
-import { coated, f1, f3, FIXTURE, overhead, paints, ROOM } from "#/gloss/index.ts";
+import {
+  coated,
+  f1,
+  f3,
+  FIXTURE,
+  lamped,
+  lampPower,
+  overhead,
+  paints,
+  ROOM,
+  seen,
+  TUBE,
+} from "#/gloss/index.ts";
 import { block, geometryOf, joined, lathe, placed, plain, tube } from "#/mold/index.ts";
 import type { Cast, Point } from "#/mold/index.ts";
 import { inked, printed } from "./cards.ts";
@@ -28,7 +40,6 @@ const SHELF = -21;
 
 function polished(): MeshBasicNodeMaterial {
   const { raw } = paints();
-  const material = new MeshBasicNodeMaterial();
   const spot = f3(positionWorld);
   const eye = f3(normalize(cameraPosition.sub(spot)));
   const up = normalize(normalWorld);
@@ -41,13 +52,15 @@ function polished(): MeshBasicNodeMaterial {
     .mul(plank.mul(-0.66).add(1))
     .mul(blend(float(1), float(0.42), far))
     .mul(up.y.mul(0.34).add(0.66));
-  material.colorNode = blend(
-    base.add(ROOM.ceiling.mul(fresnel)),
-    ROOM.tube,
-    gleam.mul(fresnel.mul(2).add(0.34)).clamp(0, 1),
+  return seen(
+    f3(
+      blend(
+        lamped(f3(base), f1(up.z)).add(ROOM.ceiling.mul(fresnel)),
+        ROOM.tube,
+        gleam.mul(fresnel.mul(2).add(0.34)).clamp(0, 1),
+      ),
+    ),
   );
-  material.side = DoubleSide;
-  return material;
 }
 
 function board(hex: number, half: Point, at: Point, soft: number): Cast {
@@ -173,8 +186,7 @@ function lights(): Group {
       { at: [x * 1.36, ceiling + 33, z] },
     ),
   ]);
-  const glowing = new MeshBasicNodeMaterial();
-  glowing.colorNode = ROOM.tube;
+  const glowing = seen(f3(TUBE.mul(lampPower.mul(0.95).add(0.05))));
   const group = new Group();
   group.add(new Mesh(geometryOf(tubes), glowing), new Mesh(geometryOf(cases), coated()));
   return group;

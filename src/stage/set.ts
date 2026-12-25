@@ -5,7 +5,7 @@ import type { Stirrer } from "#/broth/index.ts";
 import { Effects, SHIME_FALL } from "#/effects/index.ts";
 import type { Aim, Jolt } from "#/effects/index.ts";
 import { Troupe } from "#/figures/index.ts";
-import { PALETTE } from "#/gloss/index.ts";
+import { PALETTE, sightOf } from "#/gloss/index.ts";
 import type { Scene } from "#/play/index.ts";
 import { Counter, Garnish, Udon, vessel } from "#/pot/index.ts";
 import { AKA, MARK, SHIRO, TICKS } from "#/rules/index.ts";
@@ -28,7 +28,7 @@ export class Set {
 
   constructor(arena: Arena, eye: Eye, jolt: (jolt: Jolt) => void) {
     this.#eye = eye;
-    this.space.background = new Color(PALETTE.gloom);
+    this.space.background = new Color(PALETTE.gloom).convertLinearToSRGB();
     this.#broth = new Broth(arena);
     this.#troupe = new Troupe(
       () => eye.turn,
@@ -40,6 +40,8 @@ export class Set {
       if (ripple.power > 0) this.#broth.splash(ripple.x, ripple.z, ripple.size, ripple.power);
       if (ripple.side !== undefined) this.#broth.pour(ripple.x, ripple.z, ripple.size, ripple.side);
     }, jolt);
+    Array.from(this.#troupe.furnish());
+    Array.from(this.#effects.furnish());
     this.space.add(
       this.#broth.mesh,
       vessel(arena.radius),
@@ -86,6 +88,7 @@ export class Set {
       stirrers: this.#stirrers(scene, secs),
       shades: this.#troupe.shades,
       shime,
+      view: sightOf(this.#eye.camera, 0),
     });
     this.#counter.draw(this.#eye.turn);
     this.#garnish.draw(

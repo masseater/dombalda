@@ -6,6 +6,7 @@ import type { Cast, Point } from "#/mold/index.ts";
 import { shifted } from "./repertoire.ts";
 import type { Effect, Repertoire, Workshop } from "./repertoire.ts";
 import { arc, crest } from "./sculpts.ts";
+import type { Recipe } from "./sculpts.ts";
 
 function rake(from: number, to: number, high: number): Cast {
   const nail = (radius: number, deep: number) =>
@@ -24,13 +25,13 @@ function rake(from: number, to: number, high: number): Cast {
   return joined([nail(0.6, 0.15), nail(0.86, 0.19)]);
 }
 
-function scratch(wide: number, way: 1 | -1): Cast[] {
+function scratch(wide: number, way: 1 | -1): Recipe[] {
   const [from, to] = [-wide * way, wide * way];
   return [
-    rake(from, from * 0.05, 0.36),
-    rake(from, to, 0.6),
-    rake(from * 0.1, to, 0.44),
-    rake(to * 0.45, to, 0.18),
+    () => rake(from, from * 0.05, 0.36),
+    () => rake(from, to, 0.6),
+    () => rake(from * 0.1, to, 0.44),
+    () => rake(to * 0.45, to, 0.18),
   ];
 }
 
@@ -75,34 +76,37 @@ export function kani({ prop, fling, splash, jolt }: Workshop): Repertoire {
   };
   const bite = pinch!.area!;
   const chomp = prop(6, 13, [
-    jaws(0.34, bite.size, bite.wide),
-    jaws(0, bite.size, bite.wide),
-    jaws(0.03, bite.size, bite.wide),
-    jaws(0.06, bite.size, bite.wide),
+    () => jaws(0.34, bite.size, bite.wide),
+    () => jaws(0, bite.size, bite.wide),
+    () => jaws(0.03, bite.size, bite.wide),
+    () => jaws(0.06, bite.size, bite.wide),
   ]);
   const grab = a.area!;
   const reel = prop(6, 13, [
-    limb(grab.size, 0.36),
-    limb(grab.size, 0),
-    limb(grab.size * 0.9, 0),
-    limb(grab.size * 0.74, 0),
-    limb(grab.size * 0.6, 0.02),
+    () => limb(grab.size, 0.36),
+    () => limb(grab.size, 0),
+    () => limb(grab.size * 0.9, 0),
+    () => limb(grab.size * 0.74, 0),
+    () => limb(grab.size * 0.6, 0.02),
   ]);
   const shell = prop(4, 1, [
-    kneaded(
-      placed(carapace(), { at: [0, -0.34, 0], size: [0.87, 0.72, 0.63] }),
-      ([x, y, z], [nx, ny, nz]) => {
-        const seam = Math.exp(-(((Math.abs(z) - 0.3 - Math.abs(x) * 0.5) / 0.07) ** 2)) * 0.05;
-        const off = y > 0.3 ? (Math.sin(x * 7) * Math.sin(z * 7) - 0.4) * 0.018 - seam : 0;
-        return [x + nx * off, y + ny * off, z + nz * off];
-      },
-    ),
+    () =>
+      kneaded(
+        placed(carapace(), { at: [0, -0.34, 0], size: [0.87, 0.72, 0.63] }),
+        ([x, y, z], [nx, ny, nz]) => {
+          const seam = Math.exp(-(((Math.abs(z) - 0.3 - Math.abs(x) * 0.5) / 0.07) ** 2)) * 0.05;
+          const off = y > 0.3 ? (Math.sin(x * 7) * Math.sin(z * 7) - 0.4) * 0.018 - seam : 0;
+          return [x + nx * off, y + ny * off, z + nz * off];
+        },
+      ),
   ]);
   const ring = prop(4, 12, [
-    crest(arc(0, Math.PI * 2, 0.98), { high: 0.3, deep: 0.12, claws: 22, ends: () => 1 }, 96),
-    crest(arc(0, Math.PI * 2, 1.06), { high: 0.36, deep: 0.13, claws: 22, ends: () => 1 }, 96),
-    crest(arc(0, Math.PI * 2, 1.14), { high: 0.22, deep: 0.12, claws: 22, ends: () => 1 }, 96),
-    crest(arc(0, Math.PI * 2, 1.2), { high: 0.08, deep: 0.1, claws: 22, ends: () => 1 }, 96),
+    () => crest(arc(0, Math.PI * 2, 0.98), { high: 0.3, deep: 0.12, claws: 22, ends: () => 1 }, 96),
+    () =>
+      crest(arc(0, Math.PI * 2, 1.06), { high: 0.36, deep: 0.13, claws: 22, ends: () => 1 }, 96),
+    () =>
+      crest(arc(0, Math.PI * 2, 1.14), { high: 0.22, deep: 0.12, claws: 22, ends: () => 1 }, 96),
+    () => crest(arc(0, Math.PI * 2, 1.2), { high: 0.08, deep: 0.1, claws: 22, ends: () => 1 }, 96),
   ]);
   return {
     struck: {

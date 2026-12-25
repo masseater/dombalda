@@ -206,11 +206,19 @@ export class Bits {
 
   constructor(ripple: Stir) {
     this.#ripple = ripple;
+  }
+
+  *furnish(): Generator<void> {
     for (const bit of Object.keys(CASTS) as Bit[]) {
       const flock = new Flock(CASTS[bit](), MOST[bit] ?? FEW);
       this.#flocks.set(bit, flock);
       this.root.add(flock.mesh);
+      yield;
     }
+  }
+
+  renew(): void {
+    this.#flying = [];
   }
 
   fling(bit: Bit, count: number, clock: number, spec: Fling): void {
@@ -269,7 +277,7 @@ export class Bits {
           .turn(bit.turn)
           .turn(bit.spin * air, AXIS)
           .size(size);
-      this.#flocks.get(bit.bit)!.add(this.#stance.matrix, bit.side, bit.done);
+      this.#flocks.get(bit.bit)?.add(this.#stance.matrix, bit.side, bit.done);
       return true;
     });
     for (const flock of this.#flocks.values()) flock.end();

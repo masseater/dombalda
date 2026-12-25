@@ -5,6 +5,7 @@ import type { Cast } from "#/mold/index.ts";
 import { held } from "./prop.ts";
 import type { Effect, Repertoire, Workshop } from "./repertoire.ts";
 import { around, leading } from "./sculpts.ts";
+import type { Recipe } from "./sculpts.ts";
 
 function ribbon(from: number, to: number, radius: number, high: number, phase: number): Cast {
   return sheet(
@@ -23,13 +24,13 @@ function ribbon(from: number, to: number, radius: number, high: number, phase: n
   );
 }
 
-function whip(wide: number, way: 1 | -1): Cast[] {
+function whip(wide: number, way: 1 | -1): Recipe[] {
   const [from, to] = [-wide * way, wide * way];
   return [
-    ribbon(from, from * 0.1, 0.68, 0.42, 0),
-    ribbon(from, to, 0.78, 0.68, 1.5),
-    ribbon(from * 0.2, to, 0.84, 0.5, 3),
-    ribbon(to * 0.4, to, 0.9, 0.2, 4),
+    () => ribbon(from, from * 0.1, 0.68, 0.42, 0),
+    () => ribbon(from, to, 0.78, 0.68, 1.5),
+    () => ribbon(from * 0.2, to, 0.84, 0.5, 3),
+    () => ribbon(to * 0.4, to, 0.9, 0.2, 4),
   ];
 }
 
@@ -119,16 +120,16 @@ export function gyu({ prop, fling, splash, jolt }: Workshop): Repertoire {
   };
   const reach = slice!.area!.size;
   const sword = prop(6, 16, [
-    blade(reach, 0.55, 1.3, 0),
-    blade(reach, 1, 1.7, 1),
-    blade(reach, 1, 1.4, 2.4),
-    blade(reach, 0.98, 0.5, 4),
+    () => blade(reach, 0.55, 1.3, 0),
+    () => blade(reach, 1, 1.7, 1),
+    () => blade(reach, 1, 1.4, 2.4),
+    () => blade(reach, 0.98, 0.5, 4),
   ]);
   const lane = a.area!;
-  const phases = [0, 1.4, 2.8, 4.2, 5.4].map((phase) => swish(lane.size, lane.wide, phase));
+  const phases = [0, 1.4, 2.8, 4.2, 5.4].map((phase) => () => swish(lane.size, lane.wide, phase));
   const cloth = prop(4, 13, phases);
-  const slab = prop(6, 12, [thrown(0), thrown(1.6), thrown(3.1)]);
-  const bloom = prop(4, 1, [rose(0), rose(0.45), rose(0.8), rose(1)]);
+  const slab = prop(6, 12, [() => thrown(0), () => thrown(1.6), () => thrown(3.1)]);
+  const bloom = prop(4, 1, [() => rose(0), () => rose(0.45), () => rose(0.8), () => rose(1)]);
   return {
     struck: {
       attack: [

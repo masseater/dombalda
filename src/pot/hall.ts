@@ -16,7 +16,7 @@ const SIDE = 480;
 const HATCH = { left: -336, right: -156, low: 0, high: 60 };
 
 const GLOWS: readonly Glow[] = [
-  { at: [0, 46, -70], paint: paintOf(0xfff3d8), reach: 640 },
+  { at: [0, 46, -70], paint: paintOf(0xfff3d8), reach: 640, lamp: true },
   { at: [-440, 70, 30], paint: paintOf(0x9c9676), reach: 210 },
   { at: [-246, 40, -430], paint: paintOf(0xffe7b0), reach: 250 },
   { at: [326, 0, -400], paint: paintOf(0xdff0d8), reach: 190 },
@@ -502,7 +502,7 @@ export function menu(): Card[] {
   return [
     ...strips,
     ...sides,
-    { print: wayOut, at: [398, 96, BACK + 6], wide: 52, high: 26, light: 0.92 },
+    { print: wayOut, at: [398, 96, BACK + 6], wide: 52, high: 26, light: 0.92, dusk: 0.92 },
     { print: slate, at: [SIDE - 4, 48, -28], turn: -Math.PI / 2, wide: 64, high: 80, light: 0.3 },
   ];
 }

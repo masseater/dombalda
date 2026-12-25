@@ -1,11 +1,5 @@
-import {
-  CanvasTexture,
-  Group,
-  Mesh,
-  MeshBasicNodeMaterial,
-  PlaneGeometry,
-  DoubleSide,
-} from "three/webgpu";
+import { CanvasTexture, Group, Mesh, PlaneGeometry } from "three/webgpu";
+import type { MeshBasicNodeMaterial } from "three/webgpu";
 import {
   float,
   Fn,
@@ -19,13 +13,13 @@ import {
   vec3,
 } from "three/tsl";
 import { clamp, ease, mix, TAU } from "#/math.ts";
-import { CAMPS, coated, f1, f3, lit, mixPaint, paintOf } from "#/gloss/index.ts";
+import { CAMPS, coated, f1, f3, lit, mixPaint, paintOf, seen } from "#/gloss/index.ts";
 import {
   block,
-  geometryOf,
   joined,
   kneaded,
   placed,
+  shapeOf,
   skin,
   tube,
   painted,
@@ -232,37 +226,37 @@ function signOf(side: Side): CanvasTexture {
 const breeze = uniform(0);
 const FLAG = { wide: 1.75, high: 2.55, at: 7.9, pole: 9.3 } as const;
 
-function banner(side: Side): Group {
-  const material = new MeshBasicNodeMaterial();
+function cloth(side: Side): MeshBasicNodeMaterial {
   const wave = f1(positionGeometry.x.mul(1.5).sub(breeze.mul(4)));
+  const material = seen(
+    lit({
+      tint: f3(texture(signOf(side), uv()).rgb),
+      normal: f3(normalWorld.add(normalLocal.mul(sin(wave).mul(0.2))).normalize()),
+      shine: f1(float(0.25)),
+      blur: f1(float(2)),
+    }),
+  );
   material.positionNode = Fn(() => {
     const loose = positionGeometry.x.div(FLAG.wide);
     return positionGeometry.add(vec3(0, 0, sin(wave).mul(0.2).mul(loose)));
   })();
-  material.colorNode = lit({
-    tint: f3(texture(signOf(side), uv()).rgb),
-    normal: f3(normalWorld.add(normalLocal.mul(sin(wave).mul(0.2))).normalize()),
-    shine: f1(float(0.25)),
-    blur: f1(float(2)),
-  });
-  material.side = DoubleSide;
-  const { wide, high, at, pole: top } = FLAG;
-  const sheet = new Mesh(new PlaneGeometry(wide, high, 12, 2).translate(wide / 2, 0, 0), material);
-  sheet.position.y = at;
-  const pole = new Mesh(
-    geometryOf(
-      tube(
-        (v) => [0, mix(-1, top, v), 0],
-        () => 0.12,
-        () => plain(0xdcb878, 0.6),
-        8,
-        3,
-      ),
-    ),
-    coated(),
+  return material;
+}
+
+const pole = (): Cast =>
+  tube(
+    (v) => [0, mix(-1, FLAG.pole, v), 0],
+    () => 0.12,
+    () => plain(0xdcb878, 0.6),
+    8,
+    3,
   );
+
+function banner(sheet: PlaneGeometry, material: MeshBasicNodeMaterial): Group {
+  const flag = new Mesh(sheet, material);
+  flag.position.y = FLAG.at;
   const group = new Group();
-  group.add(sheet, pole);
+  group.add(flag, new Mesh(shapeOf("post/pole", pole), coated()));
   return group;
 }
 
@@ -276,18 +270,28 @@ const RAISE = 0.42;
 const SPUN = 1.2;
 const DROWN = 1.5;
 
-interface Stand {
-  root: Group;
-  body: Group;
-  flags: readonly [Group, Group];
-  wrap: Group | undefined;
-  flesh: Flesh;
+interface Course {
   hp: number;
   hurt: number;
   side: Side;
   flown: number;
   gone: number;
 }
+
+interface Stand {
+  root: Group;
+  body: Group;
+  flags: readonly Group[];
+  wrap: Group | undefined;
+  flesh: Flesh;
+  course: Course | undefined;
+}
+
+const CASTS: Record<PostKind, () => Cast> = {
+  bag: bagCast,
+  core: cubeCast,
+  naruto: narutoCast,
+};
 
 const stepped = (secs: number) => Math.floor(secs * 14) / 14;
 
@@ -298,61 +302,68 @@ function raised(share: number): number {
 
 export class Posts {
   readonly root = new Group();
-  readonly #stands = new Map<number, Stand>();
+  readonly #stands = new Map<string, Stand>();
   readonly #turn: () => number;
+  readonly #sheet = new PlaneGeometry(FLAG.wide, FLAG.high, 12, 2).translate(FLAG.wide / 2, 0, 0);
+  readonly #cloths = [cloth(AKA), cloth(SHIRO)] as const;
 
   constructor(turn: () => number) {
     this.#turn = turn;
   }
 
+  renew(): void {
+    for (const stand of this.#stands.values()) {
+      stand.root.visible = false;
+      stand.course = undefined;
+    }
+  }
+
   #standOf(post: PostState): Stand {
-    const kept = this.#stands.get(post.id);
+    const key = `${post.post}/${post.x}/${post.z}`;
+    const kept = this.#stands.get(key);
     if (kept) return kept;
     const root = new Group();
     const body = new Group();
     const flesh = new Flesh(new Tone(post.side));
+    body.add(fleshed(shapeOf(`post/${post.post}`, CASTS[post.post]), flesh));
     let wrap: Group | undefined;
-    if (post.post === "bag") body.add(fleshed(geometryOf(bagCast()), flesh));
-    else if (post.post === "naruto") body.add(fleshed(geometryOf(narutoCast()), flesh));
-    else {
-      body.add(fleshed(geometryOf(cubeCast()), flesh));
+    if (post.post === "core") {
       wrap = new Group();
-      wrap.add(fleshed(geometryOf(wrapCast()), flesh));
+      wrap.add(fleshed(shapeOf("post/wrap", wrapCast), flesh));
       wrap.scale.setScalar(1.02);
       body.add(wrap);
       body.rotation.set(0.1, 0.5, -0.12);
     }
-    const flags = [banner(AKA), banner(SHIRO)] as const;
-    const { x, y } = PLINTH[post.post];
-    for (const flag of flags) flag.position.set(x, y, 0);
+    const flags = this.#cloths.map((material) => banner(this.#sheet, material));
     root.add(body, ...flags);
     root.position.set(post.x, 0, post.z);
     this.root.add(root);
-    const stand: Stand = {
-      root,
-      body,
-      flags,
-      wrap,
-      flesh,
-      hp: post.hp,
-      hurt: 0,
-      side: post.side,
-      flown: SPUN,
-      gone: post.hp > 0 ? 0 : DROWN,
-    };
-    this.#stands.set(post.id, stand);
+    const stand: Stand = { root, body, flags, wrap, flesh, course: undefined };
+    this.#stands.set(key, stand);
     return stand;
   }
 
-  #fly(stand: Stand, post: PostState): void {
+  #courseOf(stand: Stand, { hp, side }: PostState, secs: number): Course {
+    const course = (stand.course ??= { hp, side, hurt: 0, flown: SPUN, gone: hp > 0 ? 0 : DROWN });
+    if (hp < course.hp) course.hurt = 1;
+    if (side !== course.side) course.flown = 0;
+    course.hp = hp;
+    course.side = side;
+    course.flown = Math.min(SPUN, course.flown + secs);
+    course.gone = hp > 0 ? 0 : Math.min(DROWN, course.gone + secs);
+    course.hurt = Math.max(0, course.hurt - secs * 7);
+    return course;
+  }
+
+  #fly(flags: readonly Group[], post: PostState, { flown, gone }: Course): void {
     const { x, y } = PLINTH[post.post];
-    const rise = raised((stand.flown - LOWER) / RAISE);
-    const low = ease(stand.flown / LOWER);
-    const fall = ease(stand.gone / 0.7);
-    stand.flags.forEach((flag, side) => {
+    const rise = raised((flown - LOWER) / RAISE);
+    const low = ease(flown / LOWER);
+    const fall = ease(gone / 0.7);
+    flags.forEach((flag, side) => {
       const own = side === post.side;
       flag.visible = own ? rise > 0 : low < 1;
-      flag.position.set(x, y - (own ? 1 - rise : low) * 6.4 - (stand.gone / DROWN) ** 2 * 5, 0);
+      flag.position.set(x, y - (own ? 1 - rise : low) * 6.4 - (gone / DROWN) ** 2 * 5, 0);
       flag.rotation.set(fall * 1.25, -this.#turn(), fall * 0.3);
     });
   }
@@ -361,29 +372,24 @@ export class Posts {
     breeze.value = clock;
     for (const post of posts) {
       const stand = this.#standOf(post);
-      const { body, flesh } = stand;
-      if (post.hp < stand.hp) stand.hurt = 1;
-      if (post.side !== stand.side) stand.flown = 0;
-      stand.hp = post.hp;
-      stand.side = post.side;
-      stand.flown = Math.min(SPUN, stand.flown + secs);
-      stand.gone = post.hp > 0 ? 0 : Math.min(DROWN, stand.gone + secs);
-      stand.hurt = Math.max(0, stand.hurt - secs * 7);
-      stand.root.visible = stand.gone < DROWN;
-      if (!stand.root.visible) continue;
-      this.#fly(stand, post);
-      body.visible = stand.gone === 0;
-      flesh.tone.set(0, 0, stand.hurt * 0.4);
+      const { root, body, flesh, flags, wrap } = stand;
+      const course = this.#courseOf(stand, post, secs);
+      const { hurt, flown, gone } = course;
+      root.visible = gone < DROWN;
+      if (!root.visible) continue;
+      this.#fly(flags, post, course);
+      body.visible = gone === 0;
+      flesh.tone.set(0, 0, hurt * 0.4);
       flesh.tone.band.setRGB(...CAMPS[post.side]);
-      const shake = Math.sin(clock * 60) * stand.hurt * 0.05;
+      const shake = Math.sin(clock * 60) * hurt * 0.05;
       const slack = mix(post.post === "core" ? 0.45 : 0.72, 1, post.hp / post.hpMax);
       const wide = 1.06 - slack * 0.06;
       body.scale.set(wide + shake, slack - shake, wide + shake);
-      if (stand.wrap) stand.wrap.visible = post.shut;
+      if (wrap) wrap.visible = post.shut;
       if (post.post !== "naruto") continue;
-      const spin = 1 - (1 - stepped(stand.flown) / SPUN) ** 3;
+      const spin = 1 - (1 - stepped(flown) / SPUN) ** 3;
       body.rotation.y = spin * TAU * 1.5;
-      body.position.y = Math.sin(clamp(stand.flown / 0.5, 0, 1) * Math.PI) * 1.3;
+      body.position.y = Math.sin(clamp(flown / 0.5, 0, 1) * Math.PI) * 1.3;
     }
   }
 }

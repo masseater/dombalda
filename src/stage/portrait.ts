@@ -1,4 +1,4 @@
-import { PerspectiveCamera, RenderTarget, Scene as Space, SRGBColorSpace } from "three/webgpu";
+import { PerspectiveCamera, RenderTarget, Scene as Space } from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
 import { puppetFor } from "#/figures/index.ts";
 import { kitOf } from "#/heroes/index.ts";
@@ -7,7 +7,6 @@ import type { HeroId, Side } from "#/rules/index.ts";
 
 const SIZE = 256;
 const FOV = 26;
-const GAMMA = 1 / 2.2;
 
 function rows(pixels: Uint8Array, upsideDown: boolean): Uint8ClampedArray<ArrayBuffer> {
   const image = new Uint8ClampedArray(SIZE * SIZE * 4);
@@ -16,7 +15,7 @@ function rows(pixels: Uint8Array, upsideDown: boolean): Uint8ClampedArray<ArrayB
     for (let x = 0; x < SIZE * 4; x += 4) {
       const alpha = pixels[from + x + 3]!;
       if (alpha === 0) continue;
-      const bare = (255 / alpha) ** GAMMA;
+      const bare = 255 / alpha;
       const to = y * SIZE * 4 + x;
       image[to] = pixels[from + x]! * bare;
       image[to + 1] = pixels[from + x + 1]! * bare;
@@ -43,7 +42,7 @@ export async function portrait(
   const far = (high * 0.72) / Math.tan((FOV * Math.PI) / 360);
   camera.position.set(0, high * 0.5 + far * 0.26, far * 0.96);
   camera.lookAt(0, high * 0.5, 0);
-  const target = new RenderTarget(SIZE, SIZE, { samples: 4, colorSpace: SRGBColorSpace });
+  const target = new RenderTarget(SIZE, SIZE, { samples: 4 });
   renderer.setRenderTarget(target);
   renderer.render(space, camera);
   renderer.setRenderTarget(null);

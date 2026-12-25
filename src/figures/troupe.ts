@@ -1,7 +1,7 @@
 import { Group } from "three/webgpu";
 import type { Shade } from "#/broth/index.ts";
 import type { Scene } from "#/play/index.ts";
-import { AKA, HERO_BODY } from "#/rules/index.ts";
+import { AKA, HERO_BODY, HEROES, SHIRO } from "#/rules/index.ts";
 import type { Cue, HeroId, HeroState, Side } from "#/rules/index.ts";
 import { Ebi } from "./ebi.ts";
 import type { Bearing, Mood, Puppet } from "./figure.ts";
@@ -36,32 +36,82 @@ export function puppetFor(hero: HeroId, side: Side): Puppet {
   return new FIGURES[hero](side);
 }
 
+interface Cast {
+  hero: HeroId;
+  side: Side;
+  puppet: Puppet;
+}
+
 export class Troupe {
   readonly root = new Group();
-  readonly #puppets = new Map<number, { hero: HeroId; puppet: Puppet }>();
+  readonly #puppets = new Map<number, Cast>();
+  readonly #wings = new Map<string, Puppet[]>();
   readonly #mobs = new Mobs();
   readonly #posts: Posts;
-  readonly #hashi: Hashi;
-  readonly #ladle: Ladle;
+  readonly #turn: () => number;
+  #hashi: Hashi | undefined;
+  #ladle: Ladle | undefined;
 
   constructor(turn: () => number, yaw: () => number) {
+    this.#turn = turn;
     this.#posts = new Posts(yaw);
-    this.#hashi = new Hashi(turn);
-    this.#ladle = new Ladle(turn);
-    this.root.add(this.#mobs.root, this.#posts.root, this.#hashi.root, this.#ladle.root);
+    this.root.add(this.#mobs.root, this.#posts.root);
   }
 
   get shades(): Shade[] {
-    return [...this.#hashi.shades, ...this.#ladle.shades];
+    return [...(this.#hashi?.shades ?? []), ...(this.#ladle?.shades ?? [])];
   }
 
-  #puppetOf(hero: HeroState): Puppet {
-    const kept = this.#puppets.get(hero.id);
-    if (kept?.hero === hero.hero) return kept.puppet;
-    kept?.puppet.root.removeFromParent();
-    const puppet = puppetFor(hero.hero, hero.side);
-    this.#puppets.set(hero.id, { hero: hero.hero, puppet });
+  *furnish(): Generator<void> {
+    for (const hero of HEROES)
+      for (const side of [AKA, SHIRO] as const) {
+        this.#waiting(hero, side).push(this.#hired(hero, side));
+        yield;
+      }
+    this.#hashi = new Hashi(this.#turn);
+    this.root.add(this.#hashi.root);
+    yield;
+    this.#ladle = new Ladle(this.#turn);
+    this.root.add(this.#ladle.root);
+    yield;
+    yield* this.#mobs.furnish();
+  }
+
+  renew(): void {
+    for (const cast of this.#puppets.values()) this.#rest(cast);
+    this.#puppets.clear();
+    this.#mobs.renew();
+    this.#posts.renew();
+    this.#hashi?.renew();
+    this.#ladle?.renew();
+  }
+
+  #hired(hero: HeroId, side: Side): Puppet {
+    const puppet = puppetFor(hero, side);
+    puppet.root.visible = false;
     this.root.add(puppet.root);
+    return puppet;
+  }
+
+  #waiting(hero: HeroId, side: Side): Puppet[] {
+    const key = `${hero}/${side}`;
+    const list = this.#wings.get(key) ?? [];
+    this.#wings.set(key, list);
+    return list;
+  }
+
+  #rest({ hero, side, puppet }: Cast): void {
+    puppet.root.visible = false;
+    this.#waiting(hero, side).push(puppet);
+  }
+
+  #puppetOf({ id, hero, side }: HeroState): Puppet {
+    const kept = this.#puppets.get(id);
+    if (kept?.hero === hero && kept.side === side) return kept.puppet;
+    if (kept) this.#rest(kept);
+    const puppet = this.#waiting(hero, side).pop() ?? this.#hired(hero, side);
+    puppet.renew();
+    this.#puppets.set(id, { hero, side, puppet });
     return puppet;
   }
 
@@ -69,17 +119,14 @@ export class Troupe {
     const { hashiX, hashiZ, phase, winner } = scene.flow;
     const over = phase === "over";
     const flow = over ? ({ ...scene.flow, hashi: "away", ladle: "away" } as const) : scene.flow;
-    this.#hashi.draw(flow, secs);
-    this.#ladle.draw(flow, secs);
-    const lifted = flow.hashi === "snap" || flow.hashi === "lift";
+    this.#hashi?.draw(flow, secs);
+    this.#ladle?.draw(flow, secs);
+    const tip = flow.hashi === "snap" || flow.hashi === "lift" ? this.#hashi?.tip : undefined;
     for (const hero of scene.heroes) {
       const held =
-        lifted &&
-        hero.out > 0 &&
-        Math.hypot(hero.x - hashiX, hero.z - hashiZ) < HERO_BODY.radius + 3.4;
+        hero.out > 0 && Math.hypot(hero.x - hashiX, hero.z - hashiZ) < HERO_BODY.radius + 3.4;
       const puppet = this.#puppetOf(hero);
-      if (held) {
-        const tip = this.#hashi.tip;
+      if (tip && held) {
         puppet.pose(
           { ...hero, x: tip.x, z: tip.z, lift: tip.y - GRIP, act: "none", marks: 0 },
           clock,

@@ -1,5 +1,5 @@
 import { TAU } from "#/math.ts";
-import { joined, skin } from "./cast.ts";
+import { joined, skin, woven } from "./cast.ts";
 import type { Cast, Coat, Point } from "./cast.ts";
 
 export type CoatOf = (u: number, v: number, at: Point) => Coat;
@@ -55,49 +55,58 @@ const FACES: readonly (readonly [Point, Point, Point])[] = [
   ],
 ];
 
+function rounded(at: Point, half: Point, soft: number): { at: Point; lean: Point } {
+  const core = at.map((each, axis) => {
+    const inner = half[axis]! - soft;
+    return Math.max(-inner, Math.min(inner, each));
+  }) as [number, number, number];
+  const x = at[0] - core[0];
+  const y = at[1] - core[1];
+  const z = at[2] - core[2];
+  const far = Math.sqrt(x * x + y * y + z * z) || 1;
+  const lean: Point = [x / far, y / far, z / far];
+  return {
+    at: [core[0] + lean[0] * soft, core[1] + lean[1] * soft, core[2] + lean[2] * soft],
+    lean,
+  };
+}
+
 export function block(
   half: Point,
   soft: number,
   coat: (at: Point, face: number) => Coat,
   fine = 12,
 ): Cast {
-  const kept = (at: Point) =>
-    at.map((each, axis) => {
-      const inner = half[axis]! - soft;
-      return Math.max(-inner, Math.min(inner, each));
-    });
-  const lean = (at: Point): Point => {
-    const core = kept(at);
-    const off = at.map((each, axis) => each - core[axis]!);
-    const far = Math.hypot(...off) || 1;
-    return [off[0]! / far, off[1]! / far, off[2]! / far];
-  };
   const spread = (value: number) => {
     const s = value * 2 - 1;
     return Math.sign(s) * (1 - (1 - Math.abs(s)) ** 1.6);
   };
-  const whole = joined(
-    FACES.map(([out, right, up], face) =>
-      skin({
+  return joined(
+    FACES.map(([out, right, up], face) => {
+      const leans: number[] = [];
+      const { cast } = woven({
         across: fine,
         along: fine,
         shape: (u, v) => {
           const [s, t] = [spread(u), spread(v)];
-          const [x, y, z] = [0, 1, 2].map(
-            (axis) => (out[axis]! + right[axis]! * s + up[axis]! * t) * half[axis]!,
-          ) as [number, number, number];
-          const core = kept([x, y, z]);
-          const [nx, ny, nz] = lean([x, y, z]);
-          return [core[0]! + nx * soft, core[1]! + ny * soft, core[2]! + nz * soft];
+          const { at, lean } = rounded(
+            [
+              (out[0] + right[0] * s + up[0] * t) * half[0],
+              (out[1] + right[1] * s + up[1] * t) * half[1],
+              (out[2] + right[2] * s + up[2] * t) * half[2],
+            ],
+            half,
+            soft,
+          );
+          leans.push(...lean);
+          return at;
         },
         coat: (_, __, at) => coat(at, face),
-      }),
-    ),
+      });
+      cast.normals.set(leans);
+      return cast;
+    }),
   );
-  whole.normals = Array.from({ length: whole.points.length / 3 }, (_, at) =>
-    lean([whole.points[at * 3]!, whole.points[at * 3 + 1]!, whole.points[at * 3 + 2]!]),
-  ).flat();
-  return whole;
 }
 
 export function curve(list: readonly number[], v: number): number {
@@ -127,14 +136,20 @@ export function lathe(
 ): Cast {
   const rounds = profile.map(([r]) => r);
   const highs = profile.map(([, y]) => y);
+  const along = (profile.length - 1) * fine;
+  const rings = Array.from({ length: along + 1 }, (_, at) => ({
+    r: Math.max(0, curve(rounds, at / along)),
+    y: curve(highs, at / along),
+  }));
   return skin({
     across: around,
-    along: (profile.length - 1) * fine,
+    along,
     loop: true,
     shape: (u, v) => {
       const a = -u * TAU;
-      const r = Math.max(0, curve(rounds, v)) * swell(a, v);
-      return [Math.cos(a) * r, curve(highs, v), Math.sin(a) * r];
+      const { r, y } = rings[Math.round(v * along)]!;
+      const out = r * swell(a, v);
+      return [Math.cos(a) * out, y, Math.sin(a) * out];
     },
     coat,
   });
@@ -223,24 +238,30 @@ export function sheet(
   along = 16,
 ): Cast {
   const e = 0.01;
+  const spots = Array.from({ length: (across + 1) * (along + 1) }, (_, spot) => {
+    const u = (spot % (across + 1)) / across;
+    const v = Math.floor(spot / (across + 1)) / along;
+    const [ax, ay, az] = shape(Math.max(0, u - e), v);
+    const [bx, by, bz] = shape(Math.min(1, u + e), v);
+    const [cx, cy, cz] = shape(u, Math.max(0, v - e));
+    const [dx, dy, dz] = shape(u, Math.min(1, v + e));
+    const nx = (by - ay) * (dz - cz) - (bz - az) * (dy - cy);
+    const ny = (bz - az) * (dx - cx) - (bx - ax) * (dz - cz);
+    const nz = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+    const size = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    const rim = Math.min(1, Math.min(u, 1 - u, v, 1 - v) * 9);
+    const off = (thick * 0.5 * Math.sqrt(Math.max(0, rim))) / size;
+    return { at: shape(u, v), nx: nx * off, ny: ny * off, nz: nz * off };
+  });
   const side = (way: 1 | -1) =>
     skin({
       across,
       along,
       shape: (u0, v) => {
-        const u = way > 0 ? u0 : 1 - u0;
-        const at = shape(u, v);
-        const du = shape(Math.min(1, u + e), v).map((x, i) => x - shape(Math.max(0, u - e), v)[i]!);
-        const dv = shape(u, Math.min(1, v + e)).map((x, i) => x - shape(u, Math.max(0, v - e))[i]!);
-        const n = [
-          du[1]! * dv[2]! - du[2]! * dv[1]!,
-          du[2]! * dv[0]! - du[0]! * dv[2]!,
-          du[0]! * dv[1]! - du[1]! * dv[0]!,
-        ];
-        const size = Math.hypot(...n) || 1;
-        const rim = Math.min(1, Math.min(u, 1 - u, v, 1 - v) * 9);
-        const off = (way * thick * 0.5 * Math.sqrt(rim)) / size;
-        return [at[0] + n[0]! * off, at[1] + n[1]! * off, at[2] + n[2]! * off];
+        const i = Math.round(u0 * across);
+        const { at, nx, ny, nz } =
+          spots[Math.round(v * along) * (across + 1) + (way > 0 ? i : across - i)]!;
+        return [at[0] + nx * way, at[1] + ny * way, at[2] + nz * way];
       },
       coat: (u, v, at) => coat(way > 0 ? u : 1 - u, v, at),
     });

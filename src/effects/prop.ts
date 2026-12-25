@@ -1,6 +1,6 @@
 import { Flock, Stance } from "#/flock/index.ts";
-import type { Cast } from "#/mold/index.ts";
 import type { Camp } from "#/rules/index.ts";
+import type { Recipe } from "./sculpts.ts";
 
 export interface Play {
   x: number;
@@ -27,21 +27,43 @@ export interface Look {
 }
 
 export class Prop {
-  readonly flocks: readonly Flock[];
   readonly secs: number;
+  readonly #most: number;
   readonly #rate: number;
+  readonly #recipes: readonly Recipe[];
+  readonly #flocks: Flock[] = [];
   readonly #stance = new Stance();
 
-  constructor(most: number, rate: number, casts: readonly Cast[]) {
-    this.flocks = casts.map((cast) => new Flock(cast, most));
-    this.secs = casts.length / rate;
+  constructor(most: number, rate: number, recipes: readonly Recipe[]) {
+    this.#most = most;
     this.#rate = rate;
+    this.#recipes = recipes;
+    this.secs = recipes.length / rate;
+  }
+
+  get whole(): boolean {
+    return this.#flocks.length === this.#recipes.length;
+  }
+
+  grow(): Flock {
+    const flock = new Flock(this.#recipes[this.#flocks.length]!(), this.#most);
+    this.#flocks.push(flock);
+    return flock;
+  }
+
+  begin(): void {
+    for (const flock of this.#flocks) flock.begin();
+  }
+
+  end(): void {
+    for (const flock of this.#flocks) flock.end();
   }
 
   at(age: number, loop = false): Flock | undefined {
     const step = Math.floor(age * this.#rate + 0.001);
-    if (step < 0 || (!loop && step >= this.flocks.length)) return undefined;
-    return this.flocks[step % this.flocks.length];
+    const count = this.#recipes.length;
+    if (step < 0 || (!loop && step >= count)) return undefined;
+    return this.#flocks[step % count];
   }
 
   put(play: Play, look: Look = {}): void {

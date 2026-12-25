@@ -7,6 +7,7 @@ import { held } from "./prop.ts";
 import { pulsed, shifted } from "./repertoire.ts";
 import type { Effect, Repertoire, Workshop } from "./repertoire.ts";
 import { arc, around, crest, flake, leading, line } from "./sculpts.ts";
+import type { Recipe } from "./sculpts.ts";
 
 function flurry(from: number, to: number, count: number, high: number, far: number): Cast {
   const dice = diceOf(count + 3);
@@ -24,15 +25,15 @@ function flurry(from: number, to: number, count: number, high: number, far: numb
   );
 }
 
-function flap(wide: number, way: 1 | -1): Cast[] {
+function flap(wide: number, way: 1 | -1): Recipe[] {
   const [from, to] = [-wide * way, wide * way];
   const lip = (a: number, b: number, high: number) =>
     crest(arc(a, b, 0.8), { high, deep: 0.13, curl: 0.5, claws: 0, ends: leading }, 30);
   return [
-    joined([flurry(from, from * 0.2, 6, 0.4, 0.84), lip(from, from * 0.2, 0.2)]),
-    joined([flurry(from, to, 15, 0.6, 0.94), lip(from, to, 0.34)]),
-    joined([flurry(from * 0.3, to, 12, 0.7, 1), lip(from * 0.2, to, 0.22)]),
-    flurry(0, to, 7, 0.4, 1),
+    () => joined([flurry(from, from * 0.2, 6, 0.4, 0.84), lip(from, from * 0.2, 0.2)]),
+    () => joined([flurry(from, to, 15, 0.6, 0.94), lip(from, to, 0.34)]),
+    () => joined([flurry(from * 0.3, to, 12, 0.7, 1), lip(from * 0.2, to, 0.22)]),
+    () => flurry(0, to, 7, 0.4, 1),
   ];
 }
 
@@ -164,38 +165,40 @@ export function tofu({ prop, fling, splash, jolt }: Workshop): Repertoire {
       [0.7, 2.1],
       [0.92, 1.7],
       [0.97, 0.7],
-    ].map(([at, high]) =>
-      crest(
-        line([far * at! - 0.35, -wide], [far * at! - 0.35, wide]),
-        {
-          high: high!,
-          deep: 0.62,
-          claws: 5,
-          ends: (v) => clamp(Math.min(v, 1 - v) * 12, 0, 1) ** 0.5,
-        },
-        34,
-      ),
+    ].map(
+      ([at, high]) =>
+        () =>
+          crest(
+            line([far * at! - 0.35, -wide], [far * at! - 0.35, wide]),
+            {
+              high: high!,
+              deep: 0.62,
+              claws: 5,
+              ends: (v) => clamp(Math.min(v, 1 - v) * 12, 0, 1) ** 0.5,
+            },
+            34,
+          ),
     ),
   );
   const chill = prop(4, 13, [
-    frost(0.42, 0.06),
-    frost(0.78, 0.16),
-    frost(1, 0.22),
-    frost(1, 0.13),
-    frost(1, 0.06),
-    frost(1, 0.02, 0.05),
+    () => frost(0.42, 0.06),
+    () => frost(0.78, 0.16),
+    () => frost(1, 0.22),
+    () => frost(1, 0.13),
+    () => frost(1, 0.06),
+    () => frost(1, 0.02, 0.05),
   ]);
   const charge = b.area!;
   const wake = prop(4, 14, [
-    wedge(charge.size, charge.wide, 0.34, 1.3),
-    wedge(charge.size, charge.wide, 0.7, 2.1),
-    wedge(charge.size, charge.wide, 1, 2.5),
-    wedge(charge.size, charge.wide, 1, 1.5),
-    wedge(charge.size, charge.wide, 1, 0.6),
+    () => wedge(charge.size, charge.wide, 0.34, 1.3),
+    () => wedge(charge.size, charge.wide, 0.7, 2.1),
+    () => wedge(charge.size, charge.wide, 1, 2.5),
+    () => wedge(charge.size, charge.wide, 1, 1.5),
+    () => wedge(charge.size, charge.wide, 1, 0.6),
   ]);
-  const outer = prop(4, 1, [orbit(22, 0.98, 0.1, 5)]);
-  const inner = prop(4, 1, [orbit(11, 0.62, 0.075, 40)]);
-  const garnish = prop(4, 1, [toppings()]);
+  const outer = prop(4, 1, [() => orbit(22, 0.98, 0.1, 5)]);
+  const inner = prop(4, 1, [() => orbit(11, 0.62, 0.075, 40)]);
+  const garnish = prop(4, 1, [() => toppings()]);
   return {
     struck: {
       attack: [

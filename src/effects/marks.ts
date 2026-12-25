@@ -33,14 +33,27 @@ import {
   InstancedMesh,
   LinearFilter,
   LinearMipmapLinearFilter,
-  MeshBasicNodeMaterial,
+  FrontSide,
   PlaneGeometry,
   RepeatWrapping,
   RGBAFormat,
   UnsignedByteType,
 } from "three/webgpu";
+import type { MeshBasicNodeMaterial } from "three/webgpu";
 import { Stance } from "#/flock/index.ts";
-import { f1, f2, f3, f4, flat, grainMap, overhead, PALETTE, paintOf, ROOM } from "#/gloss/index.ts";
+import {
+  f1,
+  f2,
+  f3,
+  f4,
+  flat,
+  grainMap,
+  overhead,
+  PALETTE,
+  paintOf,
+  ROOM,
+  seen,
+} from "#/gloss/index.ts";
 import { FORMS } from "#/rules/index.ts";
 import type { Area } from "#/rules/index.ts";
 
@@ -223,8 +236,7 @@ function made(): MeshBasicNodeMaterial {
     return vec4(color, alpha.mul(strength).clamp(0, 1));
   })();
   const out = f4(drawn);
-  const material = new MeshBasicNodeMaterial();
-  material.colorNode = out.rgb;
+  const material = seen(f3(out.rgb), FrontSide);
   material.opacityNode = out.a;
   material.transparent = true;
   material.depthWrite = false;

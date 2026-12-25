@@ -18,6 +18,8 @@ import {
 import type { Cast, Coat, Point } from "#/mold/index.ts";
 import { diceOf } from "#/rules/index.ts";
 
+export type Recipe = () => Cast;
+
 type Flat = readonly [number, number];
 
 interface Rail {
@@ -164,8 +166,8 @@ function crown(pose: Crown, seed: number, count: number): Cast {
   return joined([wall, ...tips]);
 }
 
-export function crowns(seed: number, count = 9): Cast[] {
-  return CROWNS.map((pose) => crown(pose, seed, count));
+export function crowns(seed: number, count = 9): Recipe[] {
+  return CROWNS.map((pose) => () => crown(pose, seed, count));
 }
 
 interface Spray {

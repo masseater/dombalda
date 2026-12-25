@@ -1,4 +1,4 @@
-import { WebGPURenderer } from "three/webgpu";
+import { LinearSRGBColorSpace, WebGPURenderer } from "three/webgpu";
 import { befriend } from "#/effects/index.ts";
 import type { Aim } from "#/effects/index.ts";
 import { LAMP } from "#/gloss/index.ts";
@@ -34,6 +34,7 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGPURenderer({ canvas, antialias: true });
+    this.renderer.outputColorSpace = LinearSRGBColorSpace;
   }
 
   get eye(): Eye {

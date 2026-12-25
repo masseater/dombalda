@@ -1,7 +1,7 @@
 import { Group } from "three/webgpu";
-import type { BufferGeometry, Mesh, Object3D } from "three/webgpu";
+import type { Mesh, Object3D } from "three/webgpu";
 import { chase, clamp, ease, mix, mixTurn } from "#/math.ts";
-import { geometryOf } from "#/mold/index.ts";
+import { shapeOf } from "#/mold/index.ts";
 import type { Cast } from "#/mold/index.ts";
 import { doneOf, DONENESS, MARK } from "#/rules/index.ts";
 import type { HeroId, HeroState, Side, ZoneState } from "#/rules/index.ts";
@@ -43,22 +43,21 @@ export interface Puppet {
   readonly root: Group;
   pose(hero: HeroState, clock: number, secs: number, bearing: Bearing): void;
   hold(secs: number): void;
+  renew(): void;
 }
 
 export type Posed<J extends string> = Pose<J | Core>;
 export type Moves<J extends string> = Strokes<J | Core>;
 
-const shapes = new Map<string, BufferGeometry>();
-
 export abstract class Figure<J extends string = never> implements Puppet {
   readonly root = new Group();
   protected readonly body = new Group();
-  protected readonly motion = new Motion();
+  protected motion = new Motion();
   protected abstract readonly moves: Moves<J>;
   readonly #hero: HeroId;
   readonly #tone: Tone;
   readonly #fleshes: Flesh[] = [];
-  readonly #joints: Record<string, number> = {};
+  #joints: Record<string, number> = {};
   #beat = "";
   #frame = -1;
   #spare = 0;
@@ -78,11 +77,8 @@ export abstract class Figure<J extends string = never> implements Puppet {
   }
 
   protected part(name: string, cast: () => Cast, parent: Object3D = this.body, pivot = 0): Limb {
-    const key = `${this.#hero}/${name}`;
-    const shape = shapes.get(key) ?? geometryOf(cast());
-    shapes.set(key, shape);
     const flesh = new Flesh(this.#tone, pivot);
-    const mesh = fleshed(shape, flesh);
+    const mesh = fleshed(shapeOf(`${this.#hero}/${name}`, cast), flesh);
     parent.add(mesh);
     this.#fleshes.push(flesh);
     return { mesh, flesh };
@@ -97,6 +93,17 @@ export abstract class Figure<J extends string = never> implements Puppet {
 
   hold(secs: number): void {
     this.#still = Math.max(this.#still, secs);
+  }
+
+  renew(): void {
+    this.motion = new Motion();
+    this.#joints = {};
+    this.#beat = "";
+    this.#frame = -1;
+    this.#spare = this.#sink = this.#down = this.#hurt = this.#still = 0;
+    this.#up = 9;
+    this.#hp = -1;
+    this.#face = undefined;
   }
 
   pose(hero: HeroState, clock: number, secs: number, bearing: Bearing): void {

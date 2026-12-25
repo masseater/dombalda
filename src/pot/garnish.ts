@@ -1,8 +1,7 @@
 import { Group, Mesh } from "three/webgpu";
-import type { BufferGeometry } from "three/webgpu";
 import { chase, gap, mix } from "#/math.ts";
 import { coated } from "#/gloss/index.ts";
-import { geometryOf } from "#/mold/index.ts";
+import { shapeOf } from "#/mold/index.ts";
 import type { Arena } from "#/rules/index.ts";
 import { clump } from "./greens.ts";
 import { rocks } from "./rocks.ts";
@@ -14,13 +13,12 @@ export class Garnish {
 
   constructor(arena: Arena) {
     this.#arena = arena;
-    const material = coated();
-    this.root.add(new Mesh(geometryOf(rocks(arena)), material));
-    const shapes = new Map<number, BufferGeometry>();
+    this.root.add(...rocks(arena));
     this.#clumps = arena.leaves.map(({ x, z, r }, at) => {
-      const shape = shapes.get(r) ?? geometryOf(clump(r));
-      shapes.set(r, shape);
-      const mesh = new Mesh(shape, material);
+      const mesh = new Mesh(
+        shapeOf(`leaf/${r}`, () => clump(r)),
+        coated(),
+      );
       mesh.position.set(x, 0, z);
       mesh.rotation.y = at * 1.9;
       this.root.add(mesh);

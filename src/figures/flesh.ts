@@ -19,9 +19,9 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { Color, DoubleSide, Mesh, MeshBasicNodeMaterial, Vector4 } from "three/webgpu";
-import type { BufferGeometry, Object3D } from "three/webgpu";
-import { CAMPS, f1, f3, lit, paints, sprayed } from "#/gloss/index.ts";
+import { Color, Mesh, Vector4 } from "three/webgpu";
+import type { BufferGeometry, MeshBasicNodeMaterial, Object3D } from "three/webgpu";
+import { CAMPS, f1, f3, lit, paints, seen, sprayed } from "#/gloss/index.ts";
 import type { Side } from "#/rules/index.ts";
 
 export class Tone {
@@ -87,8 +87,7 @@ function made(): MeshBasicNodeMaterial {
     const flatly = dir.mul(out).add(across.mul(w));
     return vec3(flatly.x, up, flatly.y);
   })();
-  const material = new MeshBasicNodeMaterial();
-  material.positionNode = Fn(() => {
+  const bentPosition = Fn(() => {
     const u = dot(rest.xz, dir);
     const w = dot(rest.xz, across);
     const out = float(1)
@@ -120,8 +119,8 @@ function made(): MeshBasicNodeMaterial {
     shine: f1(coat.shine.mul(mix(gloss, float(1), coat.dyed))),
     blur: f1(mix(3, 0.3, coat.shine.mul(3).clamp(0, 1))),
   });
-  material.colorNode = mix(light, vec3(1, 0.98, 0.9), tone.z.mul(0.8));
-  material.side = DoubleSide;
+  const material = seen(f3(mix(light, vec3(1, 0.98, 0.9), tone.z.mul(0.8))));
+  material.positionNode = bentPosition;
   return material;
 }
 

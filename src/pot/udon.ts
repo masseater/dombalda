@@ -98,6 +98,11 @@ export class Udon {
     this.root.visible = false;
   }
 
+  renew(): void {
+    this.#age = -1;
+    this.root.visible = false;
+  }
+
   draw(secs: number, since: number, falls: number): void {
     this.#age = this.#age < 0 ? (since > 1 ? 99 : 0) : this.#age + secs;
     this.root.visible = true;

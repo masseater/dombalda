@@ -1,13 +1,13 @@
 import { Group } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { actionOf } from "#/heroes/index.ts";
-import type { Cast } from "#/mold/index.ts";
 import type { Scene } from "#/play/index.ts";
 import { hoisted } from "#/figures/index.ts";
 import {
   DONENESS,
   HASHI_RULE,
   HERO_BODY,
+  HEROES,
   LADLE_RULE,
   MARK,
   rival,
@@ -87,6 +87,10 @@ const BODIES: Record<HeroId, Bit> = {
   kani: "shell",
 };
 
+interface Act extends Repertoire {
+  props: readonly Prop[];
+}
+
 interface Running {
   effect: Effect;
   play: Play;
@@ -108,10 +112,13 @@ export class Effects {
   readonly #ailments: Ailments;
   readonly #spectacle: Spectacle;
   readonly #workshop: Workshop;
-  readonly #acts = new Map<HeroId | "common", Repertoire>();
+  readonly #common: Act;
+  readonly #grand: Act;
+  readonly #acts = new Map<HeroId, Act>();
   readonly #zones = new Map<number, Seen>();
   readonly #ripple: (ripple: Ripple) => void;
   #running: Running[] = [];
+  #stars: readonly HeroId[] = [];
   #time = 0;
   #seed = 0;
   #wakes = 0;
@@ -123,10 +130,9 @@ export class Effects {
       ripple({ x, z, size, power });
     });
     this.#workshop = {
-      prop: (most, rate, casts: readonly Cast[]) => {
-        const prop = new Prop(most, rate, casts);
+      prop: (most, rate, recipes) => {
+        const prop = new Prop(most, rate, recipes);
         this.#props.push(prop);
-        this.root.add(...prop.flocks.map((flock) => flock.mesh));
         return prop;
       },
       fling: (bit, count, spec) => {
@@ -141,19 +147,43 @@ export class Effects {
     };
     this.#strikes = new Strikes(this.#workshop);
     this.#ailments = new Ailments(this.#workshop);
+    this.#common = { ...common(this.#workshop), props: this.#props.slice() };
     this.#spectacle = new Spectacle(this.#workshop);
-    this.#acts.set("common", common(this.#workshop));
+    this.#grand = { props: this.#props.slice(this.#common.props.length) };
     this.root.add(this.#marks.mesh, this.#bits.root, this.#ailments.wraps);
   }
 
-  #actOf(hero: HeroId): Repertoire {
-    const act = this.#acts.get(hero) ?? ACTS[hero](this.#workshop);
+  #actOf(hero: HeroId): Act {
+    const kept = this.#acts.get(hero);
+    if (kept) return kept;
+    const from = this.#props.length;
+    const act = { ...ACTS[hero](this.#workshop), props: this.#props.slice(from) };
     this.#acts.set(hero, act);
     return act;
   }
 
-  prepare(heroes: Iterable<HeroId>): void {
-    for (const hero of heroes) this.#actOf(hero);
+  #lacking(): Prop | undefined {
+    const heroes = [...this.#stars, ...HEROES].map((hero) => this.#actOf(hero));
+    for (const { props } of [this.#common, ...heroes, this.#grand]) {
+      const prop = props.find((each) => !each.whole);
+      if (prop) return prop;
+    }
+    return undefined;
+  }
+
+  *furnish(): Generator<void> {
+    yield* this.#bits.furnish();
+    for (let prop = this.#lacking(); prop; prop = this.#lacking()) {
+      this.root.add(prop.grow().mesh);
+      yield;
+    }
+  }
+
+  renew(): void {
+    this.#running = [];
+    this.#zones.clear();
+    this.#bits.renew();
+    this.#ailments.renew();
   }
 
   #play(at: { x: number; z: number; face?: number }, side: Camp, size = 1): Play {
@@ -394,7 +424,7 @@ export class Effects {
     for (const shot of scene.shots) {
       const owner = scene.heroes.find((hero) => hero.id === shot.by);
       const act = owner && this.#actOf(owner.hero).shots?.[shot.shot];
-      const show = act ?? this.#acts.get("common")!.shots?.[shot.shot];
+      const show = act ?? this.#common.shots?.[shot.shot];
       const age = (scene.tick - shot.born) / TICKS;
       show?.(
         {
@@ -570,8 +600,8 @@ export class Effects {
 
   draw(scene: Scene, clock: number, secs: number, aim: Aim | undefined): void {
     this.#time += secs;
-    this.prepare(scene.heroes.map((hero) => hero.hero));
-    for (const prop of this.#props) for (const flock of prop.flocks) flock.begin();
+    this.#stars = scene.heroes.map((hero) => hero.hero);
+    for (const prop of this.#props) prop.begin();
     this.#marks.begin();
     for (const cue of scene.cues) this.#hear(cue, scene);
     this.#ailments.begin();
@@ -588,7 +618,7 @@ export class Effects {
       effect.draw!({ ...play, age, step: secs, left: effect.secs - age });
       return true;
     });
-    for (const prop of this.#props) for (const flock of prop.flocks) flock.end();
+    for (const prop of this.#props) prop.end();
     this.#marks.end();
     this.#bits.draw(this.#time);
   }

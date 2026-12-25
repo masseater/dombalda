@@ -20,9 +20,15 @@ export const PALETTE = {
 
 export type Paint = readonly [number, number, number];
 
+const paints = new Map<number, Paint>();
+
 export function paintOf(hex: number): Paint {
-  const color = new Color(hex);
-  return [color.r, color.g, color.b];
+  const kept = paints.get(hex);
+  if (kept) return kept;
+  const { r, g, b } = new Color(hex);
+  const paint: Paint = [r, g, b];
+  paints.set(hex, paint);
+  return paint;
 }
 
 export function mixPaint(a: Paint, b: Paint, share: number): Paint {

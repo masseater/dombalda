@@ -169,5 +169,6 @@ export class Eye {
     );
     camera.lookAt(spot);
     if (tremor.roll !== 0) camera.rotateZ(tremor.roll);
+    camera.updateMatrixWorld();
   }
 }

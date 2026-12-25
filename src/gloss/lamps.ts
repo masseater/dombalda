@@ -6,17 +6,19 @@ import {
   fract,
   fwidth,
   max,
+  mix,
   smoothstep,
   uniform,
   vec2,
   vec3,
 } from "three/tsl";
 import { Vector2 } from "three/webgpu";
-import { f1, fading } from "./nodes.ts";
+import { f1, f3, fading } from "./nodes.ts";
 import type { F1, F3 } from "./nodes.ts";
 
 export const LAMP = new Vector2(0, 1);
 export const lampward = uniform(LAMP);
+export const lampPower = uniform(1);
 
 export const FIXTURE = { ceiling: 50, row: 62, panel: 5.2, tube: 1.1, pair: 2.6, half: 40, gap: 4 };
 
@@ -51,7 +53,13 @@ function lampsAt(ceiling: number, row: number): Lamps {
 export const overhead = lampsAt(FIXTURE.ceiling, FIXTURE.row);
 export const nearby = lampsAt(21, 38);
 
+export const TUBE = vec3(1.0, 1.0, 0.95);
 export const ROOM = {
-  tube: vec3(1.0, 1.0, 0.95),
-  ceiling: vec3(0.3, 0.26, 0.2),
+  tube: TUBE.mul(lampPower),
+  ceiling: vec3(0.3, 0.26, 0.2).mul(mix(0.07, 1, lampPower)),
 } as const;
+
+export function lamped(color: F3, front: F1): F3 {
+  const street = vec3(0.03, 0.03, 0.026).add(vec3(0.075, 0.08, 0.064).mul(front.max(0)));
+  return f3(color.mul(mix(street, vec3(1, 1, 1), lampPower)));
+}

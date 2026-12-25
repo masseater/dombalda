@@ -1,5 +1,6 @@
 import { clamp, sampled } from "#/math.ts";
 import { halved, SHORE, SOUP_LAYERS, SOUP_SIDE, STEEP } from "#/gloss/index.ts";
+import type { Patch } from "#/gloss/index.ts";
 import { diceOf, heatAt, tint } from "#/rules/index.ts";
 import type { Arena, Side } from "#/rules/index.ts";
 
@@ -49,20 +50,29 @@ const FAR = Float32Array.from({ length: 512 }, (_, at) => {
   return EDGE * Math.atanh(c);
 });
 
+const WHOLE: Patch = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
+const BANDS = 8;
+const MARGIN = 6;
+const RIM = 4;
+
 export class Waves {
   readonly span: number;
   readonly #arena: Arena;
   readonly #cell: number;
-  readonly #inside = new Uint8Array(N * N);
   readonly #still = new Float32Array(N * N).fill(1);
+  readonly #lows = new Int16Array(N);
+  readonly #highs = new Int16Array(N).fill(-1);
+  readonly #from = new Int16Array(N);
+  readonly #to = new Int16Array(N);
   readonly #dice = diceOf(5);
-  #high = new Float32Array(N * N);
-  #pace = new Float32Array(N * N);
-  #dye = new Float32Array(N * N);
-  #next = new Float32Array(N * N);
-  #goal = new Float32Array(N * N);
-  #flow = new Float32Array(N * N);
-  #shade = new Float32Array(N * N);
+  readonly #high = new Float32Array(N * N);
+  readonly #pace = new Float32Array(N * N);
+  readonly #dye = new Float32Array(N * N);
+  readonly #goal = new Float32Array(N * N);
+  readonly #flow = new Float32Array(N * N);
+  readonly #shade = new Float32Array(N * N);
+  #view = WHOLE;
+  #band = 0;
   #pours: Pour[] = [];
   #tide: Tide | undefined;
   #spare = 0;
@@ -72,65 +82,102 @@ export class Waves {
     this.#arena = arena;
     this.span = arena.radius * 1.03;
     this.#cell = (this.span * 2) / N;
-    const floor = SOUP_LAYERS.floor;
+    const { floor } = SOUP_LAYERS;
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
         const x = this.#place(i);
         const z = this.#place(j);
         const at = j * N + i;
         const out = Math.sqrt(x * x + z * z);
-        if (out < arena.radius) this.#inside[at] = 1;
-        let shade = clamp((arena.radius - out) / 4, 0, 1) * 0.4 + 0.6;
-        const under = (body: { x: number; z: number }, r: number, wide: number, dark: number) => {
-          const near = clamp(1 - (Math.hypot(x - body.x, z - body.z + 0.7) - r) / wide, 0, 1);
-          shade *= 1 - dark * near * near;
-        };
-        for (const rock of arena.rocks) under(rock, rock.r, 2.2, 0.5);
-        for (const leaf of arena.leaves) under(leaf, leaf.r * 0.8, 2.4, 0.45);
-        for (const post of arena.posts) under(post, 2, 2.6, 0.45);
-        this.#still[at] = shade;
-        this.#dye[at] = arena.start(x, z);
-        this.#goal[at] = this.#dye[at]!;
-        floor.data[at * 4] = shade * 255;
+        if (out < arena.radius + RIM) {
+          if (this.#highs[j]! < 0) this.#lows[j] = i;
+          this.#highs[j] = i;
+        }
+        this.#still[at] = clamp((arena.radius - out) / 4, 0, 1) * 0.4 + 0.6;
         floor.data[at * 4 + 1] = clamp((heatAt(arena, x, z) - 1) / 0.7, 0, 1) * 255;
       }
+    for (const { x, z, r } of arena.rocks) this.#under(x, z, r, 2.2, 0.5);
+    for (const { x, z, r } of arena.leaves) this.#under(x, z, r * 0.8, 2.4, 0.45);
+    for (const { x, z } of arena.posts) this.#under(x, z, 2, 2.6, 0.45);
+    for (let at = 0; at < N * N; at++) floor.data[at * 4] = this.#still[at]! * 255;
     floor.map.needsUpdate = true;
-    this.#pack();
+  }
+
+  #under(x: number, z: number, r: number, wide: number, dark: number): void {
+    this.#around(x, z - 0.7, r + wide, (at, near) => {
+      const close = clamp((near * (r + wide)) / wide, 0, 1);
+      this.#still[at]! *= 1 - dark * close * close;
+    });
   }
 
   #place(cell: number): number {
     return (cell + 0.5) * this.#cell - this.span;
   }
 
+  renew(): void {
+    this.#high.fill(0);
+    this.#pace.fill(0);
+    this.#pours = [];
+    this.#tide = undefined;
+    this.#soup = undefined;
+    this.#spare = 0;
+  }
+
   follow(soup: Uint8Array): void {
     if (soup === this.#soup || this.#tide) return;
+    const fresh = !this.#soup;
     this.#soup = soup;
     const { radius } = this.#arena;
     const cells = Math.sqrt(soup.length);
     const scale = cells / (radius * 2);
+    const spots = Float32Array.from({ length: N }, (_, at) =>
+      clamp((this.#place(at) + radius) * scale - 0.5, 0, cells - 1.001),
+    );
+    const goal = this.#goal;
     for (let j = 0; j < N; j++) {
-      const fz = clamp((this.#place(j) + radius) * scale - 0.5, 0, cells - 1.001);
-      const iz = Math.floor(fz);
-      const sz = fz - iz;
-      for (let i = 0; i < N; i++) {
-        const fx = clamp((this.#place(i) + radius) * scale - 0.5, 0, cells - 1.001);
-        const ix = Math.floor(fx);
-        const sx = fx - ix;
-        const row = iz * cells + ix;
-        const value =
-          (soup[row]! * (1 - sx) + soup[row + 1]! * sx) * (1 - sz) +
-          (soup[row + cells]! * (1 - sx) + soup[row + cells + 1]! * sx) * sz;
-        this.#goal[j * N + i] = value / 7.5 - 1;
+      const row = Math.floor(spots[j]!) * cells;
+      const down = spots[j]! % 1;
+      for (let i = this.#lows[j]!; i <= this.#highs[j]!; i++) {
+        const at = row + Math.floor(spots[i]!);
+        const side = spots[i]! % 1;
+        const near = soup[at]! * (1 - side) + soup[at + 1]! * side;
+        const far = soup[at + cells]! * (1 - side) + soup[at + cells + 1]! * side;
+        goal[j * N + i] = (near * (1 - down) + far * down) / 7.5 - 1;
       }
+    }
+    if (!fresh) return;
+    this.#dye.set(goal);
+    this.#flow.fill(0);
+    this.#shade.set(this.#still);
+    this.#look(WHOLE);
+    this.#pack();
+  }
+
+  #look(view: Patch): void {
+    this.#view = view;
+    const cell = (value: number) => clamp((value + this.span) / this.#cell, 1, N - 2);
+    const left = Math.floor(cell(view.left));
+    const right = Math.ceil(cell(view.right));
+    const top = Math.floor(cell(view.top));
+    const bottom = Math.ceil(cell(view.bottom));
+    this.#band = (this.#band + 1) % BANDS;
+    for (let j = 0; j < N; j++) {
+      const low = Math.max(1, this.#lows[j]!);
+      const high = Math.min(N - 2, this.#highs[j]!);
+      const whole = j % BANDS === this.#band && j > 0 && j < N - 1;
+      const seen = j >= top && j <= bottom;
+      this.#from[j] = whole ? low : Math.max(low, left);
+      this.#to[j] = whole ? high : seen ? Math.min(high, right) : -1;
     }
   }
 
-  settle(): void {
-    this.#dye.set(this.#goal);
-    this.#flow.fill(0);
+  #seen(x: number, z: number): boolean {
+    const { left, right, top, bottom } = this.#view;
+    return x > left && x < right && z > top && z < bottom;
   }
 
   splash(x: number, z: number, size: number, power: number): void {
+    if (!this.#seen(x, z)) return;
     this.#around(x, z, size, (at, near) => {
       this.#high[at]! -= power * Math.sin(near * Math.PI) * near;
     });
@@ -190,36 +237,36 @@ export class Waves {
   #ripple(): void {
     const high = this.#high;
     const pace = this.#pace;
-    for (let j = 1; j < N - 1; j++)
-      for (let i = 1; i < N - 1; i++) {
-        const at = j * N + i;
-        if (!this.#inside[at]) continue;
+    for (let j = 1; j < N - 1; j++) {
+      const end = j * N + this.#to[j]!;
+      for (let at = j * N + this.#from[j]!; at <= end; at++) {
         const pull = high[at - 1]! + high[at + 1]! + high[at - N]! + high[at + N]! - 4 * high[at]!;
         pace[at] = (pace[at]! + pull * SPRING) * CALM;
       }
-    for (let at = 0; at < N * N; at++) high[at] = (high[at]! + pace[at]!) * 0.995;
+    }
+    for (let j = 1; j < N - 1; j++) {
+      const end = j * N + this.#to[j]!;
+      for (let at = j * N + this.#from[j]!; at <= end; at++)
+        high[at] = (high[at]! + pace[at]!) * 0.995;
+    }
   }
 
   #soak(): void {
     const dye = this.#dye;
-    const next = this.#next;
     const goal = this.#goal;
     const flow = this.#flow;
-    for (let j = 1; j < N - 1; j++)
-      for (let i = 1; i < N - 1; i++) {
-        const at = j * N + i;
+    for (let j = 1; j < N - 1; j++) {
+      const end = j * N + this.#to[j]!;
+      for (let at = j * N + this.#from[j]!; at <= end; at++) {
         const c = dye[at]!;
         const spread = dye[at - 1]! + dye[at + 1]! + dye[at - N]! + dye[at + N]! - 4 * c;
-        const after = clamp(
-          c + spread * 0.17 + 0.2 * c * (1 - c * c) + 0.16 * (goal[at]! - c),
-          -1,
-          1,
-        );
-        next[at] = after;
-        flow[at] = clamp((flow[at]! + (after - c) * 1.5) * 0.88, -1, 1);
+        const wish = c + spread * 0.17 + 0.2 * c * (1 - c * c) + 0.16 * (goal[at]! - c);
+        const after = wish < -1 ? -1 : wish > 1 ? 1 : wish;
+        const rush = (flow[at]! + (after - c) * 1.5) * 0.88;
+        dye[at] = after;
+        flow[at] = rush < -1 ? -1 : rush > 1 ? 1 : rush;
       }
-    this.#dye = next;
-    this.#next = dye;
+    }
     const { radius } = this.#arena;
     const tide = this.#tide;
     if (tide && tide.age < RUSH) {
@@ -269,25 +316,31 @@ export class Waves {
     stirrers: readonly Stirrer[],
     shades: readonly Shade[],
     power: number,
-  ): boolean {
+    view: Patch = WHOLE,
+  ): void {
     this.#spare = Math.min(this.#spare + secs, 0.12);
-    if (this.#spare < STEP) return false;
+    if (this.#spare < STEP) return;
+    this.#look({
+      left: view.left - MARGIN,
+      right: view.right + MARGIN,
+      top: view.top - MARGIN,
+      bottom: view.bottom + MARGIN,
+    });
+    const near = stirrers.filter(({ x, z }) => this.#seen(x, z));
     while (this.#spare >= STEP) {
       this.#spare -= STEP;
-      for (const each of stirrers) this.#stir(each);
+      for (const each of near) this.#stir(each);
       this.#boil(power);
       this.#ripple();
       this.#soak();
     }
     this.#shade.set(this.#still);
-    for (const each of stirrers)
-      if (each.shade > 0)
-        this.#around(each.x, each.z + 0.35, each.size * 1.9, (at, near) => {
-          this.#shade[at]! *= 1 - each.shade * Math.min(1, near * 1.7);
-        });
+    for (const each of near)
+      this.#around(each.x, each.z + 0.35, each.size * 1.9, (at, close) => {
+        this.#shade[at]! *= 1 - each.shade * Math.min(1, close * 1.7);
+      });
     for (const shade of shades) this.#shadow(shade);
     this.#pack();
-    return true;
   }
 
   #stir(each: Stirrer): void {
@@ -311,28 +364,33 @@ export class Waves {
 
   #pack(): void {
     const { sea, drift } = SOUP_LAYERS;
+    const [seas, drifts] = [sea.data, drift.data];
     const high = this.#high;
     const dye = this.#dye;
     const flow = this.#flow;
-    const tilt = 1 / (STEEP * this.#cell * 2);
-    for (let j = 1; j < N - 1; j++)
-      for (let i = 1; i < N - 1; i++) {
-        const at = j * N + i;
+    const shade = this.#shade;
+    const slope = 1 / (this.#cell * 2);
+    const tilt = slope / STEEP;
+    for (let j = 1; j < N - 1; j++) {
+      const end = j * N + this.#to[j]!;
+      for (let at = j * N + this.#from[j]!; at <= end; at++) {
         const to = at * 4;
         const c = dye[at]!;
-        const gx = (dye[at + 1]! - dye[at - 1]!) / (this.#cell * 2);
-        const gz = (dye[at + N]! - dye[at - N]!) / (this.#cell * 2);
+        const gx = (dye[at + 1]! - dye[at - 1]!) * slope;
+        const gz = (dye[at + N]! - dye[at - N]!) * slope;
         const steep = Math.sqrt(gx * gx + gz * gz) + 1e-4;
-        const slack = clamp((1 - c * c) / (EDGE * steep), 1, 9);
-        const far = FAR[clamp(Math.floor((c + 1) * 256), 0, 511)]! * slack;
-        sea.data[to] = halved(far / SHORE);
-        sea.data[to + 1] = halved((high[at + 1]! - high[at - 1]!) * tilt);
-        sea.data[to + 2] = halved((high[at + N]! - high[at - N]!) * tilt);
-        sea.data[to + 3] = halved(this.#shade[at]!);
-        drift.data[to] = ((gx / steep) * 0.5 + 0.5) * 255;
-        drift.data[to + 1] = ((gz / steep) * 0.5 + 0.5) * 255;
-        drift.data[to + 2] = (flow[at]! * 0.5 + 0.5) * 255;
+        const loose = (1 - c * c) / (EDGE * steep);
+        const slack = loose < 1 ? 1 : loose > 9 ? 9 : loose;
+        const deep = ((c + 1) * 256) | 0;
+        seas[to] = halved((FAR[deep > 511 ? 511 : deep]! * slack) / SHORE);
+        seas[to + 1] = halved((high[at + 1]! - high[at - 1]!) * tilt);
+        seas[to + 2] = halved((high[at + N]! - high[at - N]!) * tilt);
+        seas[to + 3] = halved(shade[at]!);
+        drifts[to] = (gx / steep) * 127.5 + 127.5;
+        drifts[to + 1] = (gz / steep) * 127.5 + 127.5;
+        drifts[to + 2] = flow[at]! * 127.5 + 127.5;
       }
+    }
     sea.map.needsUpdate = true;
     drift.map.needsUpdate = true;
   }

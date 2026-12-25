@@ -1,6 +1,6 @@
 import { float, normalWorld, positionWorld, texture, vec3 } from "three/tsl";
-import { DoubleSide, Mesh, MeshBasicNodeMaterial } from "three/webgpu";
-import { beadMap, f1, f3, lit, mixPaint, PALETTE, paintOf, paints } from "#/gloss/index.ts";
+import { Mesh } from "three/webgpu";
+import { beadMap, f1, f3, lit, mixPaint, PALETTE, paintOf, paints, seen } from "#/gloss/index.ts";
 import { geometryOf, joined, lathe, placed, tube, painted } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 
@@ -48,16 +48,14 @@ export function vessel(radius: number): Mesh {
     placed(handle(), { at: [radius + 1.6, 1.4, 0] }),
     placed(handle(), { at: [-radius - 1.6, 1.4, 0], turn: [0, Math.PI, 0] }),
   ]);
-  const material = new MeshBasicNodeMaterial();
   const spot = positionWorld;
   const beat = texture(beadMap(), spot.xz.mul(0.045).add(spot.y.mul(0.03))).rg.sub(0.5);
   const { raw, shine } = paints();
-  material.colorNode = lit({
+  const light = lit({
     tint: raw,
     normal: f3(normalWorld.add(vec3(beat.x, 0, beat.y).mul(0.2)).normalize()),
     shine,
     blur: f1(float(0.8)),
   });
-  material.side = DoubleSide;
-  return new Mesh(geometryOf(cast), material);
+  return new Mesh(geometryOf(cast), seen(light));
 }

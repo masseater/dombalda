@@ -1,13 +1,6 @@
-import { attribute, frontFacing, select, texture, uv } from "three/tsl";
-import {
-  BufferAttribute,
-  BufferGeometry,
-  CanvasTexture,
-  DoubleSide,
-  Mesh,
-  MeshBasicNodeMaterial,
-} from "three/webgpu";
-import { f1, f3, flat, paintOf } from "#/gloss/index.ts";
+import { attribute, frontFacing, mix, select, texture, uv } from "three/tsl";
+import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh } from "three/webgpu";
+import { f2, f3, flat, lampPower, paintOf, seen } from "#/gloss/index.ts";
 import type { Point } from "#/mold/index.ts";
 
 type Pen = CanvasRenderingContext2D;
@@ -26,6 +19,7 @@ export interface Card {
   wide: number;
   high: number;
   light: number;
+  dusk?: number;
 }
 
 const HEAD = '"Dela Gothic One"';
@@ -79,7 +73,7 @@ export function printed(cards: readonly Card[]): Mesh {
   const uvs: number[] = [];
   const lights: number[] = [];
   const faces: number[] = [];
-  cards.forEach(({ print, at, turn = 0, lean = 0, wide, high: tall, light }, nth) => {
+  cards.forEach(({ print, at, turn = 0, lean = 0, wide, high: tall, light, dusk }, nth) => {
     const [left, top] = spots.get(print)!;
     for (const [u, v] of [
       [0, 0],
@@ -96,25 +90,22 @@ export function printed(cards: readonly Card[]): Mesh {
         at[2] - Math.sin(turn) * x + Math.cos(turn) * back,
       );
       uvs.push((left + u * print.wide) / SHEET, 1 - (top + v * print.high) / high);
-      lights.push(light);
+      lights.push(light, dusk ?? light * 0.07);
     }
     faces.push(...[0, 2, 1, 1, 2, 3].map((corner) => nth * 4 + corner));
   });
   const shape = new BufferGeometry();
   shape.setAttribute("position", new BufferAttribute(new Float32Array(points), 3));
   shape.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
-  shape.setAttribute("light", new BufferAttribute(new Float32Array(lights), 1));
+  shape.setAttribute("light", new BufferAttribute(new Float32Array(lights), 2));
   shape.setIndex(faces);
   shape.computeBoundingSphere();
   const map = new CanvasTexture(canvas);
   map.colorSpace = "srgb";
   map.anisotropy = 8;
-  const material = new MeshBasicNodeMaterial();
-  material.colorNode = f3(
-    select(frontFacing, f3(texture(map, uv()).rgb), flat(paintOf(0xb9a988))),
-  ).mul(f1(attribute("light", "float")));
-  material.side = DoubleSide;
-  return new Mesh(shape, material);
+  const shone = f2(attribute("light", "vec2"));
+  const paper = f3(select(frontFacing, f3(texture(map, uv()).rgb), flat(paintOf(0xb9a988))));
+  return new Mesh(shape, seen(f3(paper.mul(mix(shone.y, shone.x, lampPower)))));
 }
 
 function upright(pen: Pen, text: string, x: number, y: number, size: number, step: number): void {

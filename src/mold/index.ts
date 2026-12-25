@@ -1,4 +1,4 @@
-export { geometryOf, joined, kneaded, mirrored, paired, placed, skin } from "./cast.ts";
+export { geometryOf, joined, kneaded, mirrored, paired, placed, shapeOf, skin } from "./cast.ts";
 export type { Cast, Coat, Point } from "./cast.ts";
 export { CLOTH, graded, painted, plain, RESIN } from "./coats.ts";
 export { marbled, SCORCH, toasted } from "./foods.ts";
