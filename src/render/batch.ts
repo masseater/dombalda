@@ -123,20 +123,3 @@ export function billboard(limit: number, order: number, width = 4) {
     spin: [cos(rows[2].y), sin(rows[2].y)] as const,
   };
 }
-
-export interface Fleeting {
-  age: number;
-  life: number;
-  delay: number;
-}
-
-export function elapse<T extends Fleeting>(list: T[], step: (s: T) => void): void {
-  let n = 0;
-  for (const s of list) {
-    if (s.delay > 0) s.delay--;
-    else if (++s.age < s.life) step(s);
-    else continue;
-    list[n++] = s;
-  }
-  list.length = n;
-}

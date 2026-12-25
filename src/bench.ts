@@ -5,18 +5,15 @@ import {
   Group,
   Mesh,
   MeshStandardNodeMaterial,
-  NeutralToneMapping,
-  PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
   Vector3,
-  WebGPURenderer,
 } from "three/webgpu";
-import type { Object3D } from "three/webgpu";
+import type { Object3D, WebGPURenderer } from "three/webgpu";
 import { LIVERY, loadModel, modelOf, Rig } from "#/cast/index.ts";
-import { createPipeline, finishDraws } from "#/render/index.ts";
-import type { ViewPipeline } from "#/render/index.ts";
+import { createPipeline, finishDraws, gazeAt, rendererOn } from "#/render/index.ts";
+import type { Gaze, ViewPipeline } from "#/render/index.ts";
 import { Daylight } from "#/sky/index.ts";
 import type { Hour } from "#/sky/index.ts";
 
@@ -32,14 +29,10 @@ interface Show {
   scale: boolean;
 }
 
-interface Gaze {
-  turn: number;
-  tilt: number;
-  far: number;
+interface Spot extends Gaze {
   high: number;
   x: number;
   z: number;
-  wide: number;
 }
 
 class Bench {
@@ -53,16 +46,8 @@ class Bench {
     this.#view = createPipeline(renderer, scene, camera, "high");
   }
 
-  async look({ turn, tilt, far, high, x, z, wide }: Gaze): Promise<void> {
-    const [a, e] = [(turn * Math.PI) / 180, (tilt * Math.PI) / 180];
-    const heart = new Vector3(x, high, z);
-    this.#camera.fov = wide;
-    this.#camera.position
-      .set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e))
-      .multiplyScalar(far)
-      .add(heart);
-    this.#camera.lookAt(heart);
-    this.#camera.updateProjectionMatrix();
+  async look({ x, high, z, ...gaze }: Spot): Promise<void> {
+    gazeAt(new Vector3(x, high, z), this.#camera, gaze);
     this.#view.render();
     await finishDraws(this.#renderer);
     this.#view.render();
@@ -85,13 +70,8 @@ function measures(): Object3D {
 }
 
 async function open(show: Show): Promise<void> {
-  const canvas = document.querySelector("canvas")!;
-  const renderer = new WebGPURenderer({ canvas, antialias: false });
-  renderer.toneMapping = NeutralToneMapping;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
-  renderer.setSize(show.width, show.height);
-  await renderer.init();
+  const size = [show.width, show.height] as const;
+  const renderer = await rendererOn(document.querySelector("canvas")!, size);
   await Promise.all(show.models.map(loadModel));
   const scene = new Scene();
   new Daylight(renderer, scene, 70, show.hour);

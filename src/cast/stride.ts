@@ -1,6 +1,13 @@
 import { Vector3 } from "three/webgpu";
 import { clamp, ease, mixTurn, wrapTurn } from "#/math.ts";
-import type { Walker } from "./feet.ts";
+
+export interface Walker {
+  x: number;
+  z: number;
+  face: number;
+  vx: number;
+  vz: number;
+}
 
 export interface Print {
   name: string;

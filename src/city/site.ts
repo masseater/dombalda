@@ -1,7 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { LOTS, diceOf } from "#/rules/index.ts";
 import type { Dice, Lot } from "#/rules/index.ts";
-import type { Box, BoxLook } from "./boxes.ts";
+import type { Box } from "./boxes.ts";
 import type { Panel } from "./panel.ts";
 import type { Prop, PropName } from "./props.ts";
 import type { Art } from "./signs.ts";
@@ -63,6 +63,8 @@ const neighborOf = (lot: Lot, side: number): { gap: number; over: number } => {
 };
 
 const openness = (gap: number): number => (gap > 90 ? 14 : Math.min(gap, 30));
+
+type Laid = Pick<Panel, "at" | "turn" | "shade" | "lean">;
 
 export class Site {
   readonly lot: Lot;
@@ -136,21 +138,27 @@ export class Site {
     return new Vector3(x, y, out).applyQuaternion(turn).add(at);
   }
 
-  wall(flank: Flank, y: Range, skin: Skin, x: Range = [0, flank.wide]): void {
-    const [wide, high] = [x[1] - x[0], y[1] - y[0]];
-    if (wide < 0.05 || high < 0.05) return;
-    const { bay = 3, story = 3.2, trim = skin.wall, ...rest } = skin;
+  #clad(skin: Skin, story: number, [wide, high]: Range, laid: Laid): void {
+    const { bay = 3, story: tall = story, trim = skin.wall, ...rest } = skin;
     this.panels.push({
       ...rest,
+      ...laid,
       trim,
       lot: this.lot.id,
-      at: this.from(flank, x[0], y[0], 0),
-      turn: flank.turn,
       wide,
       high,
       bays: Math.max(1, Math.round(wide / bay)),
-      floors: Math.max(1, Math.round(high / story)),
+      floors: Math.max(1, Math.round(high / tall)),
       seed: Math.floor(this.dice.next() * 900) + 1,
+    });
+  }
+
+  wall(flank: Flank, y: Range, skin: Skin, x: Range = [0, flank.wide]): void {
+    const size = [x[1] - x[0], y[1] - y[0]] as const;
+    if (Math.min(...size) < 0.05) return;
+    this.#clad(skin, 3.2, size, {
+      at: this.from(flank, x[0], y[0], 0),
+      turn: flank.turn,
       shade: flank.gap < NEAR ? flank.over : 0,
     });
   }
@@ -164,24 +172,11 @@ export class Site {
   lid({ u, o }: Volume, y: number, skin: Skin, down = false): void {
     const turn = this.turned().multiply(LAID);
     const at = this.spot(u[0], y, o[1]);
-    const [wide, high] = [u[1] - u[0], o[1] - o[0]];
     if (down) {
       turn.copy(this.turned()).multiply(LAID.clone().invert());
       at.copy(this.spot(u[0], y, o[0]));
     }
-    const { bay = 3, story = 3, trim = skin.wall, ...rest } = skin;
-    this.panels.push({
-      ...rest,
-      trim,
-      lot: this.lot.id,
-      at,
-      turn,
-      wide,
-      high,
-      bays: Math.max(1, Math.round(wide / bay)),
-      floors: Math.max(1, Math.round(high / story)),
-      seed: Math.floor(this.dice.next() * 900) + 1,
-    });
+    this.#clad(skin, 3, [u[1] - u[0], o[1] - o[0]], { at, turn });
   }
 
   slope(
@@ -198,19 +193,10 @@ export class Site {
     const high = rise.length();
     rise.divideScalar(high);
     const out = along.clone().cross(rise);
-    const { bay = 3, story = 3, trim = skin.wall, ...rest } = skin;
-    this.panels.push({
-      ...rest,
-      trim,
-      lot: this.lot.id,
+    this.#clad(skin, 3, [wide, high], {
       at: from.clone(),
       turn: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(along, rise, out)),
-      wide,
-      high,
       lean: [lean[0] / high, lean[1] / high],
-      bays: Math.max(1, Math.round(wide / bay)),
-      floors: Math.max(1, Math.round(high / story)),
-      seed: Math.floor(this.dice.next() * 900) + 1,
     });
   }
 
@@ -270,5 +256,3 @@ export class Site {
     return this.dice.next() < share;
   }
 }
-
-export type { BoxLook, Prop };

@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { launch, serve } from "#/darkroom/index.ts";
+import { arrive, launch, leafOf, serve } from "#/darkroom/index.ts";
 import { freshen } from "#/forge/index.ts";
 
 const { values } = parseArgs({
@@ -30,19 +30,15 @@ interface Stand {
 for (const line of await freshen()) console.log(line);
 const [browser, served] = await Promise.all([launch(), serve()]);
 const [width = 1920, height = 1080] = values.size.split("x").map(Number);
-const page = await browser.newPage({
+const page = await leafOf(browser, {
   viewport: { width, height },
   deviceScaleFactor: Number(values.ratio),
-});
-page.on("pageerror", (error) => {
-  throw error;
 });
 if (values.webgl)
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "gpu", { value: undefined });
   });
-await page.goto(served.url + "film.html");
-await page.waitForFunction(() => "openFilm" in window);
+await arrive(page, served.url + "film.html", "openFilm");
 const camera = await page.context().newCDPSession(page);
 await camera.send("Emulation.setCPUThrottlingRate", { rate: Number(values.throttle) });
 const beats = await page.evaluate(

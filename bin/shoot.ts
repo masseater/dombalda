@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { launch, serve } from "#/darkroom/index.ts";
+import { arrive, launch, leafOf, serve } from "#/darkroom/index.ts";
 import { freshen } from "#/forge/index.ts";
 import { HEROES } from "#/rules/index.ts";
 import type { HeroId, Slot } from "#/rules/index.ts";
@@ -70,13 +70,7 @@ function trialsOf(text: string): [HeroId, Deed, HeroId][] {
 for (const line of await freshen()) console.log(line);
 const [browser, served] = await Promise.all([launch(), serve()]);
 const [width = 1280, height = 720] = values.size.split("x").map(Number);
-const page = await browser.newPage({ viewport: { width, height } });
-page.on("console", (message) => {
-  if (message.type() !== "debug" && message.type() !== "info") console.log(message.text());
-});
-page.on("pageerror", (error) => {
-  console.log(error.stack ?? error.message);
-});
+const page = await leafOf(browser, { viewport: { width, height } });
 
 const [turn = 90, tilt = 8, far = 2.8, aim = 0.5, wide = 34] = (values.view ?? "")
   .split(":")
@@ -86,8 +80,7 @@ const orbit = values.view ? { turn, tilt, far, aim, wide } : undefined;
 const take = { width, height, hour: values.hour, quality: values.quality, orbit, hud: values.hud };
 
 async function open(plan: object): Promise<void> {
-  await page.goto(served.url + "film.html");
-  await page.waitForFunction(() => "openFilm" in window);
+  await arrive(page, served.url + "film.html", "openFilm");
   await page.evaluate(
     async (cut) => {
       await (window as unknown as { openFilm(cut: object): Promise<void> }).openFilm(cut);

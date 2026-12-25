@@ -1,10 +1,9 @@
-import { Blueprint, joined, Piece } from "#/forge/index.ts";
+import { apart, Blueprint, joined, mixed, moved, Piece } from "#/forge/index.ts";
 import type { Draft, Kit, P2, V3 } from "#/forge/index.ts";
 import type { Label } from "#/label/index.ts";
 import { aerial, batwing, beacon, dish, insulator } from "./gear/radio.ts";
 import { sign, stripes } from "./gear/signs.ts";
 import {
-  apart,
   beam,
   cornersOf,
   FACES,
@@ -13,8 +12,6 @@ import {
   girder,
   gusset,
   laid,
-  mixed,
-  moved,
   pipe,
   RING,
   strap,

@@ -1,6 +1,13 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  "entry": ["*.html", "bin/*.ts", "src/drafts/*.ts"],
+  "entry": ["*.html", "bin/*.ts"],
+  "dynamicallyLoaded": ["src/drafts/*.ts"],
+  "ignoreExports": [
+    {
+      "file": "src/drafts/*.ts",
+      "exports": ["default"]
+    }
+  ],
   "includeEntryExports": true,
   "ignoreExportsUsedInFile": true,
   "failOnParseError": true,

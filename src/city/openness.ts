@@ -25,12 +25,6 @@ export class Openness {
     this.texture.magFilter = this.texture.minFilter = LinearFilter;
   }
 
-  highAt(x: number, z: number): number {
-    const [i, k] = [Math.floor(columnOf(x)), Math.floor(rowOf(z))];
-    if (i < 0 || k < 0 || i >= WIDE || k >= DEEP) return 0;
-    return this.heights[k * WIDE + i]!;
-  }
-
   raise({ x, z, w, d }: Lot, high: number): void {
     for (let k = Math.round(rowOf(z - d / 2)); k < rowOf(z + d / 2) - 0.4; k++)
       for (let i = Math.round(columnOf(x - w / 2)); i < columnOf(x + w / 2) - 0.4; i++)

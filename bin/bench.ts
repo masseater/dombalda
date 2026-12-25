@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { launch, serve } from "#/darkroom/index.ts";
+import { arrive, launch, leafOf, serve } from "#/darkroom/index.ts";
 import { freshen } from "#/forge/index.ts";
 
 const { values, positionals } = parseArgs({
@@ -24,15 +24,8 @@ const { values, positionals } = parseArgs({
 for (const line of await freshen(positionals)) console.log(line);
 const [browser, served] = await Promise.all([launch(), serve()]);
 const [width = 960, height = 640] = values.size.split("x").map(Number);
-const page = await browser.newPage({ viewport: { width, height } });
-page.on("console", (message) => {
-  if (message.type() !== "debug" && message.type() !== "info") console.log(message.text());
-});
-page.on("pageerror", (error) => {
-  console.log(error.stack ?? error.message);
-});
-await page.goto(served.url + "bench.html");
-await page.waitForFunction(() => "openBench" in window);
+const page = await leafOf(browser, { viewport: { width, height } });
+await arrive(page, served.url + "bench.html", "openBench");
 const show = {
   width,
   height,

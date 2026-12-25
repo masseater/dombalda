@@ -1,4 +1,4 @@
-import { atan2, clamp, cos, gap, sin, TAU } from "#/math.ts";
+import { clamp, cos, gap, sin, TAU } from "#/math.ts";
 import { BODY, EDGE, SCRAP_RULE, sizeOf, ticks } from "#/rules/index.ts";
 import type { Lot, ScrapKind } from "#/rules/index.ts";
 import { alive, cue, freshId } from "./world.ts";
@@ -74,6 +74,3 @@ export function stepScraps(world: World): void {
     return false;
   });
 }
-
-export const away = (from: { x: number; z: number }, to: { x: number; z: number }): number =>
-  atan2(to.z - from.z, to.x - from.x);

@@ -29,7 +29,12 @@ export class Round {
     this.#stage = stage;
     this.#ratio = ratio;
     this.#hud = new Hud();
-    this.#pilot = new Pilot(stage.renderer.domElement, this.#hud.buttons, stage.chase);
+    this.#pilot = new Pilot(stage.renderer.domElement, this.#hud.buttons, {
+      turning: () => stage.chase.turn,
+      swing: (turn, tilt, hold) => {
+        stage.chase.swing(turn, tilt, hold);
+      },
+    });
     this.#session = new Session(host, card, () => this.#pilot.sample());
     app.append(this.#hud.root, this.#pilot.touch.root);
     window.addEventListener("resize", this.#sized, { signal: this.#off.signal });
@@ -80,7 +85,7 @@ export class Round {
     const touching = this.#pilot.device === "touch";
     mark(this.#hud.root, "thumbs", touching);
     mark(this.#pilot.touch.root, "shown", touching);
-    this.#hud.show(now, me, this.#stage, secs);
+    this.#hud.show(now, me, this.#stage.chase.turn, (id) => this.#stage.above(id), secs);
     this.#stage.render();
   }
 

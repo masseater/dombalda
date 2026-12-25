@@ -60,10 +60,6 @@ export class Beast {
     return this.#rig.spot(name, into);
   }
 
-  part(at: number, into: Vector3): Vector3 {
-    return this.#rig.partAt(at, into);
-  }
-
   detail(level: number): void {
     this.#rig.detail(level);
   }

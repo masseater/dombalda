@@ -3,7 +3,6 @@ export const AO = 1;
 export const WILD = 2;
 export const SIDES = [AKA, AO] as const;
 export type Side = (typeof SIDES)[number];
-export type Camp = Side | typeof WILD;
 
 export const CREW = 3;
 
@@ -29,7 +28,6 @@ export const PHASES = ["ready", "day", "dusk", "night", "over"] as const;
 export type Phase = (typeof PHASES)[number];
 export const WINNERS = ["none", "aka", "ao", "draw"] as const;
 export const CALLS = ["none", "come", "back", "push", "thanks", "aye"] as const;
-export type Call = (typeof CALLS)[number];
 export const FORMS = ["disc", "lane", "fan"] as const;
 export type Form = (typeof FORMS)[number];
 export const ZONES = ["crate", "drop", "ring", "express", "spin", "blast"] as const;

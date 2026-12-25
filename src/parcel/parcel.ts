@@ -1,5 +1,5 @@
 import { MeshoptDecoder } from "meshoptimizer/decoder";
-import type { Label, Sheet } from "#/label/index.ts";
+import type { Sheet } from "#/label/index.ts";
 
 export type V3 = readonly [number, number, number];
 
@@ -51,7 +51,6 @@ export interface Parcel {
   levels: Bulk[];
 }
 
-export type { Label };
 export const STRIDE = 20;
 
 async function inflate(data: Uint8Array): Promise<Uint8Array> {

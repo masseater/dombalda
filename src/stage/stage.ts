@@ -1,9 +1,10 @@
-import { NeutralToneMapping, PCFShadowMap, Scene, Vector3, WebGPURenderer } from "three/webgpu";
+import { Scene, Vector3 } from "three/webgpu";
+import type { WebGPURenderer } from "three/webgpu";
 import { loadBeasts, loadProps } from "#/beasts/index.ts";
 import { City } from "#/city/index.ts";
 import { Effects } from "#/effects/index.ts";
 import { Fixtures } from "#/fixtures/index.ts";
-import { createPipeline, finishDraws } from "#/render/index.ts";
+import { createPipeline, finishDraws, rendererOn } from "#/render/index.ts";
 import type { Quality, ViewPipeline } from "#/render/index.ts";
 import { sizeOf } from "#/rules/index.ts";
 import type { Cue, Side, Snapshot } from "#/rules/index.ts";
@@ -77,12 +78,7 @@ export class Stage {
     quality: Quality,
     hour?: Hour,
   ): Promise<Stage> {
-    const renderer = new WebGPURenderer({ canvas, antialias: false });
-    renderer.toneMapping = NeutralToneMapping;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = PCFShadowMap;
-    renderer.setSize(size[0], size[1]);
-    await renderer.init();
+    const renderer = await rendererOn(canvas, size);
     const scene = new Scene();
     const daylight = new Daylight(renderer, scene, REACH, hour);
     const effects = await Effects.open(renderer, quality);
@@ -162,10 +158,6 @@ export class Stage {
     const target = foe?.out === 0 ? { x: foe.x, z: foe.z, high: tallOf(foe) } : null;
     this.chase.follow(at, target, secs);
     this.chase.jolt(this.#players.effects.shake, this.#clock);
-  }
-
-  get turn(): number {
-    return this.chase.turn;
   }
 
   above(id: number): { x: number; y: number; far: number } | undefined {

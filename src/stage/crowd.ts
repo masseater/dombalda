@@ -67,10 +67,6 @@ export class Crowd {
     return this.#beasts.get(id)?.spot(name, into);
   }
 
-  part(id: number, at: number, into: Vector3): Vector3 | undefined {
-    return this.#beasts.get(id)?.part(at, into);
-  }
-
   shown(live: Seen, secs: number): Seen {
     const held = this.#frozen.get(live.id);
     if (!held || live.out > 0) {

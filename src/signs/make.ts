@@ -9,27 +9,12 @@ export function make<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-export function button(
-  name: string,
-  press: () => void,
-  ...inner: (Node | string)[]
-): HTMLButtonElement {
-  const made = make("button", name, ...inner);
-  made.type = "button";
-  made.addEventListener("click", press);
-  return made;
-}
-
 export function write(element: Element, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
 
 export function mark(element: Element, name: string, on: boolean): void {
   if (element.classList.contains(name) !== on) element.classList.toggle(name, on);
-}
-
-export function label(element: HTMLElement | SVGElement, name: string, value: string): void {
-  if (element.dataset[name] !== value) element.dataset[name] = value;
 }
 
 const worn = new WeakMap<ElementCSSInlineStyle, Map<string, string>>();

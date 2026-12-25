@@ -72,11 +72,6 @@ export class Rig {
       this.#list[bone]!.scale.multiplyScalar(Math.max(0.0001, share));
   }
 
-  partAt(at: number, into: Vector3): Vector3 {
-    const [bone = 0] = this.stages[at] ?? [];
-    return into.setFromMatrixPosition(this.#list[bone]!.matrixWorld);
-  }
-
   place(name: string): Place {
     const place = { at: new Vector3(), turn: new Quaternion() };
     const bone = this.bones[name];

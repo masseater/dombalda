@@ -183,15 +183,6 @@ export class Touch {
     return this.#fired.shift();
   }
 
-  drop(): void {
-    this.#let();
-    this.#gaze = undefined;
-    for (const { slot } of this.#held.values()) mark(this.#buttons.get(slot)!, "held", false);
-    this.#held.clear();
-    this.#fired.length = 0;
-    this.#struck = false;
-  }
-
   close(): void {
     this.#off.abort();
     this.root.remove();

@@ -10,7 +10,9 @@ import {
   min,
   mix,
   mrt,
+  normalView,
   output,
+  packNormalToRGB,
   pass,
   renderOutput,
   sample,
@@ -35,19 +37,15 @@ import {
   Vector2,
   type Camera,
   type Node,
-  type NodeFrame,
   type Scene,
   type TextureNode,
   type WebGPURenderer,
 } from "three/webgpu";
 import { Bloom } from "./bloom.ts";
-import { isMachine, plainNormal, type Marks } from "./contour.ts";
-import { fit } from "./density.ts";
-import { f1, f3, type F1, type F2, type F3 } from "./node.ts";
+import { f1, f3, type F2, type F3 } from "./node.ts";
 import { crisp, luma, smooth } from "./smooth.ts";
 
 const GLARE = 6;
-const GLINT = 2.5;
 const BRIGHT = 1.9;
 const RESTORE = 5 / 3;
 
@@ -66,9 +64,6 @@ interface Show {
 
 export interface ViewPipeline {
   render(): void;
-  warm(): void;
-  glance(): void;
-  prepare(): Promise<void>;
   scale: number;
   hurt: { value: number };
   dispose(): void;
@@ -79,14 +74,13 @@ export function createPipeline(
   scene: Scene,
   camera: Camera,
   quality: Quality,
-  marks: Marks | null = null,
 ): ViewPipeline {
   const hurt = uniform(0);
   const scenePass = pass(scene, camera, { samples: 0 });
   const held: { dispose(): void }[] = [scenePass];
   const useAo = quality !== "low";
-  if (useAo || marks) {
-    const targets = mrt({ output, normal: plainNormal() });
+  if (useAo) {
+    const targets = mrt({ output, normal: vec4(packNormalToRGB(normalView), 1) });
     (targets as unknown as { setBlendMode(n: string, b: unknown): void }).setBlendMode(
       "normal",
       new BlendMode(MaterialBlending),
@@ -123,15 +117,7 @@ export function createPipeline(
       texture(scenePass.getTexture(name)).sample(at) as unknown as Node<"vec4">;
     const glare = f3(min(read("output").rgb, GLARE).toVar());
     const peak = f1(max(glare.r, max(glare.g, glare.b)).toVar());
-    const vivid = smoothstep(
-      0.3,
-      0.65,
-      peak.sub(min(glare.r, min(glare.g, glare.b))).div(max(peak, 0.01)),
-    );
-    const roof = marks
-      ? mix(float(GLARE), mix(float(GLINT), float(GLARE), vivid), isMachine(f1(read("normal").a)))
-      : float(GLARE);
-    return f3(glare.mul(min(1, roof.div(max(peak, 0.01)))));
+    return f3(glare.mul(min(1, float(GLARE).div(max(peak, 0.01)))));
   };
   const glow = modern
     ? new Bloom(blaze, 0.42, 0.55, BRIGHT)
@@ -145,12 +131,6 @@ export function createPipeline(
   c = c.mul(
     mix(vec3(0.985, 0.99, 1.025), vec3(1.01, 1.0, 0.985), smoothstep(0.08, 0.7, l)),
   ) as unknown as Node<"vec3">;
-  if (marks)
-    c = marks.draw(
-      c as unknown as F3,
-      scenePass.getTextureNode("normal") as unknown as TextureNode,
-      scenePass.getViewZNode().negate() as unknown as F1,
-    );
   const d = screenUV.sub(vec2(0.5, 0.5));
   const v = smoothstep(0.32, 0.86, dot(d, d).mul(2).sqrt());
   const edge = smoothstep(0.62, 1.05, dot(d, d).mul(2).sqrt()).mul(clamp(hurt, 0, 1));
@@ -196,17 +176,11 @@ export function createPipeline(
   const main = show(f3(c), framed);
   held.push(glow);
   const lay = ({ rough, even, near, far }: Show): RenderPipeline => {
-    fit(camera, renderer.getDrawingBufferSize(size).y);
+    renderer.getDrawingBufferSize(size);
     rough.draw();
     if (!lost.value) return near;
     even.draw();
     return far;
-  };
-  const ready = (s: Show): void => {
-    lay(s);
-    s.even.draw();
-    s.far.render();
-    s.near.render();
   };
   return {
     get scale() {
@@ -216,9 +190,6 @@ export function createPipeline(
       lost.value = (1 - to) * RESTORE;
     },
     render: () => lay(main).render(),
-    warm: () => ready(main),
-    glance: () => scenePass.updateBefore({ renderer } as unknown as NodeFrame),
-    prepare: () => scenePass.compileAsync(renderer),
     hurt: hurt as unknown as { value: number },
     dispose: () => held.forEach((h) => h.dispose()),
   };

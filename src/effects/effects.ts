@@ -220,33 +220,44 @@ export class Effects {
     }
   }
 
-  glass({ x, y, z, dirX = 0, dirY = 0, dirZ = 0, spread = 1, speed, count, size }: Burst): void {
-    const dice = this.#dice;
+  #throw(
+    { dirX = 0, dirY = 0, dirZ = 0, spread = 1, speed, count }: Burst,
+    [slow, swift, loft]: V,
+    each: (out: V, way: V) => void,
+  ): void {
     for (let i = 0; i < count; i++) {
-      const [dx, dy, dz] = dice.way();
-      const k = speed * dice.roll(0.25, 1);
-      this.#chunks.add(
-        CHUNK.pane,
-        [x + dx * 3, Math.max(0.5, y + dy * 4), z + dz * 3],
-        [(dirX + dx * spread) * k, (dirY + dy * spread * 0.7) * k, (dirZ + dz * spread) * k],
-        size * dice.roll(0.25, 0.8),
-        dice.roll(3, 7),
+      const [x, y, z] = this.#dice.way();
+      const k = speed * this.#dice.roll(slow, swift);
+      each(
+        [x, y, z],
+        [(dirX + x * spread) * k, (dirY + y * spread * loft) * k, (dirZ + z * spread) * k],
       );
     }
   }
 
-  sparks({ x, y, z, dirX = 0, dirY = 0, dirZ = 0, spread = 1, speed, count, size }: Burst): void {
-    const dice = this.#dice;
-    for (let i = 0; i < count; i++) {
-      const [dx, dy, dz] = dice.way();
-      const k = speed * dice.roll(0.2, 1.15);
+  glass(burst: Burst): void {
+    const { x, y, z, size } = burst;
+    this.#throw(burst, [0.25, 1, 0.7], ([dx, dy, dz], way) => {
+      this.#chunks.add(
+        CHUNK.pane,
+        [x + dx * 3, Math.max(0.5, y + dy * 4), z + dz * 3],
+        way,
+        size * this.#dice.roll(0.25, 0.8),
+        this.#dice.roll(3, 7),
+      );
+    });
+  }
+
+  sparks(burst: Burst): void {
+    const { x, y, z, size } = burst;
+    this.#throw(burst, [0.2, 1.15, 1], ([dx, dy, dz], way) => {
       this.#glints.spark({
         at: [x + dx * 0.4, y + dy * 0.4, z + dz * 0.4],
-        way: [(dirX + dx * spread) * k, (dirY + dy * spread) * k, (dirZ + dz * spread) * k],
-        size: size * dice.roll(0.05, 0.12),
-        secs: dice.roll(0.35, 1.5),
+        way,
+        size: size * this.#dice.roll(0.05, 0.12),
+        secs: this.#dice.roll(0.35, 1.5),
       });
-    }
+    });
   }
 
   fire({ x, y, z, size, secs = 1.4 }: Blaze): void {

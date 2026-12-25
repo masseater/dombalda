@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { launch, serve } from "#/darkroom/index.ts";
+import { arrive, launch, leafOf, serve } from "#/darkroom/index.ts";
 
 const { values, positionals: names } = parseArgs({
   allowPositionals: true,
@@ -33,15 +33,8 @@ const ages = values.ages.split(",").map(Number);
 rmSync(values.out, { recursive: true, force: true });
 
 for (const hour of values.hours.split(",")) {
-  const page = await browser.newPage({ viewport: { width, height } });
-  page.on("console", (message) => {
-    if (message.type() !== "debug" && message.type() !== "info") console.log(message.text());
-  });
-  page.on("pageerror", (error) => {
-    console.log(error.stack ?? error.message);
-  });
-  await page.goto(served.url + "fx.html");
-  await page.waitForFunction(() => "openBooth" in window);
+  const page = await leafOf(browser, { viewport: { width, height } });
+  await arrive(page, served.url + "fx.html", "openBooth");
   await page.evaluate(
     async (show) => {
       await (window as unknown as Page).openBooth(show);

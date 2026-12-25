@@ -21,12 +21,6 @@ export class Pendulum {
     this.#placed = false;
   }
 
-  kick(x: number, y: number, z: number): void {
-    this.#way.x += x;
-    this.#way.y += y;
-    this.#way.z += z;
-  }
-
   step(hook: Vector3, { long, round, pull, drag }: Hang, secs: number): Vector3 {
     const { at } = this;
     if (!this.#placed) {

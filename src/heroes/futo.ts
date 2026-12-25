@@ -1,4 +1,20 @@
-import type { Kit } from "#/rules/index.ts";
+import type { Kit, Move } from "#/rules/index.ts";
+
+const fist = (name: string, recover: number): Move => ({
+  name,
+  cool: 0.06,
+  windup: 0.2,
+  recover,
+  pace: 0.25,
+  aim: "ahead",
+  reach: 20,
+  lunge: 16,
+  area: { form: "fan", size: 22, wide: 0.95 },
+  uses: ["poke"],
+  release(verbs, by) {
+    verbs.strike(by, this.area!, { harm: 48 });
+  },
+});
 
 export const FUTO: Kit = {
   hero: "futo",
@@ -8,36 +24,8 @@ export const FUTO: Kit = {
   scrap: "futo",
   body: { pace: 41, high: 27, wide: 26 },
   attack: [
-    {
-      name: "右",
-      cool: 0.06,
-      windup: 0.2,
-      recover: 0.24,
-      pace: 0.25,
-      aim: "ahead",
-      reach: 20,
-      lunge: 16,
-      area: { form: "fan", size: 22, wide: 0.95 },
-      uses: ["poke"],
-      release(verbs, by) {
-        verbs.strike(by, this.area!, { harm: 48 });
-      },
-    },
-    {
-      name: "左",
-      cool: 0.06,
-      windup: 0.2,
-      recover: 0.26,
-      pace: 0.25,
-      aim: "ahead",
-      reach: 20,
-      lunge: 16,
-      area: { form: "fan", size: 22, wide: 0.95 },
-      uses: ["poke"],
-      release(verbs, by) {
-        verbs.strike(by, this.area!, { harm: 48 });
-      },
-    },
+    fist("右", 0.24),
+    fist("左", 0.26),
     {
       name: "両腕",
       cool: 0.2,

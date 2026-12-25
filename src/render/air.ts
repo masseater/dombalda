@@ -8,11 +8,10 @@ import {
   positionWorld,
   smoothstep,
   uniform,
-  vec3,
   vec4,
 } from "three/tsl";
-import { Color, Vector3, type Node, type NodeBuilder, type NodeMaterial } from "three/webgpu";
-import { either3, f1, f3, type F1, type F3, type F4 } from "./node.ts";
+import { Color, Vector3, type Node } from "three/webgpu";
+import { f1, f3, type F1, type F3 } from "./node.ts";
 
 export type V = [number, number, number];
 
@@ -35,7 +34,6 @@ export const lin = (hex: number): V => {
   return [c.r, c.g, c.b];
 };
 
-const vec = (v: V): Vector3 => new Vector3(...v);
 const blank = () => uniform(new Vector3());
 const HALF = Math.sqrt(Math.LN2);
 const DEEPEST = 0.8;
@@ -103,56 +101,3 @@ class Air {
 }
 
 export const air = new Air();
-
-export const HAZY = 0.4;
-export function pierce(m: NodeMaterial, share: number): void {
-  const thick = m.setupFog.bind(m) as (b: NodeBuilder, out: Node) => Node;
-  m.setupFog = ((b: NodeBuilder, out: Node) =>
-    mix(out as F4, thick(b, out) as F4, share)) as unknown as typeof m.setupFog;
-}
-
-const OWN = lin(0x12c2ea);
-const FOE = lin(0xff2347);
-
-export class Sides {
-  private readonly first = uniform(vec(OWN));
-  private readonly second = uniform(vec(FOE));
-  private own = 0;
-
-  face(team: number): void {
-    this.own = team;
-    this.first.value.set(...(team === 0 ? OWN : FOE));
-    this.second.value.set(...(team === 0 ? FOE : OWN));
-  }
-
-  rgb(team: number): V {
-    return team === this.own ? OWN : FOE;
-  }
-
-  tone(team: number, k = 1, white = 0): V {
-    return [-1 - team, k, white];
-  }
-
-  read(c: F3): F3 {
-    const team = either3(c.x.greaterThan(-1.5), this.first, this.second);
-    return either3(c.x.lessThan(0), mix(team, vec3(1, 0.94, 0.82), c.z).mul(c.y), c);
-  }
-}
-
-export function flame(t: F1): F3 {
-  const p = t.mul(t).mul(t).mul(9);
-  const glow = smoothstep(0.2, 0.52, t);
-  return f3(
-    vec3(
-      p.add(glow.mul(0.82)),
-      p
-        .mul(0.6)
-        .mul(smoothstep(0.15, 0.75, t))
-        .add(glow.mul(0.2)),
-      p
-        .mul(0.3)
-        .mul(smoothstep(0.45, 1, t))
-        .add(glow.mul(0.012)),
-    ),
-  );
-}

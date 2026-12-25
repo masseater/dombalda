@@ -1,9 +1,7 @@
-export { drawAhead, finishDraws, sketch } from "./ahead.ts";
-export { air, HAZY, Sides, flame, lin, pierce, type SkyLook, type V } from "./air.ts";
+export { drawAhead, finishDraws } from "./ahead.ts";
+export { air, lin, type SkyLook, type V } from "./air.ts";
 export { bake } from "./bake.ts";
-export { Batch, billboard, elapse, shining, silent } from "./batch.ts";
-export { GUEST, HIDDEN, Marks, ghostMaterial, stamped, type Pen } from "./contour.ts";
-export { density, fit } from "./density.ts";
+export { Batch, billboard, shining } from "./batch.ts";
 export { grainTexture } from "./grain.ts";
 export { lamps } from "./lamps.ts";
 export {
@@ -19,4 +17,5 @@ export {
   type F3,
   type F4,
 } from "./node.ts";
+export { gazeAt, rendererOn, type Gaze } from "./studio.ts";
 export { createPipeline, type Quality, type ViewPipeline } from "./pipeline.ts";

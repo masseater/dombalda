@@ -9,11 +9,6 @@ import { Route } from "./route.ts";
 import { Scale } from "./scale.ts";
 import { Signs } from "./signs.ts";
 
-export interface View {
-  readonly turn: number;
-  above(id: number): Placed | undefined;
-}
-
 export class Hud {
   readonly root = make("div", "hud");
   readonly #route = new Route();
@@ -42,12 +37,18 @@ export class Hud {
     this.#board.hear(cues, now, you);
   }
 
-  show(now: Snapshot, me: HeroState & OwnState, view: View, secs: number): void {
+  show(
+    now: Snapshot,
+    me: HeroState & OwnState,
+    turn: number,
+    above: (id: number) => Placed | undefined,
+    secs: number,
+  ): void {
     this.#route.show(now, me.id);
     this.#scale.show(me);
     this.#signs.show(me);
-    this.#guide.show(now, me, view.turn);
-    this.#plates.show(now.heroes, me.id, (id) => view.above(id));
+    this.#guide.show(now, me, turn);
+    this.#plates.show(now.heroes, me.id, above);
     this.#board.step(secs);
     mark(this.root, "fallen", me.out > 0);
   }

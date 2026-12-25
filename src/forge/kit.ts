@@ -3,6 +3,7 @@ import type { Label } from "#/label/index.ts";
 import type { Team } from "#/parcel/index.ts";
 import { hull } from "./hull.ts";
 import { joined, Piece } from "./piece.ts";
+import { apart, mixed, moved } from "./spots.ts";
 import type { V3 } from "./piece.ts";
 import { block, corrugated, lathe, loft, prism, tube } from "./solids.ts";
 import type { P2 } from "./solids.ts";
@@ -23,14 +24,6 @@ export interface LatticeShape {
   brace: number;
   style: "cross" | "zigzag" | "warren";
 }
-
-const add3 = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
-const mix3 = (a: V3, b: V3, s: number): V3 => [
-  a[0] + (b[0] - a[0]) * s,
-  a[1] + (b[1] - a[1]) * s,
-  a[2] + (b[2] - a[2]) * s,
-];
-const far3 = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 export class Kit {
   readonly detail: Detail;
@@ -112,7 +105,7 @@ export class Kit {
     const steps = this.fine ? bends : Math.max(2, bends >> 1);
     const path = Array.from({ length: steps + 1 }, (_, i): V3 => {
       const s = i / steps;
-      return add3(mix3(from, to, s), [0, -4 * sag * s * (1 - s), 0]);
+      return moved(mixed(from, to, s), [0, -4 * sag * s * (1 - s), 0]);
     });
     return tube(path, radius, paint, { sides: this.fine ? 6 : 3, caps: false });
   }
@@ -146,8 +139,8 @@ export class Kit {
   }
 
   bar(from: V3, to: V3, wide: number, high: number, paint: number): Piece {
-    return this.block(far3(from, to), high, wide, paint, 0.03, 0)
-      .at(far3(from, to) / 2, 0, 0)
+    return this.block(apart(from, to), high, wide, paint, 0.03, 0)
+      .at(apart(from, to) / 2, 0, 0)
       .aim(from, to);
   }
 
@@ -171,7 +164,7 @@ export class Kit {
     paint: number,
     { bays = 6, chord = 0.22, brace = 0.12, style = "zigzag" }: Partial<LatticeShape> = {},
   ): Piece {
-    const long = far3(from, to);
+    const long = apart(from, to);
     const steps = this.fine ? bays : Math.max(1, Math.round(bays / 2));
     const corner = (i: number, k: number): V3 => {
       const [y = 0, z = 0] = [
@@ -197,7 +190,7 @@ export class Kit {
   }
 
   #stick(a: V3, b: V3, wide: number, paint: number): Piece {
-    const long = far3(a, b);
+    const long = apart(a, b);
     return block([long, wide, wide], paint, 0, 0)
       .at(long / 2, 0, 0)
       .aim(a, b);

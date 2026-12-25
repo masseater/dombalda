@@ -1,2 +1,2 @@
-export { drawSheet, layout, lettered, LETTERS } from "./sheet.ts";
-export type { Label, Letters, Mark, Sheet } from "./sheet.ts";
+export { drawSheet, layout, lettered } from "./sheet.ts";
+export type { Label, Mark, Sheet } from "./sheet.ts";

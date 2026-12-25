@@ -20,7 +20,6 @@ const NOTE = struct({
   early: fixed(1),
 });
 export type Note = TypeOf<typeof NOTE>;
-const UNNOTED: Note = { round: 0, echo: 0, kept: 0xff, missed: 0, settled: 0xff, early: 0 };
 
 const HEAD = struct({ seat: u8, tick: u32, at: u32, back: u8 });
 export const FRAME = [NOTE.form, HEAD.form];
@@ -87,10 +86,6 @@ export class Feed {
     now.write(out, base ?? blank, seat);
     this.#writeCues(base ? heard : since, now.tick);
     return out.done();
-  }
-
-  whole(seat: number): Parcel {
-    return this.pack(seat, UNNOTED, 0, this.#ring.newest - 1);
   }
 }
 

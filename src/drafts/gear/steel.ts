@@ -1,20 +1,8 @@
 import { Matrix4, Vector3 } from "three";
-import { joined, Piece } from "#/forge/index.ts";
+import { apart, joined, mixed, moved, Piece } from "#/forge/index.ts";
 import type { Blueprint, Kit, P2, V3 } from "#/forge/index.ts";
 
 type Bits = readonly (Piece | null | false | undefined)[];
-
-export const mixed = (a: V3, b: V3, s: number): V3 => [
-  a[0] + (b[0] - a[0]) * s,
-  a[1] + (b[1] - a[1]) * s,
-  a[2] + (b[2] - a[2]) * s,
-];
-export const apart = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-export const moved = (a: V3, b: V3, by = 1): V3 => [
-  a[0] + b[0] * by,
-  a[1] + b[1] * by,
-  a[2] + b[2] * by,
-];
 
 export const RING = [
   [1, 1],

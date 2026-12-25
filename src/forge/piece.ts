@@ -119,11 +119,6 @@ export class Piece {
     return this;
   }
 
-  shade(tone: number): this {
-    this.tone.fill(tone);
-    return this;
-  }
-
   copy(): Piece {
     return new Piece().add(this);
   }

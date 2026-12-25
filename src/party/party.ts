@@ -125,10 +125,6 @@ export class Party {
     return party;
   }
 
-  get code(): string | undefined {
-    return this.#code;
-  }
-
   get hosting(): boolean {
     return this.#house !== undefined;
   }

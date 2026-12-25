@@ -4,7 +4,6 @@ import {
   BODY,
   EDGE,
   KEY,
-  LOTS,
   lotsNear,
   MASS,
   nearestIn,
@@ -235,5 +234,3 @@ function move(body: Body, intent: Intent, ground: Ground, verbs: BodyVerbs): voi
   }
   settleOut(ground, body, verbs);
 }
-
-export const lotOf = (id: number): Lot => LOTS[id]!;

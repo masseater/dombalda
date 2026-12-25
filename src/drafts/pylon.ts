@@ -1,22 +1,9 @@
-import { Blueprint, joined, Piece } from "#/forge/index.ts";
+import { apart, Blueprint, joined, mixed, moved, Piece } from "#/forge/index.ts";
 import type { Draft, Kit, P2, V3 } from "#/forge/index.ts";
 import type { Label } from "#/label/index.ts";
 import { beacon, insulator } from "./gear/radio.ts";
 import { stripes } from "./gear/signs.ts";
-import {
-  apart,
-  beam,
-  cornersOf,
-  FACES,
-  Frame,
-  gusset,
-  mixed,
-  moved,
-  pipe,
-  RING,
-  strap,
-  strut,
-} from "./gear/steel.ts";
+import { beam, cornersOf, FACES, Frame, gusset, pipe, RING, strap, strut } from "./gear/steel.ts";
 
 const LEVELS = [
   [0.9, 4.7],

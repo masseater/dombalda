@@ -67,26 +67,6 @@ export function gap(ax: number, az: number, bx: number, bz: number): number {
   return Math.sqrt(dx * dx + dz * dz);
 }
 
-export function sampled(cells: Float32Array, wide: number, x: number, y: number): number {
-  const fx = clamp(x, 0, wide - 1.001);
-  const fy = clamp(y, 0, wide - 1.001);
-  const ix = Math.floor(fx);
-  const iy = Math.floor(fy);
-  const sx = fx - ix;
-  const sy = fy - iy;
-  const at = iy * wide + ix;
-  return (
-    (cells[at]! * (1 - sx) + cells[at + 1]! * sx) * (1 - sy) +
-    (cells[at + wide]! * (1 - sx) + cells[at + wide + 1]! * sx) * sy
-  );
-}
-
 export function chase(from: number, to: number, rate: number, secs: number): number {
   return to + (from - to) * Math.exp(-rate * secs);
-}
-
-export function cubeRoot(value: number): number {
-  let root = value > 1 ? value / 2 : 1;
-  for (let round = 0; round < 24; round++) root = (2 * root + value / (root * root)) / 3;
-  return root;
 }

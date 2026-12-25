@@ -1,6 +1,6 @@
 import { Vector3 } from "three/webgpu";
 import { clamp, ease, mix, mixTurn } from "#/math.ts";
-import type { Walker } from "./feet.ts";
+import type { Walker } from "./stride.ts";
 
 export interface Paw {
   readonly name: string;

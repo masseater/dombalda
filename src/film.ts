@@ -66,7 +66,13 @@ class Film {
     const { was, now } = this.#match;
     const { prey } = now.heroes[this.#you]!;
     this.stage.show({ was, now, share: this.#share }, secs, this.#you, prey < 16 ? prey : null);
-    this.#hud?.show(now, now.heroes[this.#you]! as HeroState & OwnState, this.stage, secs);
+    this.#hud?.show(
+      now,
+      now.heroes[this.#you]! as HeroState & OwnState,
+      this.stage.chase.turn,
+      (id) => this.stage.above(id),
+      secs,
+    );
   }
 
   async seek(tick: number): Promise<object> {

@@ -1,2 +1,2 @@
-export { Match, still } from "./match.ts";
-export type { Card, Drive, Trial } from "./match.ts";
+export { Match } from "./match.ts";
+export type { Card, Trial } from "./match.ts";

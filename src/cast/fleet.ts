@@ -174,12 +174,6 @@ export class Fleet {
     return { mesh, shape, rows, count: 0 };
   }
 
-  bone(name: string): number {
-    const at = this.head.joints.findIndex((joint) => joint.name === name);
-    if (at < 0) throw new Error(`${this.head.id} に関節 ${name} がない`);
-    return at;
-  }
-
   show(row: number, seen: boolean): void {
     if ((this.#shown[row] === 1) === seen) return;
     this.#shown[row] = seen ? 1 : 0;
@@ -191,11 +185,6 @@ export class Fleet {
     const { seed = (row * 0.618034) % 1 } = tinge;
     const { r, g, b } = new Color(color);
     this.#cells.set([r, g, b, crush, damage, bright, foe ? 1 : 0, seed], row * this.#wide * 4);
-    this.#stale = true;
-  }
-
-  crush(row: number, by: number): void {
-    this.#cells[row * this.#wide * 4 + 3] = by;
     this.#stale = true;
   }
 

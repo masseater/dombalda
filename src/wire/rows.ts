@@ -104,10 +104,6 @@ export class Rows<T extends { id: number }> {
     return this.#row.unpack(this.#cells, n * this.#row.size, into);
   }
 
-  part(n: number, place: number): number {
-    return this.#row.part(this.#cells, n * this.#row.size, place) as number;
-  }
-
   fill(items: readonly T[]): void {
     this.#count = Math.min(MOST, items.length);
     this.#fit(this.#count);

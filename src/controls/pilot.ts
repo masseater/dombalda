@@ -9,8 +9,8 @@ import type { Drag } from "./touch.ts";
 
 export type Device = "desk" | "touch" | "pad";
 
-export interface View {
-  readonly turn: number;
+interface View {
+  turning(): number;
   swing(turn: number, tilt: number, hold: number): void;
 }
 
@@ -64,14 +64,9 @@ export class Pilot {
     if (x || y || (device === "desk" && this.#desk.locked)) this.#view.swing(x, y, HOLD[device]);
   }
 
-  drop(): void {
-    this.#desk.drop();
-    this.touch.drop();
-  }
-
   #world(way: Drag): { x: number; z: number } {
-    const cos = Math.cos(this.#view.turn);
-    const sin = Math.sin(this.#view.turn);
+    const turn = this.#view.turning();
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     return { x: way.y * cos - way.x * sin, z: way.y * sin + way.x * cos };
   }
 
@@ -132,7 +127,7 @@ export class Pilot {
     for (const slot of slots) intent.keys |= KEY[slot];
     const steady = device === "pad" || this.#desk.locked;
     const slot = [...slots].find((each) => each !== "attack") ?? "attack";
-    const { turn } = this.#view;
+    const turn = this.#view.turning();
     const move = actionOf(this.#me.hero, slot, this.#me.step);
     const aimed = steady
       ? (this.#nearest(move.reach + LEAN, turn) ?? { face: turn, reach: move.reach * 0.7 })

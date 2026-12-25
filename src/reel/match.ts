@@ -1,5 +1,5 @@
 import { Brain } from "#/brains/index.ts";
-import { DAY, idle, KEY } from "#/rules/index.ts";
+import { idle, KEY } from "#/rules/index.ts";
 import type { Cue, HeroId, Intent, Side, Slot, Snapshot, TemperId } from "#/rules/index.ts";
 import { Bout } from "#/sim/index.ts";
 
@@ -114,9 +114,5 @@ export class Match {
     this.#bout.step(this.#think(world, world.tick));
     this.now = still(world);
     return this.now.cues;
-  }
-
-  get over(): boolean {
-    return this.now.flow.phase === "over" || this.now.flow.clock > DAY.end + 30;
   }
 }

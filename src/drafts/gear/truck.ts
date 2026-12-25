@@ -1,6 +1,6 @@
 import { joined, Piece } from "#/forge/index.ts";
 import type { Kit, P2, V3 } from "#/forge/index.ts";
-import { beam, pipe, RING } from "./steel.ts";
+import { beam, pipe } from "./steel.ts";
 
 export interface TruckPaints {
   first: number;
@@ -200,13 +200,4 @@ export function lump(k: Kit, radius: number, paint: number, seed: number): Piece
   return k
     .turn(line, paint, { sides: k.fine ? 6 : 8, smooth: 20 })
     .turn(seed * 47, seed * 81, seed * 23);
-}
-
-export function posts(k: Kit, half: P2, y: P2, x: number, thick: number, paint: number): Piece {
-  const [hx, hz] = half;
-  return joined(
-    ...RING.map(([u, v]) =>
-      box(k, [thick, y[1] - y[0], thick], [x + u * hx, (y[0] + y[1]) / 2, v * hz], paint, 0.02),
-    ),
-  );
 }

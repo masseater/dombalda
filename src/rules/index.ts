@@ -1,5 +1,5 @@
 export { DAY, hourAt, HOMES, POSTS_AT } from "./arena.ts";
-export type { Dot, PostSpot } from "./arena.ts";
+export type { PostSpot } from "./arena.ts";
 export { CUE } from "./cues.ts";
 export type { Cue } from "./cues.ts";
 export { diceOf } from "./dice.ts";
@@ -12,8 +12,6 @@ export type {
   Blow,
   Fighter,
   Fling,
-  Grab,
-  Hook,
   Hop,
   Kit,
   Move,
@@ -39,8 +37,6 @@ export {
 } from "./names.ts";
 export type {
   Act,
-  Call,
-  Camp,
   HeroId,
   MobKind,
   Phase,
@@ -49,7 +45,6 @@ export type {
   Side,
   Slot,
   TemperId,
-  ZoneKind,
 } from "./names.ts";
 export { FLOW, HERO, MOB, OWN, POST, SCRAP, TALLY, ZONE } from "./state.ts";
 export type {

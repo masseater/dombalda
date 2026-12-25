@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { launch, serve } from "#/darkroom/index.ts";
+import { arrive, launch, leafOf, serve } from "#/darkroom/index.ts";
 import { FRAMES, PLANES, spread, type BookName } from "#/smoke/index.ts";
 
 interface Page {
@@ -40,15 +40,8 @@ mkdirSync(values.out, { recursive: true });
 const served = await serve();
 const browser = await launch();
 for (const name of positionals as BookName[]) {
-  const page = await browser.newPage();
-  page.on("console", (message) => {
-    if (message.type() !== "info") console.log(message.text());
-  });
-  page.on("pageerror", (error) => {
-    console.log(error.stack ?? error.message);
-  });
-  await page.goto(served.url + "kiln.html");
-  await page.waitForFunction(() => "openKiln" in window);
+  const page = await leafOf(browser);
+  await arrive(page, served.url + "kiln.html", "openKiln");
   await page.evaluate(
     async ([book, n, size]) => {
       await (window as unknown as Page).openKiln(book, n, size);

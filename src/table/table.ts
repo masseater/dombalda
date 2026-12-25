@@ -192,10 +192,6 @@ export class Table {
     if (hero) hero.human = human;
   }
 
-  watch(id: number, link: Link): Ear {
-    return this.#linked(this.#chairs[id]!, link);
-  }
-
   #linked(chair: Chair, link: Link): Ear {
     chair.line?.link.close();
     const line: Line = {

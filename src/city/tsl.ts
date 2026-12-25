@@ -5,7 +5,6 @@ import {
   dFdx,
   dFdy,
   float,
-  floor,
   fract,
   hash,
   max,
@@ -62,11 +61,6 @@ export const dice1 = (a: Num, b: Num = 0, c: Num = 0): F1 =>
       ),
     ),
   );
-
-export const cellOf = (at: F2, size: Num): F1 => {
-  const cell = floor(at.div(size));
-  return f1(cell.x.add(cell.y.mul(173)).add(4000));
-};
 
 export interface Grain {
   read: (at: F2, scale: readonly [number, number], shift?: Num) => F4;

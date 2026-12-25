@@ -107,21 +107,6 @@ const diamond: Design = {
   },
 };
 
-export const MARK = {
-  stop: 0,
-  ahead: 1,
-  left: 2,
-  right: 3,
-  aheadLeft: 4,
-  speed: 5,
-  diamond: 6,
-  lid: 7,
-  drain: 8,
-  slow: 9,
-  station: 10,
-} as const;
-export type MarkName = keyof typeof MARK;
-
 export const MARKS: Designs = [
   tall("止まれ"),
   arrow(stem(0.3), HEAD),

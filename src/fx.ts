@@ -3,17 +3,15 @@ import {
   CapsuleGeometry,
   Mesh,
   MeshStandardNodeMaterial,
-  NeutralToneMapping,
-  PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
   Vector3,
-  WebGPURenderer,
 } from "three/webgpu";
+import type { WebGPURenderer } from "three/webgpu";
 import { Effects } from "#/effects/index.ts";
-import { createPipeline, finishDraws } from "#/render/index.ts";
-import type { Quality, ViewPipeline } from "#/render/index.ts";
+import { createPipeline, finishDraws, gazeAt, rendererOn } from "#/render/index.ts";
+import type { Gaze, Quality, ViewPipeline } from "#/render/index.ts";
 import { Daylight } from "#/sky/index.ts";
 import type { Hour } from "#/sky/index.ts";
 
@@ -24,12 +22,8 @@ interface Show {
   quality: Quality;
 }
 
-interface Gaze {
-  turn: number;
-  tilt: number;
-  far: number;
+interface Spot extends Gaze {
   high: number;
-  wide: number;
 }
 
 type Trick = (effects: Effects, age: number) => void;
@@ -160,17 +154,8 @@ class Booth {
     this.#view = createPipeline(renderer, scene, this.#camera, show.quality);
   }
 
-  aim({ turn, tilt, far, high, wide }: Gaze): void {
-    const [a, e] = [(turn * Math.PI) / 180, (tilt * Math.PI) / 180];
-    const heart = new Vector3(0, high, 0);
-    this.#camera.fov = wide;
-    this.#camera.position
-      .set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e))
-      .multiplyScalar(far)
-      .add(heart);
-    this.#camera.lookAt(heart);
-    this.#camera.updateProjectionMatrix();
-    this.#camera.updateMatrixWorld();
+  aim({ high, ...gaze }: Spot): void {
+    gazeAt(new Vector3(0, high, 0), this.#camera, gaze);
   }
 
   play(name: string): void {
@@ -203,13 +188,8 @@ class Booth {
 }
 
 async function open(show: Show): Promise<void> {
-  const canvas = document.querySelector("canvas")!;
-  const renderer = new WebGPURenderer({ canvas, antialias: false });
-  renderer.toneMapping = NeutralToneMapping;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
-  renderer.setSize(show.width, show.height);
-  await renderer.init();
+  const size = [show.width, show.height] as const;
+  const renderer = await rendererOn(document.querySelector("canvas")!, size);
   const scene = new Scene();
   new Daylight(renderer, scene, 120, show.hour);
   const effects = await Effects.open(renderer, show.quality);
