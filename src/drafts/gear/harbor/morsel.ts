@@ -30,7 +30,7 @@ const STUB: readonly P2[] = [
 const RUN = { long: 5.1, middle: -0.35, front: 1.78 };
 
 function wall(k: Kit, long: number): Piece {
-  const tile = k.paint({ color: 0xa8957c, rough: 0.72 });
+  const tile = k.paint({ color: 0x96694f, rough: 0.72 });
   const glass = k.paint({ color: 0x1b262b, rough: 0.14 });
   const sash = k.paint({ color: 0xb9bdb9, rough: 0.45, metal: 0.5 });
   const piers = k.fine ? [-0.5, -0.17, 0.17, 0.5] : [-0.5, 0.5];
@@ -48,7 +48,7 @@ function wall(k: Kit, long: number): Piece {
 
 export function morsel(k: Kit): Piece {
   const concrete = k.paint({ color: 0x9a958a, rough: 0.96 });
-  const tile = k.paint({ color: 0xa8957c, rough: 0.72 });
+  const tile = k.paint({ color: 0x96694f, rough: 0.72 });
   const rust = k.paint({ color: 0x74462e, rough: 0.9 });
   const wire = k.paint({ color: 0x1a1a1b, rough: 0.8 });
   const floor = (y: number) =>

@@ -107,6 +107,20 @@ const ROWS: readonly Row[] = [
   { bone: "high", x: -5.2, y: 19.4, pitch: -40, kinds: ["fan", "shut", "fan"] },
 ];
 const BURIED: V3 = [0, -12, -20];
+const HOARD: readonly { firm: FirmName; serial: number; long: number }[] = [
+  { firm: "futo", serial: 481101, long: LONG.stout },
+  { firm: "oki", serial: 331822, long: LONG.stout },
+  { firm: "oki", serial: 331407, long: LONG.stout },
+  { firm: "futo", serial: 481655, long: LONG.stout },
+  { firm: "mute", serial: 481230, long: LONG.twenty },
+  { firm: "futo", serial: 481912, long: LONG.stout },
+  { firm: "oki", serial: 331118, long: LONG.stout },
+  { firm: "still", serial: 331560, long: LONG.twenty },
+  { firm: "futo", serial: 481344, long: LONG.stout },
+  { firm: "oki", serial: 331733, long: LONG.stout },
+  { firm: "still", serial: 331049, long: LONG.twenty },
+  { firm: "mute", serial: 481877, long: LONG.twenty },
+];
 const SPREAD = 7;
 const PITCH = 2.52;
 
@@ -265,6 +279,10 @@ const draft: Draft = (k) => {
 
   joint("morsel", "root", BURIED);
   b.put("morsel", morsel(k));
+  HOARD.forEach(({ firm, serial, long }, i) => {
+    joint("hoard" + i, "root", [0, -12 - (i % 2) * 5, (Math.floor(i / 2) - 2) * 5]);
+    b.put("hoard" + i, container(k, { long, ...dressed(k, firm, long, serial) }));
+  });
 
   b.stage("sleeve0R").stage("sleeve0L").stage("latR", "cap1L").stage("latL", "cap0R");
   b.stage("sleeve1R", "sleeve1L").stage("low", "mid", "pecs").stage("sleeve2R", "pack");

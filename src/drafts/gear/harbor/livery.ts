@@ -245,7 +245,7 @@ export function dressed(
   return {
     paint: firm.paint(k),
     roofMarks: [
-      say(code, roof / 2, 1.1, roof / 10.5, LATIN),
+      say(code, roof / 2, 1.14, roof / 15, LATIN),
       { rect: [0, 0, 1.6, 0.5], fill: "#e6e2d6" },
       { rect: [roof - 1.6, 0, 1.6, 0.5], fill: "#e6e2d6" },
       stripe(0.5),

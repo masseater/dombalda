@@ -14,9 +14,12 @@ import {
 import type { Hang, Key, Limb, Paces, Paw, Plant, Rig } from "#/cast/index.ts";
 import type { Effects } from "#/effects/index.ts";
 import { chase, clamp, ease, mix, TAU, wrapTurn } from "#/math.ts";
+import { actionOf } from "#/heroes/index.ts";
 import { lotsNear, MARK, nearestIn } from "#/rules/index.ts";
 import type { Act, Lot } from "#/rules/index.ts";
 import { beatOf } from "./beat.ts";
+import { Hoard } from "./hoard.ts";
+import type { Hoarding } from "./hoard.ts";
 import type { Motion, Mover } from "./motion.ts";
 import { inward, outward } from "./space.ts";
 import type { Stance } from "./stance.ts";
@@ -52,6 +55,7 @@ const CALM = {
   fx: 0,
   fy: 0,
   fw: 0,
+  fs: 0,
   burst: 0,
   crate: 0,
 };
@@ -143,38 +147,40 @@ const GRAB: Moves = {
 };
 
 const CRUSH: Moves = {
-  surge: "0:0 0.7:-1.5:out 1:1:in 1.2:0 1.9:0 2:2 2.4:2.4 3:0",
-  sink: "0:0 0.7:-4.4:out 0.86:-4.7 1:1.5:in 1.2:0 1.9:0 2:-2:in 2.16:-3.8:out 2.5:-3.2 3:0",
-  pitch: "0:0 0.7:-10:out 1:26:in 1.4:34:out 1.72:26 2:-14:in 2.16:-19:out 2.5:-14 3:0",
-  bend: "0:0 0.7:-8:out 1:12:in 1.45:18 1.72:14 2:-12:in 2.16:-16:out 3:0",
-  nod: "0:0 0.7:-8 1.4:14 2:4 3:0",
-  gape: "0:0 0.7:10 1.2:42:out 1.9:42 2.2:10 2.6:26 3:0",
-  rx: "0:7.4 0.7:6 1:8:in 1.3:2:out 1.75:-5 2:12:in 2.6:12 3:8",
-  ry: "0:5 0.7:5 1:14:in 1.3:31:out 1.78:33 2:5:in 3:5",
-  rz: "0:9 0.7:10.5 1:12 1.3:13.5:out 1.78:5 2:4.6 2.6:5 3:8.4",
-  rw: "0:0 0.86:0 1:1 2.6:1 3:0",
-  rf: "0:0 0.9:0 1.1:1 1.96:1 2:0.2 3:0",
-  re: "0:0 1.2:0.8 2:0.8 3:0",
-  fx: "1:0 1.2:-3:out 1.6:1.5 2:1",
-  fy: "1:0 1.2:-1.5:out 1.6:3 2:0",
-  burst: "1:0 1.12:0.12:in 1.55:1:out 1.8:0.92 2:0:in 2.06:-0.05:out 2.3:0",
+  surge: "0:0 0.36:-1.6:out 0.8:-0.6 1:1.6:in 1.25:0 1.85:0 2:2:in 2.5:2.4 3:0",
+  sink: "0:0 0.36:-2:out 0.84:-5:out 1:2:in 1.25:0 1.85:0 2:-2.4:in 2.14:-4.2:out 2.5:-3.6 3:0",
+  pitch: "0:0 0.36:15:out 0.84:-4 1:26:in 1.45:40:out 1.74:34 2:-14:in 2.14:-20:out 2.5:-15 3:0",
+  bend: "0:0 0.36:9:out 0.84:-5 1:12:in 1.5:27 1.76:24 2:-13:in 2.14:-17:out 2.6:-9 3:0",
+  nod: "0:0 0.36:20:out 0.84:10 1.3:18 1.7:-8 2:4 2.5:-4 3:0",
+  gape: "0:0 0.3:48:out 0.84:44 1.2:30 1.7:48:out 2:14:in 2.6:26 3:0",
+  rx: "0:7.8 0.36:2.4:out 0.84:3.4 1:9:in 1.35:3:out 1.74:-6 2:13:in 2.5:12.6 2.75:10 3:7.8",
+  ry: "0:5 0.36:13.5:out 0.84:8.5 1:14:in 1.35:31:out 1.74:33 2:5:in 2.5:5 2.75:9:out 3:5",
+  rz: "0:10 0.36:17.4:out 0.84:15.4 1:13.5:in 1.35:14:out 1.74:9 2:7.6:in 2.5:8 2.75:11 3:10",
+  rw: "0:0 0.1:1 2.8:1 3:0",
+  rf: "0:0 0.3:0.9 0.84:0.6 1.1:1 1.96:1 2:0.2 3:0",
+  re: "0:0 0.36:1 1.2:0.9 2:0.9 3:0",
+  rg: "0:0 0.36:0.8 0.9:0.1 3:0",
+  fx: "1:0 1.2:-5:out 1.55:-8 1.78:-7.4 2:2:in 3:0",
+  fy: "1:0 1.2:-2:out 1.55:2.6 1.78:3.4 2:0:in",
+  fs: "1:0 1.24:0.4 1.6:0.62 1.84:0.5 2:0",
+  burst: "0.9:0 1.3:0.16:out 1.7:0.2 2:0:in 2.06:-0.05:out 2.3:0",
 };
 
 const EAT: Moves = {
   surge: "0:0 0.45:-2.2:out 1:3.2:in 1.14:2.4 1.5:-4.8:out 1.9:-4 2.5:-1.5 3:0",
-  sink: "0:0 0.45:-2:out 1:-0.6:in 1.14:-2.4 1.5:0.6:out 2:1.2 2.4:0 3:0",
-  pitch: "0:0 0.45:-4:out 1:7:in 1.14:2 1.5:27:out 2:24 2.4:17 3:3",
-  bend: "0:0 0.45:-5 1:4:in 1.5:10:out 2:6 2.4:4 3:0",
+  sink: "0:0 0.45:-2:out 1:-0.6:in 1.14:-2.6 1.5:-3.6:out 2:-3.2 2.4:-1.8 3:0",
+  pitch: "0:0 0.45:-4:out 1:7:in 1.14:2 1.5:15:out 2:12 2.4:6 3:3",
+  bend: "0:0 0.45:-5 1:4:in 1.5:13:out 2:10 2.4:2 3:0",
   twist: "0:0 0.45:8 1:0 1.14:4 1.4:-9:out 2:0 3:0",
   tilt: "1:0 1.5:6:out 2:2 3:0",
-  nod: "0:0 0.45:8 1:6 1.5:14:out 1.9:18 2.3:20 2.42:2:in 2.58:22:out 2.8:-4 3:0",
+  nod: "0:0 0.45:8 1:6 1.5:30:out 1.9:40 2.3:38 2.42:4:in 2.58:22:out 2.8:-4 3:0",
   gape: "0:4 0.6:14 1:32 1.5:26 1.94:48:out 2.3:48 2.42:3:in 2.6:18 2.74:2 2.9:12 3:0",
-  rx: "0:7 0.45:3:out 1:12:in 1.5:9.6:out 1.9:8.6 2.44:13 2.7:10 3:7.8",
-  ry: "0:6 0.45:24:out 1:17:in 1.5:26:out 1.9:27.5 2.44:22 2.7:10 3:5",
+  rx: "0:7 0.45:3:out 1:12:in 1.5:11:out 1.9:10 2.44:13 2.7:10 3:7.8",
+  ry: "0:6 0.45:24:out 1:17:in 1.5:27:out 1.9:27 2.44:20 2.7:10 3:5",
   rz: "0:9 0.45:12.5:out 1:5:in 1.5:5.2:out 2:5 2.44:3 2.7:7 3:10",
   rw: "0:0 0.16:1 2.66:1 3:0",
-  rf: "0:0 0.4:0.5 0.8:0.9 1.6:0.7 2.6:0.3 3:0",
-  re: "0:0 0.45:0.9 1.5:0.8 2.6:0.6 3:0",
+  rf: "0:0 0.4:0.5 0.8:0.9 1.6:0.8 2.6:0.3 3:0",
+  re: "0:0 0.45:0.9 1.5:1 2.6:0.6 3:0",
   rg: "0:0 0.6:1:out 0.94:1 1.06:0.15:in 2.3:0.15 2.5:0.9 3:0",
 };
 
@@ -192,6 +198,7 @@ const LEAP: Moves = {
   re: "0:0 1.3:0.6 2:0.3 3:0",
   fx: "1:0 1.2:-5:out 1.65:3 2:2",
   fy: "1:0 1.2:-2.4:out 1.65:3.4 2:0.4",
+  fs: "1:0 1.24:-1:out 1.65:-0.7 2:0",
 };
 
 const THROWN: Moves = {
@@ -209,6 +216,7 @@ const THROWN: Moves = {
   fx: "0:0 0.12:6:out 0.5:9 9:9",
   fy: "0:0 0.12:3:out 0.5:4 9:4",
   fw: "0:1 9:1",
+  fs: "0:0 0.16:0.7:out 9:0.9",
 };
 
 const SAT: Moves = {
@@ -459,6 +467,7 @@ class Silverback implements Motion {
   readonly #was = new Vector3();
   readonly #pace = new Vector3();
   readonly #swings = { R: {}, L: {} };
+  readonly #hoard: Hoard;
   #wreck: Debris[] | null = null;
   #scene: Scene = "calm";
   #at = 0;
@@ -499,6 +508,7 @@ class Silverback implements Motion {
       const away = rig.place(name).at.sub(root);
       return { name, away: away.addScaledVector(along, -away.dot(along)).normalize() };
     });
+    this.#hoard = new Hoard(rig, this.#porters(), (low, high) => this.#roll(low, high));
     this.#fans = Object.keys(rig.bones)
       .filter((name) => name.startsWith("fan"))
       .map((name) => {
@@ -513,6 +523,7 @@ class Silverback implements Motion {
     this.#ease.reset();
     this.#scene = "calm";
     this.#wreck = null;
+    this.#hoard.reset();
     for (const { bob } of this.#ropes) bob.reset();
   }
 
@@ -586,6 +597,7 @@ class Silverback implements Motion {
     this.#trunk(pose, stance, secs);
     this.#limbs(pose, stance, secs);
     this.#cargo(pose, stance, secs);
+    this.#heaves(stance, secs);
     this.#hang(stance, secs);
     if (this.#scene === "dead") this.#falls(stance, secs);
     this.#breathes(stance, secs);
@@ -667,6 +679,7 @@ class Silverback implements Motion {
       this.#at = 0;
       this.#steps(windup);
       if (scene === "eat") this.#shelf = this.#ledge(stance);
+      if (scene === "ult") this.#hoard.call(stance);
     } else this.#at += secs;
     if (scene === "dead") this.#at = stance.fallen;
     else if (act !== "none" && scene in DEEDS && !(stance.marks & (MARK.flung | MARK.down)))
@@ -712,9 +725,9 @@ class Silverback implements Motion {
     const eye = inward(stance, stance.eye, new Vector3());
     const shows = ease((this.#at - 1.14) / 0.4) * (1 - ease((this.#at - 2.5) / 0.4));
     const toward = shows * (eye.x < 0 ? 1 : 0.4) * (eye.z < 0 ? 1 : -1);
-    pose.yaw += toward * 9;
-    pose.twist += toward * 24;
-    pose.look += toward * 26;
+    pose.yaw += toward * 12;
+    pose.twist += toward * 20;
+    pose.look += toward * 44;
     const low = share * clamp((13 - this.#shelf) / 6, 0, 1);
     pose.pitch -= low * 13;
     pose.sink -= low * 2.4;
@@ -988,7 +1001,10 @@ class Silverback implements Motion {
     const loose = aloft ? 1 : clamp(pose.fw, 0, 1);
     const goal = inward(stance, plant.at, new Vector3());
     goal.y += ANKLE;
-    goal.lerp(new Vector3(pose.fx + FOOT.x + s * 0.8, pose.fy + ANKLE, s * FOOT.z), loose);
+    const split = s * pose.fs;
+    const free = new Vector3(pose.fx + FOOT.x + s * 0.8 + split * 4.6, pose.fy, s * FOOT.z);
+    free.y += ANKLE + Math.max(0, split) * 4.4;
+    goal.lerp(free, loose);
     const tip = reach(this.#rig, limb, goal, new Vector3(1, 0.1, 0.2 * s));
     const toe = mix(plant.aloft ? -14 * Math.sin(Math.PI * plant.swing) : 0, -18, loose);
     const yaw = (-wrapTurn(plant.face - stance.face) / RAD) * (1 - loose);
@@ -1011,9 +1027,11 @@ class Silverback implements Motion {
     goal.y += WRIST;
     goal.lerp(new Vector3(pose[`${key}x`], pose[`${key}y`], pose[`${key}z`]), share);
     if (this.#scene === "eat") {
-      const fed = ease((this.#at - 1.9) / 0.4) * (1 - ease((this.#at - 2.44) / 0.2));
-      const out = new Vector3(0, 0, s * 3.4).applyQuaternion(this.#rig.place("chest").turn);
-      goal.lerp(out.add(this.#mouth), fed);
+      const over = ease((this.#at - 1.16) / 0.36) * (1 - ease((this.#at - 2.44) / 0.2));
+      const fed = ease((this.#at - 1.94) / 0.4);
+      const out = new Vector3(0, 0, s * mix(5, 3.4, fed));
+      out.applyQuaternion(this.#rig.place("chest").turn).add(this.#mouth);
+      goal.lerp(out.setY(out.y + mix(5, 0, fed)), over);
     }
     goal.y = Math.max(goal.y, WRIST - stance.lift / stance.size);
     const drift = this.#drift[side];
@@ -1115,7 +1133,7 @@ class Silverback implements Motion {
     bone.quaternion
       .copy(this.#rig.place("chest").turn)
       .multiply(turnBy(wrench * 16, wrench * -12, wrench * 18 - fed * 30));
-    bone.scale.setScalar(1.5 * ease((at - 1) / 0.05) * (1 - 0.72 * fed));
+    bone.scale.setScalar(1.75 * ease((at - 1) / 0.05) * (1 - 0.72 * fed));
   }
 
   #crated(pose: Posture): void {
@@ -1313,8 +1331,55 @@ class Silverback implements Motion {
     });
   }
 
+  #porters(): Hoarding {
+    const size = () => this.#rig.object.scale.x;
+    const dust = ({ x, z }: Vector3, wide: number) =>
+      this.#effects.puff({ x, y: 1, z, size: wide * size(), secs: 1.5, tone: "earth" });
+    return {
+      risen: (at) => {
+        dust(at, 5);
+        const { x, z } = at;
+        this.#effects.rubble({ x, y: 1, z, speed: 22, count: 4, size: size(), spread: 0.8 });
+        this.#effects.scar({ x, z, size: 5 * size(), kind: "crack" });
+      },
+      locked: ({ x, y, z }) => {
+        this.#rattle.kick(5);
+        this.#effects.sparks({ x, y, z, dirY: 0.6, spread: 1.3, speed: 30, count: 9, size: 1.2 });
+        this.#effects.thud(x, z, 0.7 * size());
+      },
+      dropped: (at) => {
+        dust(at, 6);
+        this.#effects.thud(at.x, at.z, 0.8 * size());
+      },
+    };
+  }
+
+  #heaves(stance: Stance, secs: number): void {
+    const at = this.#at;
+    const pulls = this.#scene === "ult" && at < 2.05;
+    if (!pulls) this.#hoard.drop(stance);
+    const { windup, hold = 0 } = actionOf("futo", "ult", 0);
+    const elapsed = at < 1 ? at * windup : windup + (at - 1) * hold;
+    this.#hoard.step(stance, elapsed, secs);
+    if (!pulls || at > 1.3) return;
+    const { size } = stance;
+    this.#effects.gather(this.#hoard, {
+      to: this.#rig.spot("chest", new Vector3()),
+      reach: 40 * size,
+      power: ease(at / 0.9) * (1 - ease((at - 1) / 0.3)),
+    });
+  }
+
   #quakes({ x, z, size }: Stance): void {
     this.#effects.shock(x, 0, z, 36 * size);
+    this.#effects.scar({ x, z, size: 27 * size, kind: "crater" });
+    this.#effects.thud(x, z, 6 * size);
+    for (let i = 0; i < 6; i++) {
+      const face = this.#face + ((i + 0.5) / 6) * TAU + this.#roll(-0.2, 0.2);
+      const [c, s] = [Math.cos(face) * 11 * size, Math.sin(face) * 11 * size];
+      const long = this.#roll(17, 27) * size;
+      this.#effects.peel({ x: x + c, z: z + s, face, long, wide: 8 * size, secs: 0.3 });
+    }
     for (const name of ["fistR", "fistL"]) {
       const fist = this.#rig.spot(name, new Vector3());
       const [dirX, dirZ] = [(fist.x - x) / (20 * size), (fist.z - z) / (20 * size)];
@@ -1343,15 +1408,22 @@ class Silverback implements Motion {
     }
   }
 
+  #floods(): number {
+    const steps = [0.08, 0.22, 0.34, 0.5, 0.62, 0.8];
+    const lit = steps.filter((at) => this.#at > at).length / steps.length;
+    return 3.4 * lit * (1 - ease((this.#at - 2.05) / 0.6));
+  }
+
   #lamps({ fallen }: Stance): void {
     const failing = Math.sin(fallen * 61) + Math.sin(fallen * 37) > fallen * 2.4 - 0.6;
     const roar = this.#roar < 0.9 ? 0.8 : 0;
+    const all = this.#scene === "ult" ? this.#floods() : 0;
     this.#rig.coat.bright.value =
       this.#scene === "dead"
         ? Number(failing && fallen < 1.3)
         : this.#scene === "stun"
           ? 0.6 + 0.4 * Math.sign(Math.sin(this.#clock * 47))
-          : 1 + this.#proud * 0.5 + roar;
+          : 1 + this.#proud * 0.5 + roar + all;
   }
 }
 
