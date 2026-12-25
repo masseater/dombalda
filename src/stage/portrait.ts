@@ -1,6 +1,6 @@
 import { PerspectiveCamera, RenderTarget, Scene as Space, SRGBColorSpace } from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
-import { figureFor } from "#/figures/index.ts";
+import { puppetFor } from "#/figures/index.ts";
 import { kitOf } from "#/heroes/index.ts";
 import { Tableau } from "#/play/index.ts";
 import type { HeroId, Side } from "#/rules/index.ts";
@@ -34,8 +34,8 @@ export async function portrait(
 ): Promise<string> {
   const { high } = kitOf(hero).body;
   const [model] = new Tableau().at(0, [{ hero, side, x: 0, z: 0, face: 1.05, done: 74 }]).heroes;
-  const figure = figureFor(hero, side);
-  figure.pose(model!, 0, 1);
+  const figure = puppetFor(hero, side);
+  figure.pose(model!, 0, 1, { mood: "play", aura: "none" });
   const space = new Space();
   space.add(figure.root);
   const camera = new PerspectiveCamera(FOV, 1, 0.5, 80);

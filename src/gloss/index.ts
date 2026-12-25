@@ -1,4 +1,4 @@
-export { coated, flat, lit, paints, SHINIEST } from "./gloss.ts";
+export { coated, flat, lit, paints, SHINIEST, sprayed } from "./gloss.ts";
 export { beadMap, grainMap } from "./grain.ts";
 export { LAMP, overhead, ROOM } from "./lamps.ts";
 export { f1, f2, f3, f4 } from "./nodes.ts";

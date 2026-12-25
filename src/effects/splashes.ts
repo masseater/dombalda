@@ -6,7 +6,7 @@ import type { Cast, Coat } from "#/mold/index.ts";
 import { diceOf } from "#/rules/index.ts";
 import type { Camp } from "#/rules/index.ts";
 
-const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: true };
+const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: 1 };
 const RATE = 13;
 
 interface Pose {

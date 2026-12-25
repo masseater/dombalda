@@ -1,1 +1,1 @@
-export { figureFor, Troupe } from "./troupe.ts";
+export { puppetFor, Troupe } from "./troupe.ts";

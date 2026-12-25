@@ -8,7 +8,7 @@ import { LADLE_RULE, TICKS } from "#/rules/index.ts";
 import type { FlowState } from "#/rules/index.ts";
 
 const STEEL: Coat = { raw: paintOf(0xc9ccc8), done: paintOf(0xc9ccc8), shine: 2.2 };
-const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: true };
+const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: 1 };
 const HIGH = 17;
 
 function scoop(): Cast {
