@@ -64,7 +64,7 @@ const BITE: Moves = {
 
 const SWEEP: Moves = {
   grip: "0:0 0.05:1 0.32:1 0.5:0",
-  x: "0:0 0.08:-2:out 0.2:10:in 0.27:7.5:out 0.42:2",
+  x: "0:0 0.08:-3:out 0.2:6:in 0.27:4:out 0.42:2",
   y: "0:18 0.08:19.5:out 0.2:14.5:in 0.28:13.5 0.42:17",
   z: "0:0 0.08:-11:out 0.2:-1:in 0.28:11:out 0.42:4",
   yaw: "0:0 0.08:-1.3:out 0.2:0.05:in 0.28:1.45:out 0.42:0.4",
@@ -83,11 +83,11 @@ const SWEEP: Moves = {
 const WHIP: Moves = {
   grip: "0:0 0.07:1 0.5:1 0.68:0",
   x: "0:0 0.1:-2:out 0.3:4:in 0.45:3 0.66:1",
-  y: "0:18 0.12:12:out 0.3:9.5 0.46:12 0.66:18",
+  y: "0:19 0.12:16.5:out 0.3:19 0.46:20 0.66:20",
   z: "0:0 0.12:4:out 0.3:-6:in 0.5:-2 0.66:0",
   yaw: "0:0 0.12:0.55 0.3:-0.5 0.66:0",
   roll: "0:0 0.12:0.3 0.3:-0.4 0.66:0",
-  pitch: "0:0 0.12:-0.16 0.3:-0.1 0.66:0",
+  pitch: "0:0 0.12:-0.24 0.3:-0.2 0.66:0",
   up: "0:0.1 0.2:0.4 0.3:0.55 0.5:0.2 0.66:0.1",
   low: "0:0.15 0.2:0.45 0.3:0.62 0.5:0.2 0.66:0.15",
   horn: "0:0.5 0.1:0.15 0.4:0.9 0.66:0.6",
@@ -102,7 +102,7 @@ const WHIP: Moves = {
 const RUSH: Moves = {
   grip: "0:0 0.07:1 0.98:1 1.14:0",
   x: "0:0 0.14:-6:out 0.25:-7 0.34:14:in 0.84:14.5 0.95:3:out 1.12:2",
-  y: "0:16 0.13:14:out 0.25:13.5 0.34:6.6:in 0.84:6.4 0.94:15:out 1.12:18",
+  y: "0:16 0.13:15:out 0.25:14.5 0.34:7.6:in 0.84:7.4 0.94:17:out 1.12:20",
   pitch: "0:0 0.13:-0.16 0.25:-0.2 0.34:0:in 0.84:0 0.93:0.42:out 1.12:0",
   up: "0:0.1 0.12:0.4:out 0.24:0.44 0.31:0:in 0.86:0 0.93:0.66:out 1.12:0.1",
   low: "0:0.15 0.12:0.4:out 0.24:0.44 0.31:0:in 0.86:0 0.93:0.66:out 1.12:0.15",
@@ -128,11 +128,11 @@ const LOOP: Moves = {
 
 const EXPRESS: Moves = {
   grip: "0:0 0.1:1 1.6:1 2.02:0",
-  x: "0:0 0.3:-5:out 0.53:-6.5 0.62:10.5:in 0.74:12 0.84:9.5 1.45:8 1.56:3:out 2.02:2",
-  y: "0:18 0.3:24:out 0.53:25.5 0.62:11:in 0.74:8.4 0.84:9.2 1.45:8.8 1.58:14 2.02:18",
-  pitch: "0:0 0.3:0.6:out 0.53:0.7 0.62:-0.1:in 0.74:-0.2 0.86:-0.1 1.45:-0.08 1.56:0.26 2.02:0",
+  x: "0:0 0.3:-5:out 0.53:-6.5 0.62:9:in 0.72:10 0.84:6.5:out 1.45:7.5 1.56:3:out 2.02:2",
+  y: "0:18 0.3:23:out 0.53:24 0.62:18.5:in 0.72:17 0.84:18.6:out 1.45:18 1.58:20 2.02:20",
+  pitch: "0:0 0.3:0.6:out 0.53:0.7 0.62:-0.3:in 0.72:-0.46 0.86:-0.36 1.45:-0.38 1.56:0.26 2.02:0",
   up: "0:0.1 0.3:0.6:out 0.53:0.95 0.62:0.9 0.72:1.05:out 1.45:1 1.56:0.4 1.8:0.1",
-  low: "0:0.15 0.3:0.6:out 0.53:0.85 0.62:0.8 0.72:0.95:out 1.45:0.9 1.56:0.4 1.8:0.15",
+  low: "0:0.15 0.3:0.6:out 0.53:0.85 0.62:0.5 0.72:0.58:out 1.45:0.54 1.56:0.4 1.8:0.15",
   horn: "0:0.5 0.2:1 1.6:1 2.02:0.6",
   bristle: "0:0 0.2:1 1.6:1 2.02:0.3",
   thrust: "0:0 0.3:0.8 0.55:0.9 0.62:0 1.6:0 2.02:0",
@@ -159,7 +159,7 @@ const POUNCE: Moves = {
 const FLOORED: Moves = {
   grip: "0:1 0.55:1 0.78:0",
   x: "0:9 0.09:12:in 0.34:11 0.56:2 0.75:3",
-  y: "0:9 0.09:2.4:in 0.15:4.4:out 0.22:2.6:in 0.36:3 0.54:15:out 0.75:18",
+  y: "0:9 0.09:3.6:in 0.15:5.4:out 0.22:3.7:in 0.36:4 0.54:15:out 0.75:18",
   z: "0:0 0.1:4 0.36:4.6 0.56:0",
   yaw: "0:0 0.1:0.5 0.36:0.4 0.56:-0.3 0.75:0",
   pitch: "0:-0.3 0.09:-0.1:in 0.36:0.06 0.52:0.5 0.75:0",
@@ -175,7 +175,7 @@ const FLOORED: Moves = {
 const DERAIL: Moves = {
   grip: "0:0 0.1:1 4:1",
   x: "0:0 0.16:-4:out 0.4:-2 0.86:15:in 1.0:14 1.14:15.5:in 4:15.6",
-  y: "0:18 0.16:25:out 0.42:24 0.86:3.2:in 0.98:6:out 1.14:2.9:in 1.24:3.4:out 1.34:2.8:in 4:2.8",
+  y: "0:18 0.16:25:out 0.42:24 0.86:4.2:in 0.98:7:out 1.14:3.9:in 1.24:4.4:out 1.34:3.8:in 4:3.8",
   z: "0:0 0.3:-2 0.86:5 4:6",
   yaw: "0:0 0.3:-0.3 0.86:0.5 4:0.62",
   pitch: "0:0 0.16:0.75:out 0.42:0.6 0.86:-0.3:in 0.98:0.1 1.14:-0.06:in 4:-0.05",
@@ -308,6 +308,7 @@ class Kanjo implements Motion {
   readonly #snap = new Swing(150, 0.28);
   readonly #run = new Spring(46, 1);
   readonly #proud = new Spring(20, 0.7);
+  readonly #keen = new Spring(34, 0.9);
   readonly #gaze = new Swing(150, 0.8);
   readonly #dial = new Spring(320, 0.5);
   readonly #antlers = [new Spring(210, 0.35), new Spring(170, 0.32)] as const;
@@ -476,8 +477,10 @@ class Kanjo implements Motion {
     pose.yaw = going * 0.14 * Math.cos(beat + 0.6) + clamp(this.#turn * 0.09, -0.5, 0.5);
     pose.z += clamp(this.#turn * speed * 0.02, -5, 5);
     pose.roll = going * 0.13 * Math.cos(beat) + clamp(this.#turn * speed * 0.0026, -0.4, 0.4);
-    pose.up = 0.09 + 0.04 * breath + run * 0.12 + proud * 0.07;
-    pose.low = 0.15 + 0.05 * breath + run * 0.2 + proud * 0.12;
+    const keen = this.#keen.to(stance.prey ? 1 : 0, secs);
+    pose.y = mix(pose.y, Math.max(pose.y, 20 - short * 3 + breath * 0.3), keen * 0.85);
+    pose.up = 0.09 + 0.04 * breath + run * 0.12 + proud * 0.07 + keen * 0.14;
+    pose.low = 0.15 + 0.05 * breath + run * 0.2 + proud * 0.12 + keen * 0.16;
     pose.horn = mix(0.62, 0.34, run) + proud * 0.38;
     pose.bristle = Math.max(proud * 0.8, run * 0.4) + 0.06 * breath;
     pose.lead = mix(5.5, 8.5, run);
@@ -519,9 +522,9 @@ class Kanjo implements Motion {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     pose.x = mix(pose.x, c * radius, grip);
     pose.z = mix(pose.z, s * radius, grip);
-    pose.y = mix(pose.y, 6.2, grip);
+    pose.y = mix(pose.y, 11.5, grip);
     pose.yaw = wrapTurn(turn + Math.PI / 2 + 0.16) * (grip > 0.02 ? 1 : 0);
-    pose.pitch = mix(pose.pitch, 0, grip);
+    pose.pitch = mix(pose.pitch, -0.1, grip);
     pose.roll = mix(pose.roll, 0.34, grip);
   }
 
@@ -764,7 +767,7 @@ class Kanjo implements Motion {
     const yaw = pose.yaw + snap.x * 0.05;
     const pitch = pose.pitch + snap.y * 0.05;
     lead.at.set(pose.x, pose.y, pose.z).addScaledVector(sway, calm);
-    lead.at.y = Math.max(2.4, lead.at.y);
+    lead.at.y = Math.max(3.4, lead.at.y);
     lead.way.copy(heading(yaw, pitch));
     lead.roof
       .copy(heading(yaw, pitch + Math.PI / 2))
@@ -1102,7 +1105,7 @@ class Kanjo implements Motion {
       });
     if (this.#head.hits(0.62)) {
       this.#effects.flash(mouth.x, mouth.y + 3, mouth.z, 16 * size);
-      this.#stamps(stance, new Vector3(-6, 0, 0), 12);
+      this.#stamps(stance, new Vector3(-6, 0, 0), 7);
     }
     if (this.#head.within(0.62, 1.5) && this.#head.every(0.05)) {
       this.#effects.sparks({
