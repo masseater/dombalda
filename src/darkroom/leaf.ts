@@ -1,9 +1,11 @@
 import type { Browser, BrowserContextOptions, Page } from "playwright-core";
 
 const QUIET = new Set(["debug", "info"]);
+const PATIENCE = 300_000;
 
 export async function leafOf(browser: Browser, options?: BrowserContextOptions): Promise<Page> {
   const page = await browser.newPage(options);
+  page.setDefaultTimeout(PATIENCE);
   page.on("console", (message) => {
     if (!QUIET.has(message.type())) console.log(message.text());
   });
