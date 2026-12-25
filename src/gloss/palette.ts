@@ -7,7 +7,6 @@ export const PALETTE = {
   shiro: 0xf1e6cb,
   shiroDeep: 0xdcc89d,
   shiroOil: 0xdd9f2c,
-  brass: 0xc9973f,
   negi: 0x4f9a3a,
   yolk: 0xf6b51e,
   nori: 0x1c1f1a,

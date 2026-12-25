@@ -7,7 +7,7 @@ import type { Aim } from "#/effects/index.ts";
 import { Troupe } from "#/figures/index.ts";
 import { PALETTE, sightOf } from "#/gloss/index.ts";
 import type { Scene } from "#/play/index.ts";
-import { Counter, Garnish, Udon, vessel } from "#/pot/index.ts";
+import { Counter, Garnish, Steam, Udon, vessel } from "#/pot/index.ts";
 import { AKA, MARK, SHIRO, TICKS } from "#/rules/index.ts";
 import type { Arena } from "#/rules/index.ts";
 import type { Eye } from "./eye.ts";
@@ -22,6 +22,7 @@ export class Set {
   readonly #counter: Counter;
   readonly #effects: Effects;
   readonly #udon = new Udon();
+  readonly #steam = new Steam();
   readonly #before = new Map<string, { x: number; z: number }>();
   readonly #eye: () => Eye;
   #clock = 0;
@@ -54,6 +55,7 @@ export class Set {
       this.#counter.root,
       this.#garnish.root,
       this.#udon.root,
+      this.#steam.root,
       this.#troupe.root,
       this.#effects.root,
     ];
@@ -121,6 +123,7 @@ export class Set {
       view: sightOf(camera, 0),
     });
     this.#counter.draw(camera, turn);
+    this.#steam.draw(camera.position.length(), this.#clock, secs);
     this.#garnish.draw(
       scene.heroes.find((hero) => hero.id === scene.you),
       this.#clock,

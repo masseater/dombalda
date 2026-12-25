@@ -2,14 +2,14 @@ import { Vector3 } from "three/webgpu";
 import { clamp, mix, TAU } from "#/math.ts";
 import { Stance } from "#/flock/index.ts";
 import { kitOf } from "#/heroes/index.ts";
-import { graded, joined, placed, sheet, skin, tube } from "#/mold/index.ts";
+import { cotton, graded, joined, placed, sheet, skin, tube } from "#/mold/index.ts";
 import type { Cast } from "#/mold/index.ts";
 import { diceOf } from "#/rules/index.ts";
 import { leekRing } from "./bits.ts";
 import { held } from "./prop.ts";
 import type { Play } from "./prop.ts";
 import type { Repertoire, Workshop } from "./repertoire.ts";
-import { around, cotton } from "./sculpts.ts";
+import { around } from "./sculpts.ts";
 
 const X = new Vector3(1, 0, 0);
 const Z = new Vector3(0, 0, 1);

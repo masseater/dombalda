@@ -1,12 +1,12 @@
 import { Stance } from "#/flock/index.ts";
 import { cap } from "#/figures/index.ts";
 import { clamp, mix, TAU } from "#/math.ts";
-import { graded, joined, lathe, placed, tube } from "#/mold/index.ts";
+import { cotton, graded, joined, lathe, placed, tube } from "#/mold/index.ts";
 import type { Cast } from "#/mold/index.ts";
 import { held } from "./prop.ts";
 import { pulsed } from "./repertoire.ts";
 import type { Repertoire, Workshop } from "./repertoire.ts";
-import { around, cotton } from "./sculpts.ts";
+import { around } from "./sculpts.ts";
 
 const [SHADE, LIGHT] = [0xc79f69, 0xf8ead0];
 

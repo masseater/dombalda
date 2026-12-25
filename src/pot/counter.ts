@@ -92,7 +92,7 @@ function stove(radius: number): Cast {
           [radius + 9, 1.2],
           [radius + 10, 0.1],
         ],
-        () => plain(0xa9a89e),
+        () => plain(0x666860),
         72,
         3,
       ),

@@ -1,12 +1,12 @@
 import { Stance } from "#/flock/index.ts";
 import { clamp, mix, TAU } from "#/math.ts";
 import { kitOf } from "#/heroes/index.ts";
-import { joined, lathe, placed, strand, toasted, tube } from "#/mold/index.ts";
+import { cotton, joined, lathe, placed, strand, toasted, tube } from "#/mold/index.ts";
 import type { Cast, Coat, Point } from "#/mold/index.ts";
 import { held } from "./prop.ts";
 import { shifted } from "./repertoire.ts";
 import type { Effect, Repertoire, Workshop } from "./repertoire.ts";
-import { arc, around, cotton, crest, drips, knob, rolling } from "./sculpts.ts";
+import { arc, around, crest, drips, knob, rolling } from "./sculpts.ts";
 import type { Recipe } from "./sculpts.ts";
 
 const doughy = (at: Point, brown = 0.1): Coat => {

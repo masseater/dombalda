@@ -3,6 +3,7 @@ import { clamp, mix, TAU } from "#/math.ts";
 import { Flock, Stance } from "#/flock/index.ts";
 import {
   ball,
+  cotton,
   graded,
   joined,
   kneaded,
@@ -18,7 +19,7 @@ import {
 import type { Cast, Coat } from "#/mold/index.ts";
 import { diceOf } from "#/rules/index.ts";
 import type { Camp } from "#/rules/index.ts";
-import { cotton, crumb, flake } from "./sculpts.ts";
+import { crumb, flake } from "./sculpts.ts";
 
 const lump = (rough: number, coat: (share: number) => Coat, fine = 9): Cast =>
   kneaded(

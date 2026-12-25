@@ -1,11 +1,11 @@
 import { clamp, TAU } from "#/math.ts";
-import { graded, joined, placed, RESIN, sheet, skin } from "#/mold/index.ts";
+import { cotton, graded, joined, placed, RESIN, sheet, skin } from "#/mold/index.ts";
 import type { Cast } from "#/mold/index.ts";
 import type { HeroState } from "#/rules/index.ts";
 import { held } from "./prop.ts";
 import type { Play, Prop } from "./prop.ts";
 import type { Effect, Workshop } from "./repertoire.ts";
-import { around, cotton, crest, crowns, spray } from "./sculpts.ts";
+import { around, crest, crowns, spray } from "./sculpts.ts";
 
 const shaved = (from: number, to: number, thick: number, rise: number, droop: number): Cast =>
   spray(17, {

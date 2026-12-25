@@ -1,6 +1,6 @@
 export { coated, flat, lit, paints, seen, SHINIEST, sprayed } from "./gloss.ts";
 export { beadMap, grainMap } from "./grain.ts";
-export { FIXTURE, LAMP, lamped, lampPower, overhead, ROOM, TUBE } from "./lamps.ts";
+export { FIXTURE, LAMP, lamped, lampPower, nearby, overhead, ROOM, TUBE } from "./lamps.ts";
 export { f1, f2, f3, f4 } from "./nodes.ts";
 export type { F1, F2, F3, F4 } from "./nodes.ts";
 export { CAMPS, mixPaint, PALETTE, paintOf } from "./palette.ts";
@@ -10,4 +10,4 @@ export type { Pen } from "./picture.ts";
 export { sightOf } from "./sight.ts";
 export type { Patch } from "./sight.ts";
 export { sunkMap } from "./sunk.ts";
-export { halved, SHORE, SOUP_LAYERS, SOUP_SIDE, soupSpan, soupUv, STEEP } from "./soup.ts";
+export { halved, SHORE, soupAt, SOUP_LAYERS, SOUP_SIDE, soupSpan, soupUv, STEEP } from "./soup.ts";
