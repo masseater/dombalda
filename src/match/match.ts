@@ -139,7 +139,7 @@ export class Match {
   }
 
   frame(now: number): void {
-    const secs = this.#last > 0 ? Math.min(0.1, (now - this.#last) / 1000) : 0;
+    const secs = this.#last > 0 ? Math.min(0.5, (now - this.#last) / 1000) : 0;
     this.#last = now;
     const scene = this.#session.frame(now);
     if (!scene) return;

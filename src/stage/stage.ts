@@ -91,7 +91,7 @@ export class Stage {
   }
 
   play(scene: Scene, secs: number, focus: { x: number; z: number } | Shot, aim?: Aim): void {
-    this.#set?.play(scene, secs, aim);
+    this.#set?.play(scene, Math.min(0.1, secs), aim);
     for (const cue of scene.cues)
       if (cue.kind === "fall" && (cue.by === scene.you || cue.to === scene.you)) this.#eye.punch();
     if ("far" in focus) {
