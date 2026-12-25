@@ -105,7 +105,7 @@ if (values.still) {
 } else if (values.trial) {
   for (const [hero, slot] of trialsOf(values.trial)) {
     await open("openTrial", { trial: [hero, slot], hud: false });
-    await shoot(join(values.out, `${hero}-${slot}`), values.ticks ?? "10-52:6");
+    await shoot(join(values.out, `${hero}-${slot}`), values.ticks ?? "60-102:6");
   }
 } else if (values.drama) {
   await open("openDrama", { drama: planIn(values.drama) });

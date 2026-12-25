@@ -1,9 +1,10 @@
 import { Brain } from "#/brains/index.ts";
-import { AKA, idle, KEY, POT } from "#/rules/index.ts";
-import type { HeroId, Side, Slot, TemperId } from "#/rules/index.ts";
-import type { Intent } from "#/rules/index.ts";
+import { blankOwn, OPCODE, packFrame, SideFeed } from "#/net/index.ts";
+import { Guest, Session } from "#/play/index.ts";
+import { AKA, idle, KEY, TICKS } from "#/rules/index.ts";
+import type { HeroId, Intent, Side, Slot, TemperId } from "#/rules/index.ts";
 import { Bout } from "#/sim/index.ts";
-import type { Scene } from "./session.ts";
+import type { Shown } from "./shown.ts";
 
 interface Line {
   at: number;
@@ -22,6 +23,7 @@ interface Part {
   level?: number;
   done?: number;
   health?: number;
+  price?: number;
   wits?: TemperId;
   lines?: readonly Line[];
 }
@@ -35,13 +37,24 @@ export interface Drama {
   soup?: readonly { side: Side; x: number; z: number; size: number }[];
 }
 
-export class Rehearsal {
+const STEP = 1000 / TICKS;
+
+export class Rehearsal implements Shown {
+  readonly session: Session;
+  readonly side: Side;
   readonly #drama: Drama;
   readonly #bout: Bout;
   readonly #brains: readonly (Brain | undefined)[];
+  readonly #feed: SideFeed;
+  readonly #guest: Guest;
+  #now = 0;
 
   constructor(drama: Drama) {
+    const you = drama.you ?? 0;
     this.#drama = drama;
+    this.side = drama.parts[you]!.side;
+    this.#feed = new SideFeed(this.side);
+    this.#guest = new Guest(() => this.#now);
     this.#bout = new Bout({
       seed: drama.seed,
       seats: drama.parts.map(({ hero, side }) => ({ hero, side, human: false })),
@@ -49,19 +62,39 @@ export class Rehearsal {
     this.#brains = drama.parts.map(
       (part, id) => part.wits && new Brain(part.wits, drama.seed + id),
     );
+    this.#stage();
+    this.session = new Session(
+      this.#guest,
+      {
+        kind: "room",
+        stage: "play",
+        temper: "keen",
+        you,
+        host: you,
+        seats: [],
+        held: false,
+        bill: [],
+      },
+      () => idle(),
+    );
+  }
+
+  #stage(): void {
     const { world } = this.#bout;
+    const { parts, clock = 0, busy = false, soup = [] } = this.#drama;
     world.flow.phase = "boil";
-    world.flow.clock = drama.clock ?? 0;
-    if (!drama.busy) world.nextWave = world.nextHashi = world.nextAku = Infinity;
-    for (const { side, x, z, size } of drama.soup ?? []) world.field.paint(side, x, z, size, 1);
+    world.flow.clock = clock;
+    if (!busy) world.nextWave = world.nextHashi = world.nextAku = Infinity;
+    for (const { side, x, z, size } of soup) world.field.paint(side, x, z, size, 1);
     world.soup = world.field.pack();
-    for (const [id, part] of drama.parts.entries()) {
+    for (const [id, part] of parts.entries()) {
       const hero = world.heroes[id]!;
       hero.x = part.x;
       hero.z = part.z;
       hero.face = part.face ?? hero.face;
       hero.level = part.level ?? hero.level;
       hero.done = part.done ?? hero.done;
+      hero.price = part.price ?? hero.price;
       hero.hp = hero.hpMax * (part.health ?? 1);
     }
   }
@@ -86,11 +119,17 @@ export class Rehearsal {
     return intent;
   }
 
-  step(): Scene {
+  beat(now: number): void {
+    this.#now = now;
     const { world } = this.#bout;
-    this.#bout.step(world.heroes.map((_, id) => this.#intent(id)));
-    const you = this.#drama.you ?? 0;
-    return { ...world, arena: POT, you, me: world.heroes[you] };
+    while (world.tick < Math.floor(now / STEP + 1e-6)) {
+      this.#bout.step(world.heroes.map((_, id) => this.#intent(id)));
+      const frame = packFrame(this.#feed.next(world), blankOwn(), blankOwn());
+      const parcel = new Uint8Array(frame.length + 1);
+      parcel[0] = OPCODE.frame;
+      parcel.set(frame, 1);
+      this.#guest.hear(parcel);
+    }
   }
 }
 
@@ -108,8 +147,8 @@ export function trialOf(hero: HeroId, slot: Slot): Drama {
         done: 90,
         level: 5,
         lines: [
-          { at: 10, until: 34, toward: [2.5, 0], press: [slot] },
-          ...(slot === "dive" ? [{ at: 10, until: 20, move: [1, 0] as const }] : []),
+          { at: 60, until: 84, toward: [2.5, 0], press: [slot] },
+          ...(slot === "dive" ? [{ at: 60, until: 70, move: [1, 0] as const }] : []),
         ],
       },
       { hero: hero === "tofu" ? "mochi" : "tofu", side: 1, x: 2.5, z: 0, face: Math.PI, level: 5 },

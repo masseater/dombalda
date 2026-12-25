@@ -40,14 +40,14 @@
 
 ## 分担
 
-| 領域          | 受け持つ場所                                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ルールと通信  | `src/wire`、`src/net`、`src/table`、`src/play`、`src/friends`、`verbs.ts` を除く `src/sim`、`bin/guests.ts`                                      |
-| ヒーローと AI | `src/heroes`、`src/sim/verbs.ts`、`src/brains`、`src/ledger`、`bin/bout.ts`、数値（`src/rules/tuning.ts`、`arena.ts`）                           |
-| 画            | `src/gloss`、`src/mold`、`src/flock`、`src/broth`、`src/figures`、`src/pot`、`src/effects`、`src/stage`                                          |
-| 操作と画面    | `src/controls`、`src/hud`、`src/menus`、`src/shop`、`src/match`、`src/main.*`、`index.html`、`public`                                            |
-| 音            | `src/sound` と、曲を書き出す道具                                                                                                                 |
-| ディレクター  | 契約、`src/darkroom`、`src/film.ts`、`film.html`、`bin/shoot.ts`、`bin/visit.ts`、`bin/lab.ts`、`AGENTS.md`、`.github`、ルートの設定、トレーラー |
+| 領域          | 受け持つ場所                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ルールと通信  | `src/wire`、`src/net`、`src/table`、`src/play`、`src/friends`、`verbs.ts` を除く `src/sim`、`bin/guests.ts`                                                  |
+| ヒーローと AI | `src/heroes`、`src/sim/verbs.ts`、`src/brains`、`src/ledger`、`bin/bout.ts`、数値（`src/rules/tuning.ts`、`arena.ts`）                                       |
+| 画            | `src/gloss`、`src/mold`、`src/flock`、`src/broth`、`src/figures`、`src/pot`、`src/effects`、`src/stage`                                                      |
+| 操作と画面    | `src/controls`、`src/hud`、`src/menus`、`src/shop`、`src/match`、`src/main.*`、`index.html`、`public`                                                        |
+| 音            | `src/sound` と、曲を書き出す道具                                                                                                                             |
+| ディレクター  | 契約、`src/darkroom`、`src/reel`、`src/film.ts`、`film.html`、`bin/shoot.ts`、`bin/visit.ts`、`bin/lab.ts`、`AGENTS.md`、`.github`、ルートの設定、トレーラー |
 
 契約は、`src/rules` の `names`・`state`・`cues`・`intent`・`kit`、`src/net/room.ts`、`src/play` の `Host` と `Scene`、`Stage` と `Sound` の公開メソッドを指す。項目を足すのは、必要な領域が自分の PR で行ってよい。名前の変更と削除は、先にディレクターへ伝える。
 
