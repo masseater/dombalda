@@ -188,6 +188,11 @@ export class Fleet {
     this.#stale = true;
   }
 
+  crush(row: number, by: number): void {
+    this.#cells[row * this.#wide * 4 + 3] = by;
+    this.#stale = true;
+  }
+
   worn(row: number, damage: number, bright: number): void {
     const at = (row * this.#wide + 1) * 4;
     if (this.#cells[at] === damage && this.#cells[at + 1] === bright) return;
