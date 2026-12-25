@@ -18,7 +18,14 @@ const box = (x: number, [high, low, near, far]: Quad): V3[] => [
   [x, low, far],
 ];
 
-function tooth(k: Kit, p: Paints, long: number, thick: number, rake: number, held = true): Piece {
+export function tooth(
+  k: Kit,
+  p: Paints,
+  long: number,
+  thick: number,
+  rake: number,
+  held = true,
+): Piece {
   const t = thick / 2;
   const ring = (y: number, half: number, deep: number, shift: number): V3[] => [
     [shift + deep, y, half],

@@ -40,6 +40,7 @@ import {
   snag,
 } from "./gear/wrecker/junk.ts";
 import { ANKLE, hock, KNEE, PINS, shin, thigh, thighCover, TOE } from "./gear/wrecker/leg.ts";
+import { floods } from "./gear/wrecker/lights.ts";
 import { bucket, digger, ELBOW, forearm, WRIST } from "./gear/wrecker/mini.ts";
 import { paintsOf } from "./gear/wrecker/paints.ts";
 import { between, ram, turntable } from "./gear/wrecker/parts.ts";
@@ -64,6 +65,7 @@ const draft: Draft = (k) => {
   const b = new Blueprint("kaitai", k);
   b.wear = 0.5;
   b.hollow = true;
+  b.lit = true;
   const p = paintsOf(k);
   const at = (bone: string) => b.joints.find((joint) => joint.name === bone)!.at;
   const lay = (bone: string, ...pieces: (Piece | null | false | undefined)[]) => {
@@ -127,8 +129,9 @@ const draft: Draft = (k) => {
     turntable(k, p, 1.6).turn(0, 0, -8).at(0.7, 19.0, 0),
   );
   b.joint("neck", "torso", NECK).joint("nape", "neck", NAPE);
+  lay("torso", floods(k, p, "torso"));
   lay("neck", neck(k, p));
-  lay("nape", sleeve(k, p));
+  lay("nape", sleeve(k, p), floods(k, p, "nape"));
   ["nape", "reach1", "reach2", "reach3", "reach4"].reduce((parent, name, nth) => {
     if (nth === 0) return name;
     const spot: V3 = [HEAD[0] - 0.75 + nth * 0.14, HEAD[1], 0];
@@ -180,6 +183,7 @@ const draft: Draft = (k) => {
 
   b.joint("ballast", "torso", [-6.5, 14.8, 0]);
   trunk("ballast", ballast(k, p));
+  lay("ballast", floods(k, p, "ballast"));
   for (const name of SLAB_NAMES) {
     b.joint(name, "torso", [-6.5, 16, 0]);
     trunk(name, slab(k, p, name));

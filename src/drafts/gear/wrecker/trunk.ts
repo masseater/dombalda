@@ -229,7 +229,7 @@ const PIPES = [
 ] as const;
 const RAKE = 24;
 
-function stack(k: Kit, p: Paints, high: number, torn: boolean): Piece {
+export function stack(k: Kit, p: Paints, high: number, torn: boolean): Piece {
   const r = 0.5;
   const pipe: P2[] = [
     [r, -0.5],

@@ -2,11 +2,11 @@ import type { Kit } from "#/forge/index.ts";
 
 export function paintsOf(k: Kit) {
   return {
-    body: k.paint({ color: 0xd6d6d6, rough: 0.5, team: "first" }),
-    deep: k.paint({ color: 0xa0a0a0, rough: 0.56, team: "first" }),
+    body: k.paint({ color: 0xeeeeee, rough: 0.5, team: "first" }),
+    deep: k.paint({ color: 0xb6b6b6, rough: 0.56, team: "first" }),
     pale: k.paint({ color: 0xececec, rough: 0.52, team: "second" }),
-    lamp: k.paint({ color: 0xffffff, rough: 0.35, glow: 0.72, team: "lamp" }),
-    work: k.paint({ color: 0xffeccb, rough: 0.25, glow: 1.1 }),
+    lamp: k.paint({ color: 0xbfbfbf, rough: 0.35, glow: 1, beam: 0.5, team: "lamp" }),
+    work: k.paint({ color: 0xffe2b4, rough: 0.25, glow: 1.6, beam: 2 }),
     amber: k.paint({ color: 0xff8f12, rough: 0.25, glow: 0.8 }),
     frame: k.paint({ color: 0x2e3135, rough: 0.55, metal: 0.4 }),
     tread: k.paint({ color: 0x4a4640, rough: 0.5, metal: 0.62 }),

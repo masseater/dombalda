@@ -139,9 +139,9 @@ export function turntable(k: Kit, p: Paints, radius: number, teeth = 18): Piece 
   });
   return joined(
     k.prism(gear, 0.3, p.worn, { bevel: 0, wear: 0 }).at(0, 0, -0.15),
-    drum(k, radius * 0.84, 0.36, p.pale, 18).at(0, 0, -0.44),
+    drum(k, radius * 0.84, 0.36, p.pale, 16).at(0, 0, -0.44),
     bolted(k, radius * 0.68, 8, radius * 0.075, p.cast)?.at(0, 0, -0.62),
-    drum(k, radius * 0.4, 0.3, p.cast, 14).at(0, 0, -0.74),
+    drum(k, radius * 0.4, 0.3, p.cast, 10).at(0, 0, -0.74),
   ).turn(90, 0, 0);
 }
 
@@ -193,7 +193,7 @@ function sleeveOf(k: Kit, p: Paints, b: number, end: number, skin: number): Piec
     [0, end],
   ];
   return joined(
-    rolled(k, profile, skin, b > 0.4 ? 16 : 12),
+    rolled(k, profile, skin, b > 0.4 ? 14 : 11),
     drum(k, b * 0.95, b * 1.7, p.cast, b > 0.4 ? 14 : 10),
     k.fine && drum(k, b * 0.5, b * 2.1, p.frame, 8),
     k.fine && k.tube(pipe, b * 0.13, p.pipe, { sides: 5 }),
