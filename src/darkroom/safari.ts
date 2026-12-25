@@ -8,6 +8,8 @@ const call = promisify(execFile);
 const DRIVER = "http://127.0.0.1:4723/";
 const HANDLE = "element-6066-11e4-a52e-4f735466cecf";
 const TOOLBAR = 90;
+const WARM_UP = 20_000;
+const PATIENCE = 5;
 const KEYS: Record<string, string> = {
   Enter: "\uE007",
   Escape: "\uE00C",
@@ -46,9 +48,33 @@ async function wake(): Promise<Phone> {
     .flat()
     .findLast(({ name }) => /^iPhone \d+$/.test(name));
   if (!phone) throw new Error("使える iPhone のシミュレーターがない");
-  await call("xcrun", ["simctl", "boot", phone.udid]);
   await call("xcrun", ["simctl", "bootstatus", phone.udid, "-b"]);
+  for (const key of ["RemoteAutomationEnabled", "RemoteInspectorEnabled"])
+    await call("xcrun", [
+      "simctl",
+      "spawn",
+      phone.udid,
+      "defaults",
+      "write",
+      "com.apple.webinspectord",
+      key,
+      "-bool",
+      "true",
+    ]);
+  await call("xcrun", ["simctl", "launch", phone.udid, "com.apple.mobilesafari"]);
+  await rest(WARM_UP);
   return phone;
+}
+
+async function admitted(phone: Phone | undefined): Promise<string> {
+  for (let tries = 1; ; tries++) {
+    const opened = send<{ sessionId: string }>("POST", "session", wanted(phone));
+    const session = await opened.catch((cause: unknown) => {
+      if (tries === PATIENCE) throw cause;
+      console.log("Safari につなぎ直す", tries);
+    });
+    if (session) return session.sessionId;
+  }
 }
 
 function wanted(phone: Phone | undefined): object {
@@ -65,7 +91,7 @@ export async function safariVisitor(look: Look, onPhone: boolean): Promise<Visit
   const driver = spawn("safaridriver", ["-p", new URL(DRIVER).port], { stdio: "ignore" });
   process.once("exit", () => driver.kill());
   await answered();
-  const { sessionId } = await send<{ sessionId: string }>("POST", "session", wanted(phone));
+  const sessionId = await admitted(phone);
   const at = `session/${sessionId}/`;
   console.log(phone?.name ?? "Safari");
   if (!phone)
