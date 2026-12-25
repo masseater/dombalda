@@ -1,39 +1,31 @@
+import { CODE } from "#/friends/index.ts";
 import { make } from "#/hud/index.ts";
 import "./menus.css";
-
-export interface Choice {
-  mode: "quick" | "solo" | "room";
-  code?: string;
-}
-
-function button(name: string, note: string, press: () => void): HTMLElement {
-  const made = make(
-    "button",
-    "vend",
-    make("i", "lamp"),
-    make("b", "vend-name", name),
-    make("span", "vend-note", note),
-  );
-  made.addEventListener("click", press);
-  return made;
-}
 
 export class Front {
   readonly root = make("div", "front");
   readonly #note = make("p", "front-note");
 
-  constructor(choose: (choice: Choice) => void) {
+  constructor(play: () => void, enter: (code: string) => void, dials: HTMLElement) {
     const code = make("input", "code");
-    code.maxLength = 4;
+    code.maxLength = CODE.length;
     code.placeholder = "合言葉";
     code.autocapitalize = "characters";
     code.spellcheck = false;
-    const enter = make("button", "code-go", "入る");
-    enter.addEventListener("click", () => {
+    const go = make("button", "code-go", "入る");
+    go.addEventListener("click", () => {
       const typed = code.value.trim().toUpperCase();
-      if (typed.length === 4) choose({ mode: "room", code: typed });
+      if (CODE.pattern.test(typed)) enter(typed);
       else code.focus();
     });
+    const start = make(
+      "button",
+      "vend",
+      make("i", "lamp"),
+      make("b", "vend-name", "なべ合戦"),
+      make("span", "vend-note", "3対3。友だちは2人まで呼べる"),
+    );
+    start.addEventListener("click", play);
     this.root.append(
       make(
         "div",
@@ -44,20 +36,9 @@ export class Front {
       make(
         "div",
         "machine",
-        make(
-          "div",
-          "slots",
-          button("対戦する", "空いた席はAIが入る", () => {
-            choose({ mode: "quick" });
-          }),
-          button("ひとりで", "AIと練習する", () => {
-            choose({ mode: "solo" });
-          }),
-          button("友だちと", "合言葉の鍋を作る", () => {
-            choose({ mode: "room" });
-          }),
-        ),
-        make("div", "code-row", code, enter),
+        make("div", "slots", start),
+        make("div", "code-row", code, go),
+        dials,
         this.#note,
       ),
     );

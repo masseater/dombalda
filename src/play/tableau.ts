@@ -1,5 +1,5 @@
-import { AKA, arenaOf } from "#/rules/index.ts";
-import type { Act, ArenaId, HeroId, MobState, Side } from "#/rules/index.ts";
+import { AKA, POT } from "#/rules/index.ts";
+import type { Act, HeroId, MobState, Side } from "#/rules/index.ts";
 import { createWorld } from "#/sim/index.ts";
 import type { Scene } from "./session.ts";
 
@@ -16,24 +16,16 @@ export interface Pose {
 }
 
 export class Tableau {
-  readonly #arena: ArenaId;
-  readonly #world;
-  readonly #model;
-
-  constructor(arena: ArenaId) {
-    this.#arena = arena;
-    this.#world = createWorld({ arena, seed: 3, seats: [] });
-    this.#model = createWorld({
-      arena,
-      seed: 3,
-      seats: [{ side: AKA, hero: "ebi", human: false }],
-    }).heroes[0]!;
-  }
+  readonly #world = createWorld({ seed: 3, seats: [] });
+  readonly #model = createWorld({
+    seed: 3,
+    seats: [{ side: AKA, hero: "ebi", human: false }],
+  }).heroes[0]!;
 
   at(tick: number, poses: readonly Pose[], mobs: MobState[] = []): Scene {
     return {
       ...this.#world,
-      arena: arenaOf(this.#arena),
+      arena: POT,
       tick,
       you: 0,
       me: undefined,

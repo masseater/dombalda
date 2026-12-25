@@ -1,5 +1,5 @@
 import { gap } from "#/math.ts";
-import { HERO_BODY, inside, POST_BODY, SOUP, TICK } from "#/rules/index.ts";
+import { HERO_BODY, inside, MOB_BODY, POST_BODY, SOUP, TICK } from "#/rules/index.ts";
 import { afflict, hurtHero, hurtMob, hurtPost } from "./combat.ts";
 import { cue, reachable } from "./world.ts";
 import type { Hero, Shot, World } from "./world.ts";
@@ -56,7 +56,7 @@ function strikeAlong(world: World, shot: Shot, by: Hero, toX: number, toZ: numbe
   }
   for (const mob of world.mobs) {
     if (mob.side === shot.side || mob.health <= 0 || shot.struck.has(mob.id)) continue;
-    if (!crosses(shot, toX, toZ, mob.x, mob.z, 0.7)) continue;
+    if (!crosses(shot, toX, toZ, mob.x, mob.z, MOB_BODY[mob.mob].radius)) continue;
     hurtMob(world, mob, harm, by);
     shot.struck.add(mob.id);
     if (!shot.pierce) return true;
@@ -80,7 +80,8 @@ function fly(world: World, shot: Shot): boolean {
   if (strikeAlong(world, shot, by, toX, toZ)) return false;
   for (const zone of world.zones)
     if (zone.spec.blocks && zone.side !== shot.side)
-      if (inside({ form: "disc", size: 1.1, wide: 0 }, zone, toX, toZ, shot.radius)) return false;
+      if (inside({ form: "disc", size: zone.spec.blocks, wide: 0 }, zone, toX, toZ, 0))
+        return false;
   for (const rock of world.arena.rocks)
     if (gap(toX, toZ, rock.x, rock.z) < rock.r + shot.radius * 0.5) return false;
   if (shot.paint > 0) world.field.paint(shot.side, toX, toZ, shot.paint, 0.85);

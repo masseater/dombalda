@@ -1,22 +1,20 @@
 import { expect, test } from "vite-plus/test";
-import { Brain, TEMPERS } from "#/brains/index.ts";
-import { OWN } from "#/rules/index.ts";
+import { Brain } from "#/brains/index.ts";
+import { blankOwn, blankSnapshot, packFrame, readFrame, SideFeed } from "#/net/index.ts";
+import type { Frame } from "#/net/index.ts";
+import { CREW, HEROES, OWN, POT, SIDES } from "#/rules/index.ts";
 import type { OwnState } from "#/rules/index.ts";
 import { Bout } from "#/sim/index.ts";
 import { Reader, Writer } from "#/wire/index.ts";
-import { blankOwn, blankSnapshot, packFrame, readFrame, SideFeed } from "#/net/index.ts";
-import type { Frame } from "#/net/index.ts";
 
 function bout(seed: number) {
   const game = new Bout({
-    arena: "straight",
     seed,
-    seats: [
-      { side: 0, hero: "ebi", human: false },
-      { side: 1, hero: "negi", human: false },
-    ],
+    seats: SIDES.flatMap((side) =>
+      HEROES.slice(side * CREW, (side + 1) * CREW).map((hero) => ({ side, hero, human: false })),
+    ),
   });
-  const brains = [0, 1].map((at) => new Brain(TEMPERS.keen, "straight", seed + at));
+  const brains = game.world.heroes.map((_, at) => new Brain("keen", seed + at));
   return {
     world: game.world,
     step: () => {
@@ -53,7 +51,7 @@ test("差分だけを受け取った側が、同じ試合の状態を持ち続�
   expect(frame.snapshot.mobs.length).toBe(world.mobs.length);
   expect(frame.snapshot.soup).toEqual(world.soup);
   expect(frame.own.seq).toBe(hero.seq);
-  expect(bytes / count).toBeLessThan(260);
+  expect(bytes / count).toBeLessThan(480);
 });
 
 test("途中から入った側が、全体を1度受け取れば続きの差分を読める", () => {
@@ -69,6 +67,6 @@ test("途中から入った側が、全体を1度受け取れば続きの差分�
   step();
   frame = readFrame(packFrame(feed.next(world), own, own), frame);
   expect(frame.snapshot.tick).toBe(world.tick);
-  expect(frame.snapshot.posts.length).toBe(4);
+  expect(frame.snapshot.posts).toHaveLength(POT.posts.length);
   expect(frame.snapshot.soup).toEqual(world.soup);
 });

@@ -1,6 +1,7 @@
 import { kitOf } from "#/heroes/index.ts";
-import { gap } from "#/math.ts";
+import { clamp, gap } from "#/math.ts";
 import {
+  AKA,
   doneOf,
   DONENESS,
   LEVELS,
@@ -10,13 +11,15 @@ import {
   POST_BODY,
   powerOf,
   PRICE,
+  priceOf,
   respawnOf,
   rival,
   SOUP,
   ticks,
+  WILD,
   xpTo,
 } from "#/rules/index.ts";
-import type { Blow, Side } from "#/rules/index.ts";
+import type { Blow, Camp, Side } from "#/rules/index.ts";
 import { interrupt } from "./body.ts";
 import { alive, cue, freshId } from "./world.ts";
 import type { Hero, Mob, Post, World } from "./world.ts";
@@ -57,6 +60,11 @@ function splash(world: World, side: Side, x: number, z: number, size: number): v
   cue(world, { kind: "splash", ago: 0, side, x, z, size });
 }
 
+export function cheapen(hero: Hero): void {
+  const base = priceOf(kitOf(hero.hero));
+  hero.price = Math.round(base + (hero.price - base) * (1 - PRICE.fall));
+}
+
 export function felled(world: World, hero: Hero, by: Hero | undefined): void {
   const price = hero.price;
   interrupt(hero);
@@ -87,7 +95,7 @@ export function felled(world: World, hero: Hero, by: Hero | undefined): void {
     earn(world, helper, LEVELS.hero * 0.6);
   }
   hero.wrongs.clear();
-  hero.price = Math.round(PRICE.base + (price - PRICE.base) * (1 - PRICE.fall));
+  cheapen(hero);
   splash(world, rival(hero.side), hero.x, hero.z, SOUP.fall);
   cue(world, {
     kind: "fall",
@@ -154,12 +162,35 @@ export function hurtHero(
 export function hurtMob(world: World, mob: Mob, harm: number, by: Hero | undefined): void {
   if (mob.health <= 0) return;
   mob.health -= harm;
+  mob.calm = 0;
+  if (by) mob.last = by.side;
   mob.hp = Math.max(0, mob.health / mob.healthMax);
-  if (mob.health > 0) return;
+  if (mob.health > 0 || mob.side === WILD) return;
   const side = by?.side ?? rival(mob.side);
   reward(world, rival(mob.side), mob.x, mob.z, mob.mob === "egg" ? LEVELS.egg : LEVELS.ball);
   world.field.paint(side, mob.x, mob.z, SOUP.mobFall, 0.8);
   cue(world, { kind: "pop", ago: 0, to: mob.id, x: mob.x, z: mob.z, side: mob.side });
+}
+
+function guardedHarm(world: World, post: Post, harm: number): number {
+  if (post.post === "naruto") return harm;
+  const escorted = world.mobs.some(
+    (mob) =>
+      mob.side === rival(post.side) &&
+      mob.health > 0 &&
+      gap(mob.x, mob.z, post.x, post.z) < POST_BODY.escort,
+  );
+  const alone = escorted ? 1 : POST_BODY.alone;
+  const tender = world.flow.clock < world.arena.times.tender ? POST_BODY.tender : 1;
+  return harm * alone * tender * (world.flow.phase === "shime" ? POST_BODY.shime : 1);
+}
+
+function flip(world: World, post: Post): void {
+  post.side = rival(post.side);
+  post.hp = post.hpMax;
+  splash(world, post.side, post.x, post.z, SOUP.bagFall);
+  reward(world, post.side, post.x, post.z, LEVELS.naruto);
+  cue(world, { kind: "flip", ago: 0, to: post.id, side: post.side });
 }
 
 export function hurtPost(
@@ -170,16 +201,7 @@ export function hurtPost(
   from: number,
 ): void {
   if (post.hp <= 0 || post.shut) return;
-  const escorted = world.mobs.some(
-    (mob) =>
-      mob.side !== post.side &&
-      mob.health > 0 &&
-      gap(mob.x, mob.z, post.x, post.z) < POST_BODY.escort,
-  );
-  let dealt = harm;
-  if (!escorted) dealt *= POST_BODY.alone;
-  if (world.flow.phase === "shime") dealt *= POST_BODY.shime;
-  dealt = Math.max(1, Math.round(dealt));
+  const dealt = Math.max(1, Math.round(guardedHarm(world, post, harm)));
   post.hp = Math.max(0, post.hp - dealt);
   post.calm = 0;
   if (by) by.toPosts += dealt;
@@ -196,6 +218,10 @@ export function hurtPost(
       face: Math.atan2(post.z - by.z, post.x - by.x),
     });
   if (post.hp > 0) return;
+  if (post.post === "naruto") {
+    flip(world, post);
+    return;
+  }
   const side = rival(post.side);
   splash(world, side, post.x, post.z, SOUP.bagFall);
   cue(world, { kind: "break", ago: 0, to: post.id, by: from });
@@ -223,6 +249,7 @@ export function afflict(hero: Hero, blow: Blow, by: Hero | undefined, face: numb
     hero.held = Math.max(hero.held, ticks(blow.stun));
     if (hero.act !== "ult" || !hero.fired) interrupt(hero);
   }
+  if (blow.cook) hero.done = clamp(hero.done + blow.cook, 0, DONENESS.most);
   if (blow.root) hero.rooted = Math.max(hero.rooted, ticks(blow.root));
   if (blow.burn) {
     hero.burn = blow.burn.harm / ticks(blow.burn.secs);
@@ -255,14 +282,14 @@ export function marksOf(hero: Hero): number {
 
 export function spawnMob(
   world: World,
-  side: Side,
+  side: Camp,
   lane: number,
   mob: Mob["mob"],
   at: { x: number; z: number },
-): void {
+): Mob {
   const body = MOB_BODY[mob];
   const health = body.hp + body.hpUp * world.wave;
-  world.mobs.push({
+  const made: Mob = {
     id: freshId(world),
     side,
     mob,
@@ -277,6 +304,10 @@ export function spawnMob(
     prey: NOBODY,
     wait: 0,
     windup: 0,
+    calm: 0,
+    last: AKA,
     power: 1 + world.wave * 0.03,
-  });
+  };
+  world.mobs.push(made);
+  return made;
 }

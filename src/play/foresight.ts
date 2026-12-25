@@ -2,7 +2,7 @@ import { gap } from "#/math.ts";
 import type { Frame } from "#/net/index.ts";
 import { doneOf, MARK, ticks } from "#/rules/index.ts";
 import type { Arena, Cue, Intent, PostState, Slot } from "#/rules/index.ts";
-import { stepBody } from "#/sim/index.ts";
+import { COOLS, stepBody } from "#/sim/index.ts";
 import type { Body, BodyVerbs } from "#/sim/index.ts";
 
 const nothing = () => {};
@@ -51,6 +51,7 @@ export class Foresight {
         announce("release", body, slot);
       },
       strike: () => 0,
+      aid: () => 0,
       shoot: nothing,
       lay: nothing,
       rush: (_, face, far, secs) => {
@@ -78,6 +79,10 @@ export class Foresight {
       heal: nothing,
       guard: nothing,
       splash: nothing,
+      refund: (_, slot, share) => {
+        const body = this.#body!;
+        body[COOLS[slot]] = Math.round(body[COOLS[slot]] * (1 - share));
+      },
     };
   }
 

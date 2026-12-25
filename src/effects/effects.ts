@@ -2,8 +2,8 @@ import { Group } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { actionOf } from "#/heroes/index.ts";
 import type { Scene } from "#/play/index.ts";
-import { HASHI_RULE, MARK, TICKS } from "#/rules/index.ts";
-import type { Cue, HeroState, Side, Slot } from "#/rules/index.ts";
+import { HASHI_RULE, LADLE_RULE, MARK, SHIRO, TICKS, WILD } from "#/rules/index.ts";
+import type { Camp, Cue, HeroState, Side, Slot } from "#/rules/index.ts";
 import { Leftovers } from "./leftovers.ts";
 import { Shots } from "./shots.ts";
 import { Splashes } from "./splashes.ts";
@@ -50,7 +50,7 @@ export class Effects {
     );
   }
 
-  #burst(x: number, z: number, size: number, side: Side, clock: number, drops?: number): void {
+  #burst(x: number, z: number, size: number, side: Camp, clock: number, drops?: number): void {
     this.#splashes.burst(x, z, size, side, clock, drops);
     this.#ripple({ x, z, size: size * 1.5, power: size * 0.32 });
   }
@@ -73,8 +73,13 @@ export class Effects {
     } else if (cue.kind === "break") {
       const post = scene.posts.find((each) => each.id === cue.to);
       if (post) this.#burst(post.x, post.z, 5, post.side, clock, 40);
-    } else if (cue.kind === "hashi" && cue.stage === "snap")
-      this.#burst(cue.x, cue.z, 4.2, 1, clock, 34);
+    } else if (cue.kind === "flip") {
+      const post = scene.posts.find((each) => each.id === cue.to);
+      if (post) this.#burst(post.x, post.z, 4, cue.side, clock, 30);
+    } else if (cue.kind === "aku")
+      this.#burst(cue.x, cue.z, 5, cue.risen ? WILD : cue.side, clock, 40);
+    else if (cue.kind === "hashi" && cue.stage === "snap")
+      this.#burst(cue.x, cue.z, 4.2, SHIRO, clock, 34);
     else if (cue.kind === "release") {
       const hero = heroOf(cue.by);
       if (!hero || cue.act === "none") return;
@@ -93,7 +98,7 @@ export class Effects {
     }
   }
 
-  #relation(scene: Scene, side: Side, by: number): Relation {
+  #relation(scene: Scene, side: Camp, by: number): Relation {
     if (by === scene.you) return "own";
     const mine = scene.heroes.find((hero) => hero.id === scene.you)?.side ?? 0;
     return mine === side ? "ally" : "foe";
@@ -162,6 +167,16 @@ export class Effects {
         strength: flow.hashi === "lock" ? 1 : 0.8,
         relation: "foe",
       });
+    if (flow.ladle !== "away")
+      marks.add({
+        area: { form: "disc", size: LADLE_RULE.size, wide: 0 },
+        x: flow.ladleX,
+        z: flow.ladleZ,
+        face: 0,
+        fill: flow.ladle === "aim" ? clamp(flow.ladleSince / TICKS / LADLE_RULE.aim, 0, 1) : 1,
+        strength: 1,
+        relation: this.#relation(scene, flow.ladleSide, -1),
+      });
     const me = scene.me;
     if (me && aim && me.out <= 0) {
       const move = actionOf(me.hero, aim.slot, 0);
@@ -184,6 +199,8 @@ export class Effects {
       for (const hero of scene.heroes)
         if (hero.marks & MARK.dive && hero.out <= 0)
           this.#splashes.burst(hero.x, hero.z, 0.8, hero.side, clock, 3);
+      if (flow.ladle === "pour")
+        this.#burst(flow.ladleX, flow.ladleZ, 3.4, flow.ladleSide, clock, 9);
     }
     this.#splashes.draw(clock);
     this.#shots.draw(scene.shots, clock);

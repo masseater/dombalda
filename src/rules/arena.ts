@@ -1,33 +1,30 @@
 import { clamp, gap } from "#/math.ts";
-import type { PostState } from "./state.ts";
-import type { Side } from "./names.ts";
 import { AKA, SHIRO } from "./names.ts";
+import type { PostKind, Side } from "./names.ts";
 
-export interface Rock {
+export interface Dot {
+  x: number;
+  z: number;
+}
+
+export interface Rock extends Dot {
   kind: "daikon" | "konjac";
-  x: number;
-  z: number;
   r: number;
 }
 
-export interface Leaf {
-  x: number;
-  z: number;
+export interface Leaf extends Dot {
   r: number;
 }
 
-export interface Boil {
-  x: number;
-  z: number;
+export interface Boil extends Dot {
   r: number;
   power: number;
 }
 
-export interface PostSpot {
+export interface PostSpot extends Dot {
   side: Side;
-  post: PostState["post"];
-  x: number;
-  z: number;
+  post: PostKind;
+  lane: number;
 }
 
 export interface Timetable {
@@ -35,69 +32,102 @@ export interface Timetable {
   waveEvery: number;
   hashi: number;
   hashiEvery: number;
+  aku: number;
+  akuEvery: number;
+  tender: number;
   shime: number;
   end: number;
 }
 
 export interface Arena {
-  id: ArenaId;
   times: Timetable;
-  seats: number;
   radius: number;
   posts: readonly PostSpot[];
-  lanes: readonly (readonly { x: number; z: number }[])[];
+  lanes: readonly (readonly Dot[])[];
   rocks: readonly Rock[];
   leaves: readonly Leaf[];
   boils: readonly Boil[];
+  aku: Dot;
   rim: number;
   start(x: number, z: number): 1 | -1;
 }
 
-export type ArenaId = "straight";
+function turned<T extends Dot>(half: readonly T[]): T[] {
+  return [...half, ...half.map((each) => ({ ...each, x: -each.x, z: -each.z }))];
+}
 
-const STRAIGHT: Arena = {
-  id: "straight",
-  times: { wave: 3, waveEvery: 17, hashi: 75, hashiEvery: 60, shime: 300, end: 420 },
-  seats: 1,
-  radius: 40,
+const LOBE = 28;
+const EYE = 7;
+
+export const POT: Arena = {
+  times: {
+    wave: 4,
+    waveEvery: 22,
+    hashi: 90,
+    hashiEvery: 65,
+    aku: 150,
+    akuEvery: 120,
+    tender: 150,
+    shime: 480,
+    end: 600,
+  },
+  radius: 56,
   posts: [
-    { side: AKA, post: "core", x: -33, z: 0 },
-    { side: AKA, post: "bag", x: -16.5, z: 0 },
-    { side: SHIRO, post: "core", x: 33, z: 0 },
-    { side: SHIRO, post: "bag", x: 16.5, z: 0 },
+    { side: AKA, post: "core", x: -46, z: 0, lane: 0 },
+    { side: AKA, post: "bag", x: -35, z: -18.3, lane: 0 },
+    { side: AKA, post: "bag", x: -19, z: 25.3, lane: 1 },
+    { side: SHIRO, post: "core", x: 46, z: 0, lane: 0 },
+    { side: SHIRO, post: "bag", x: 19, z: -25.3, lane: 0 },
+    { side: SHIRO, post: "bag", x: 35, z: 18.3, lane: 1 },
+    { side: AKA, post: "naruto", x: 0, z: -LOBE, lane: 0 },
+    { side: SHIRO, post: "naruto", x: 0, z: LOBE, lane: 1 },
   ],
   lanes: [
     [
-      { x: -33, z: 0 },
-      { x: 33, z: 0 },
+      { x: -46, z: 0 },
+      { x: -38, z: -15 },
+      { x: -21, z: -27 },
+      { x: 0, z: -LOBE },
+      { x: 21, z: -25 },
+      { x: 37, z: -13 },
+      { x: 46, z: 0 },
+    ],
+    [
+      { x: -46, z: 0 },
+      { x: -37, z: 13 },
+      { x: -21, z: 25 },
+      { x: 0, z: LOBE },
+      { x: 21, z: 27 },
+      { x: 38, z: 15 },
+      { x: 46, z: 0 },
     ],
   ],
-  rocks: [
-    { kind: "daikon", x: -4, z: 12, r: 3 },
-    { kind: "daikon", x: 4, z: -12, r: 3 },
-    { kind: "daikon", x: -20, z: -14, r: 3.4 },
-    { kind: "daikon", x: 20, z: 14, r: 3.4 },
-    { kind: "konjac", x: 14, z: -22, r: 2.6 },
-    { kind: "konjac", x: -14, z: 22, r: 2.6 },
-  ],
-  leaves: [
-    { x: 7, z: 19, r: 4.6 },
-    { x: -7, z: -19, r: 4.6 },
-  ],
+  rocks: turned<Rock>([
+    { kind: "daikon", x: -14, z: -11, r: 3.4 },
+    { kind: "konjac", x: -16, z: 11, r: 2.8 },
+    { kind: "konjac", x: -33, z: 3, r: 2.8 },
+    { kind: "daikon", x: -28, z: -40, r: 3.4 },
+    { kind: "konjac", x: -31, z: 37, r: 2.8 },
+  ]),
+  leaves: turned<Leaf>([
+    { x: -9, z: -41, r: 4.6 },
+    { x: -23, z: -4, r: 4.2 },
+  ]),
   boils: [
-    { x: 0, z: 0, r: 13, power: 1.5 },
-    { x: -14, z: 12, r: 6, power: 1.3 },
-    { x: 14, z: -12, r: 6, power: 1.3 },
+    { x: 0, z: 0, r: 10, power: 1.5 },
+    { x: 0, z: -LOBE, r: EYE, power: 1.7 },
+    { x: 0, z: LOBE, r: EYE, power: 1.7 },
   ],
+  aku: { x: 0, z: 0 },
   rim: 0.55,
-  start: (x) => (x < 0 ? 1 : -1),
+  start: (x, z) => {
+    if (gap(x, z, 0, -LOBE) < EYE) return 1;
+    if (gap(x, z, 0, LOBE) < EYE) return -1;
+    if (gap(x, z, 0, -LOBE) < LOBE) return -1;
+    if (gap(x, z, 0, LOBE) < LOBE) return 1;
+    return x < 0 ? 1 : -1;
+  },
 };
-
-const ARENAS: Record<ArenaId, Arena> = { straight: STRAIGHT };
-
-export function arenaOf(id: ArenaId): Arena {
-  return ARENAS[id];
-}
 
 export function heatAt(arena: Arena, x: number, z: number): number {
   const out = gap(x, z, 0, 0) / arena.radius;

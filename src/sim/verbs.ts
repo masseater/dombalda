@@ -1,9 +1,19 @@
-import { gap } from "#/math.ts";
-import { doneOf, HERO_BODY, inside, POST_BODY, powerOf, ticks } from "#/rules/index.ts";
-import type { Area, Blow, Fighter, Move, Patch, Slot, Spot, Throw } from "#/rules/index.ts";
+import { clamp, gap } from "#/math.ts";
+import {
+  doneOf,
+  DONENESS,
+  HERO_BODY,
+  inside,
+  MOB_BODY,
+  POST_BODY,
+  powerOf,
+  ticks,
+} from "#/rules/index.ts";
+import type { Area, Blow, Camp, Fighter, Help, Patch, Slot, Spot, Throw } from "#/rules/index.ts";
+import { COOLS } from "./body.ts";
 import type { Body, BodyVerbs } from "./body.ts";
 import { afflict, has, hurtHero, hurtMob, hurtPost, mightOf } from "./combat.ts";
-import { cue, freshId, reachable } from "./world.ts";
+import { alive, cue, freshId, reachable } from "./world.ts";
 import type { Hero, World } from "./world.ts";
 
 function sting(by: Hero, blow: Blow): Blow {
@@ -12,35 +22,68 @@ function sting(by: Hero, blow: Blow): Blow {
     : blow;
 }
 
+function mend(world: World, by: Hero, to: Hero, amount: number): void {
+  const given = Math.min(to.hpMax - to.hp, amount * powerOf(by.level));
+  if (given < 1) return;
+  to.hp += given;
+  by.healed += given;
+  cue(world, { kind: "heal", ago: 0, to: to.id, amount: given });
+}
+
+function shield(to: Hero, amount: number, secs: number): void {
+  to.guard = Math.max(to.guard, Math.round(amount));
+  to.guardLeft = Math.max(to.guardLeft, ticks(secs));
+}
+
+export function aidArea(world: World, by: Hero, area: Area, help: Help, at: Spot): number {
+  let aided = 0;
+  for (const friend of world.heroes) {
+    if (friend.side !== by.side || !alive(friend)) continue;
+    if (!inside(area, at, friend.x, friend.z, HERO_BODY.radius)) continue;
+    aided += 1;
+    if (help.heal) mend(world, by, friend, help.heal);
+    if (help.guard) shield(friend, help.guard.amount * powerOf(by.level), help.guard.secs);
+    if (help.haste) {
+      friend.haste = help.haste.share;
+      friend.hasteLeft = ticks(help.haste.secs);
+    }
+    if (help.cook && friend !== by)
+      friend.done = clamp(friend.done + help.cook, 0, Math.max(friend.done, DONENESS.over - 1));
+  }
+  return aided;
+}
+
 export function strikeArea(
   world: World,
-  by: Hero,
+  by: Hero | undefined,
+  side: Camp,
   area: Area,
   blow: Blow,
   at: Spot,
   power: number,
 ): number {
   let struck = 0;
-  const felt = sting(by, blow);
+  const felt = by ? sting(by, blow) : blow;
+  const from = by?.id ?? 0xff;
   for (const foe of world.heroes) {
-    if (foe.side === by.side || !reachable(foe)) continue;
+    if (foe.side === side || !reachable(foe)) continue;
     if (!inside(area, at, foe.x, foe.z, HERO_BODY.radius)) continue;
     struck += 1;
     const face = area.form === "disc" ? Math.atan2(foe.z - at.z, foe.x - at.x) : at.face;
-    hurtHero(world, foe, felt.harm * power, by, by.id, felt.heavy ?? false);
+    hurtHero(world, foe, felt.harm * power, by, from, felt.heavy ?? false);
     afflict(foe, felt, by, face);
   }
   for (const mob of world.mobs) {
-    if (mob.side === by.side || mob.health <= 0) continue;
-    if (!inside(area, at, mob.x, mob.z, 0.75)) continue;
+    if (mob.side === side || mob.health <= 0) continue;
+    if (!inside(area, at, mob.x, mob.z, MOB_BODY[mob.mob].radius)) continue;
     struck += 1;
     hurtMob(world, mob, felt.harm * power, by);
   }
   for (const post of world.posts) {
-    if (post.side === by.side || post.hp <= 0 || post.shut) continue;
+    if (!by || post.side === side || post.hp <= 0 || post.shut) continue;
     if (!inside(area, at, post.x, post.z, POST_BODY[post.post].radius)) continue;
     struck += 1;
-    hurtPost(world, post, felt.harm * power * POST_BODY.hero, by, by.id);
+    hurtPost(world, post, felt.harm * power * POST_BODY.hero, by, from);
   }
   return struck;
 }
@@ -112,27 +155,27 @@ export function verbsOf(world: World): BodyVerbs {
     begun: (body: Body, slot: Slot) => {
       announce("act", body, slot);
     },
-    fired: (body: Body, slot: Slot, move: Move) => {
+    fired: (body: Body, slot: Slot) => {
       announce("release", body, slot);
       const hero = world.heroes[body.id]!;
       if (slot === "ult") {
         if (has(hero, "ponzu")) hero.done = 35;
       } else if (slot !== "attack" && has(hero, "yuzu")) {
-        const cool = Math.round(ticks(move.cool) * 0.82);
-        if (slot === "a") hero.coolA = cool;
-        else if (slot === "b") hero.coolB = cool;
-        else hero.coolDive = cool;
+        hero[COOLS[slot]] = Math.round(hero[COOLS[slot]] * 0.82);
       }
     },
     strike: (by, area, blow, at) =>
       strikeArea(
         world,
         own(by),
+        by.side,
         area,
         blow,
         at ?? { x: by.x, z: by.z, face: by.face },
         mightWhile(world, by),
       ),
+    aid: (by, area, help, at) =>
+      aidArea(world, own(by), area, help, at ?? { x: by.x, z: by.z, face: by.face }),
     shoot: (by, spec) => {
       shootFrom(world, own(by), spec);
     },
@@ -171,20 +214,18 @@ export function verbsOf(world: World): BodyVerbs {
       hero.hasteLeft = ticks(secs);
     },
     heal: (by, amount) => {
-      const hero = own(by);
-      const given = Math.min(hero.hpMax - hero.hp, amount * powerOf(hero.level));
-      if (given < 1) return;
-      hero.hp += given;
-      cue(world, { kind: "heal", ago: 0, to: hero.id, amount: given });
+      mend(world, own(by), own(by), amount);
     },
     guard: (by, amount, secs) => {
-      const hero = own(by);
-      hero.guard = Math.max(hero.guard, amount);
-      hero.guardLeft = ticks(secs);
+      shield(own(by), amount * powerOf(by.level), secs);
     },
     splash: (by, x, z, size) => {
       world.field.paint(by.side, x, z, size, 0.9);
       cue(world, { kind: "splash", ago: 0, side: by.side, x, z, size });
+    },
+    refund: (by, slot, share) => {
+      const hero = own(by);
+      hero[COOLS[slot]] = Math.round(hero[COOLS[slot]] * (1 - share));
     },
   };
 }

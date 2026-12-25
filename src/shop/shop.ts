@@ -1,59 +1,31 @@
+import { CODE, openDoor, visit } from "#/friends/index.ts";
+import type { Door } from "#/friends/index.ts";
 import { Match } from "#/match/index.ts";
-import { Front, Gather, Receipt } from "#/menus/index.ts";
-import type { Choice } from "#/menus/index.ts";
+import { Dials, Front, Gather, Receipt } from "#/menus/index.ts";
+import type { Taste } from "#/menus/index.ts";
 import type { RoomCard } from "#/net/index.ts";
-import { Kitchen, seatFor, WireHost } from "#/play/index.ts";
+import { Guest, House } from "#/play/index.ts";
 import type { Host } from "#/play/index.ts";
-import { AKA, arenaOf, SHIRO } from "#/rules/index.ts";
-import type { ArenaId, HeroId } from "#/rules/index.ts";
+import { AKA, POT } from "#/rules/index.ts";
 import { Sound } from "#/sound/index.ts";
 import { Stage } from "#/stage/index.ts";
 import { Attract } from "./attract.ts";
-import { Pace } from "./pace.ts";
-import { keepSeat, seatLeft } from "./seat.ts";
 import { Showcase } from "./showcase.ts";
-
-const ARENA: ArenaId = "straight";
+import { keepTaste, tasteLeft, tokenLeft } from "./kept.ts";
 
 type Screen = Front | Gather | Receipt;
-
-function rivalOf(hero: HeroId): HeroId {
-  return hero === "ebi" ? "negi" : "ebi";
-}
-
-function soloCard(hero: HeroId): RoomCard {
-  return {
-    kind: "room",
-    stage: "gather",
-    arena: ARENA,
-    code: "",
-    you: 0,
-    left: 0,
-    seats: [
-      { id: 0, side: AKA, hero, name: "", human: true, ready: false, linked: true },
-      {
-        id: 1,
-        side: SHIRO,
-        hero: rivalOf(hero),
-        name: "",
-        human: false,
-        ready: true,
-        linked: true,
-      },
-    ],
-  };
-}
 
 export class Shop {
   readonly #root: HTMLElement;
   readonly #stage: Stage;
   readonly #sound = new Sound();
-  readonly #pace = new Pace(Math.min(2, window.devicePixelRatio));
-  readonly #showcase = new Showcase(ARENA);
+  readonly #showcase = new Showcase();
   #attract: Attract | undefined;
+  #house: House | undefined;
+  #door: Door | undefined;
+  #host: Host | undefined;
   #match: Match | undefined;
   #screen: Screen | undefined;
-  #last: Choice = { mode: "solo" };
   #before = 0;
 
   constructor(root: HTMLElement) {
@@ -67,13 +39,24 @@ export class Shop {
     window.addEventListener("pointerdown", () => {
       this.#sound.wake();
     });
+    root.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("button"))
+        this.#sound.tap("press");
+    });
+  }
+
+  #serve(taste: Taste): void {
+    this.#sound.level("music", taste.music);
+    this.#sound.level("effects", taste.effects);
+    this.#stage.grade(taste.grade);
   }
 
   async open(): Promise<void> {
+    const code = location.hash.slice(1).toUpperCase();
     await this.#stage.open();
-    const kept = seatLeft();
+    this.#serve(tasteLeft());
     this.#front();
-    if (kept) this.#join(new WireHost(kept, location.href));
+    if (CODE.pattern.test(code)) this.#visit(code);
     await this.#stage.renderer.setAnimationLoop(() => {
       this.#frame(performance.now());
     });
@@ -82,60 +65,136 @@ export class Shop {
   #fit(): void {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    this.#stage.fit(width, height, this.#pace.ratio);
+    this.#stage.fit(width, height);
     this.#match?.fit(width, height, Math.min(2, window.devicePixelRatio));
   }
 
   #frame(now: number): void {
     const secs = Math.min(0.1, (now - this.#before) / 1000);
     this.#before = now;
-    if (this.#pace.beat(now)) this.#fit();
     if (this.#match) this.#match.frame(now);
-    else if (this.#attract) this.#attract.play(this.#stage, now, secs);
+    else if (this.#attract) this.#attract.play(this.#stage, secs);
     else this.#showcase.play(this.#stage, now, secs);
-    this.#stage.show();
+    this.#stage.show(now);
   }
 
   #show(next: Screen | undefined): void {
-    if (this.#screen instanceof Gather) this.#screen.close();
     this.#screen?.root.remove();
     this.#screen = next;
     if (next) this.#root.append(next.root);
   }
 
   #dress(): void {
-    this.#stage.dress(arenaOf(ARENA), AKA);
+    this.#stage.dress(POT, AKA);
     this.#fit();
-  }
-
-  #front(note = ""): void {
-    this.#finish();
-    const front = new Front((choice) => {
-      this.#choose(choice);
-    });
-    front.say(note);
-    this.#attract = new Attract(ARENA);
-    this.#dress();
-    this.#show(front);
   }
 
   #finish(): void {
     this.#match?.close();
     this.#match = undefined;
     this.#attract = undefined;
-    this.#sound.hush();
+  }
+
+  #quit(): void {
+    this.#finish();
+    this.#host?.close();
+    this.#host = undefined;
+    this.#door?.close();
+    this.#door = undefined;
+    this.#house?.close();
+    this.#house = undefined;
+    history.replaceState(null, "", location.pathname);
+  }
+
+  #front(note = ""): void {
+    this.#quit();
+    const dials = new Dials(tasteLeft(), (taste) => {
+      keepTaste(taste);
+      this.#serve(taste);
+    });
+    const front = new Front(
+      () => {
+        this.#cook();
+      },
+      (code) => {
+        this.#visit(code);
+      },
+      dials.root,
+    );
+    front.say(note);
+    this.#attract = new Attract();
+    this.#dress();
+    this.#show(front);
+    this.#sound.enter("front");
+  }
+
+  #cook(): void {
+    this.#sound.wake();
+    this.#house = new House({ seed: Math.floor(Math.random() * 1e9), temper: "easy" });
+    this.#enter(this.#house.host);
+  }
+
+  #visit(code: string): void {
+    history.replaceState(null, "", "#" + code);
+    const guest = new Guest();
+    this.#enter(guest);
+    void visit(code, tokenLeft(), guest);
+    if (this.#screen instanceof Front) this.#screen.say("鍋を探している");
+  }
+
+  async #invite(): Promise<string> {
+    this.#door ??= await openDoor((token, link) => this.#house!.sit(token, link));
+    return this.#door.code;
+  }
+
+  #enter(host: Host): void {
+    this.#host = host;
+    host.onGone((why) => {
+      if (this.#host === host) this.#front(why);
+    });
+    host.onRoom((card) => {
+      if (this.#host !== host) return;
+      if (card.stage === "gather") this.#gather(host, card);
+      else if (card.stage === "play" && !this.#match) this.#begin(host, card);
+    });
+  }
+
+  #gather(host: Host, card: RoomCard): void {
+    if (this.#screen instanceof Gather) {
+      this.#screen.draw(card);
+      return;
+    }
+    this.#finish();
+    this.#dress();
+    const gather = new Gather({
+      ask: (ask) => {
+        host.ask(ask);
+      },
+      leave: () => {
+        this.#front();
+      },
+      invite: this.#house ? async () => await this.#invite() : undefined,
+      show: (hero) => {
+        this.#showcase.hero = hero;
+      },
+      portrait: (hero, side) => this.#stage.portrait(hero, side),
+    });
+    gather.draw(card);
+    this.#show(gather);
+    this.#sound.enter("gather");
   }
 
   #begin(host: Host, card: RoomCard): void {
+    this.#finish();
     this.#show(undefined);
-    this.#attract = undefined;
+    this.#sound.enter("match");
     this.#match = new Match(host, card, this.#stage, this.#sound, (scene) => {
+      this.#sound.enter("receipt");
       this.#show(
         new Receipt(
           scene,
           () => {
-            this.#finish();
-            this.#choose(this.#last);
+            host.ask({ kind: "again" });
           },
           () => {
             this.#front();
@@ -145,94 +204,5 @@ export class Shop {
     });
     this.#root.append(this.#match.root);
     this.#fit();
-  }
-
-  #choose(choice: Choice): void {
-    this.#last = choice;
-    this.#sound.wake();
-    if (choice.mode === "solo") {
-      this.#alone();
-      return;
-    }
-    seatFor(choice, location.href).then(
-      (ticket) => {
-        keepSeat(ticket);
-        this.#join(new WireHost(ticket, location.href));
-      },
-      (error: unknown) => {
-        this.#front(error instanceof Error ? error.message : "つながらない");
-      },
-    );
-  }
-
-  #gather(choose: (hero: HeroId) => void, ready: () => void, leave: () => void): Gather {
-    this.#attract = undefined;
-    this.#dress();
-    const gather = new Gather(choose, ready, leave, (hero) => {
-      this.#showcase.hero = hero;
-    });
-    this.#show(gather);
-    return gather;
-  }
-
-  #alone(): void {
-    let hero = this.#showcase.hero;
-    const gather = this.#gather(
-      (chosen) => {
-        hero = chosen;
-        gather.draw(soloCard(hero));
-      },
-      () => {
-        const kitchen = new Kitchen({
-          arena: ARENA,
-          seed: Math.floor(Math.random() * 1e9),
-          you: 0,
-          seats: soloCard(hero).seats.map((seat) => ({
-            side: seat.side,
-            hero: seat.hero,
-            human: seat.human,
-            temper: "plain" as const,
-          })),
-        });
-        kitchen.onRoom((card) => {
-          this.#begin(kitchen, card);
-        });
-        kitchen.run();
-      },
-      () => {
-        this.#front();
-      },
-    );
-    gather.draw(soloCard(hero));
-  }
-
-  #join(host: WireHost): void {
-    let gather: Gather | undefined;
-    let playing = false;
-    host.onGone((why) => {
-      keepSeat(undefined);
-      this.#front(why);
-    });
-    host.onRoom((card) => {
-      if (card.stage === "gather") {
-        gather ??= this.#gather(
-          (hero) => {
-            host.choose(hero);
-          },
-          () => {
-            host.ready();
-          },
-          () => {
-            keepSeat(undefined);
-            host.close();
-            this.#front();
-          },
-        );
-        gather.draw(card);
-      } else if (!playing) {
-        playing = true;
-        this.#begin(host, card);
-      }
-    });
   }
 }

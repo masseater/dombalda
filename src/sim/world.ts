@@ -1,19 +1,18 @@
 import { kitOf } from "#/heroes/index.ts";
 import {
   AKA,
-  arenaOf,
+  CREW,
   diceOf,
   LEVELS,
   NOBODY,
   POST_BODY,
   POST_IDS,
-  PRICE,
-  SHIRO,
+  POT,
+  priceOf,
   ticks,
 } from "#/rules/index.ts";
 import type {
   Arena,
-  ArenaId,
   Blow,
   Cue,
   Dice,
@@ -58,7 +57,8 @@ export interface Hero extends HeroState, OwnState {
   dealt: number;
   toPosts: number;
   taken: number;
-  seen: number;
+  healed: number;
+  callLeft: number;
 }
 
 export interface Mob extends MobState {
@@ -70,6 +70,8 @@ export interface Mob extends MobState {
   wait: number;
   windup: number;
   power: number;
+  calm: number;
+  last: Side;
 }
 
 export interface Shot extends ShotState {
@@ -92,6 +94,7 @@ export interface Zone extends ZoneState {
 }
 
 export interface Post extends PostState {
+  lane: number;
   wait: number;
   heat: number;
   calm: number;
@@ -112,7 +115,8 @@ export interface World extends Snapshot {
   nextWave: number;
   spawns: { tick: number; side: Side; lane: number; mob: MobState["mob"] }[];
   nextHashi: number;
-  boiling: number;
+  nextAku: number;
+  ladleTo: number;
   soupTurn: number;
 }
 
@@ -123,16 +127,16 @@ export interface Seat {
 }
 
 export interface Setup {
-  arena: ArenaId;
   seed: number;
   seats: readonly Seat[];
 }
 
 function heroOf(seat: Seat, id: number, arena: Arena, order: number): Hero {
-  const body = kitOf(seat.hero).body;
+  const kit = kitOf(seat.hero);
+  const body = kit.body;
   const core = arena.posts.find((post) => post.side === seat.side && post.post === "core")!;
   const inward = Math.atan2(-core.z, -core.x);
-  const fan = inward + (order - (arena.seats - 1) / 2) * 0.7;
+  const fan = inward + (order - (CREW - 1) / 2) * 0.7;
   const homeX = core.x + Math.cos(fan) * 4.6;
   const homeZ = core.z + Math.sin(fan) * 4.6;
   return {
@@ -149,7 +153,7 @@ function heroOf(seat: Seat, id: number, arena: Arena, order: number): Hero {
     level: 1,
     xp: 0,
     done: 0,
-    price: PRICE.base,
+    price: priceOf(kit),
     out: 0,
     act: "none",
     step: 0,
@@ -213,12 +217,13 @@ function heroOf(seat: Seat, id: number, arena: Arena, order: number): Hero {
     dealt: 0,
     toPosts: 0,
     taken: 0,
-    seen: 0,
+    healed: 0,
+    callLeft: 0,
   };
 }
 
 export function createWorld(setup: Setup): World {
-  const arena = arenaOf(setup.arena);
+  const arena = POT;
   const field = new Soup(arena);
   const orders: [number, number] = [0, 0];
   const heroes = setup.seats.map((seat, id) => heroOf(seat, id, arena, orders[seat.side]++));
@@ -234,6 +239,7 @@ export function createWorld(setup: Setup): World {
       hpMax: body.hp,
       shut: spot.post === "core",
       prey: NOBODY,
+      lane: spot.lane,
       wait: 0,
       heat: 0,
       calm: 0,
@@ -257,6 +263,13 @@ export function createWorld(setup: Setup): World {
       hashiZ: 0,
       hashiFace: 0,
       hashiPrey: NOBODY,
+      hashiIn: 0,
+      ladle: "away",
+      ladleSide: AKA,
+      ladleSince: 0,
+      ladleX: 0,
+      ladleZ: 0,
+      akuIn: 0,
     },
     heroes,
     mobs: [],
@@ -270,7 +283,8 @@ export function createWorld(setup: Setup): World {
     nextWave: ticks(arena.times.wave),
     spawns: [],
     nextHashi: ticks(arena.times.hashi),
-    boiling: 0,
+    nextAku: ticks(arena.times.aku),
+    ladleTo: NOBODY,
     soupTurn: 0,
   };
 }
@@ -291,5 +305,3 @@ export function alive(hero: Hero): boolean {
 export function reachable(hero: Hero): boolean {
   return hero.outLeft === 0 && hero.dive === 0;
 }
-
-export const SIDES = [AKA, SHIRO] as const;

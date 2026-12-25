@@ -6,10 +6,10 @@ import type { BrowserType } from "playwright-core";
 
 const { values } = parseArgs({
   options: {
-    url: { type: "string", default: "http://localhost:5230/film" },
+    url: { type: "string", default: "http://localhost:5230/dombalda/film.html" },
     out: { type: "string", default: "out" },
     seed: { type: "string", default: "1" },
-    heroes: { type: "string", default: "ebi,negi" },
+    heroes: { type: "string", default: "ebi,tofu,negi/gyu,kani,shiitake" },
     you: { type: "string", default: "0" },
     ticks: { type: "string", default: "300,900,1800" },
     size: { type: "string", default: "1280x720" },
@@ -63,7 +63,7 @@ if (values.still) {
 } else {
   await page.evaluate((cut) => (window as unknown as Page).openFilm(cut), {
     seed: Number(values.seed),
-    heroes: values.heroes.split(","),
+    heroes: values.heroes.split("/").map((team) => team.split(",")),
     you: Number(values.you),
     hud: !values.bare,
     width,

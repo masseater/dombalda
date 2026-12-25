@@ -1,8 +1,9 @@
 import { Group } from "three/webgpu";
 import { clamp, mix, mixTurn, TAU } from "#/math.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
-import { joined, placed, skin, tube } from "#/mold/index.ts";
+import { ball, joined, placed, skin, tube } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
+import { diceOf } from "#/rules/index.ts";
 import type { MobState } from "#/rules/index.ts";
 import { Flock, Stance } from "#/flock/index.ts";
 
@@ -119,6 +120,29 @@ function clampRing(edge: number): (r: number) => Coat {
   };
 }
 
+function akuCast(): Cast {
+  const dice = diceOf(41);
+  const bubble = (size: number) =>
+    ball(
+      size,
+      (_, v) => {
+        const paint = mixPaint(paintOf(0x9c8a63), paintOf(0xe9dfc2), v);
+        return { raw: paint, done: paint, shine: 1.2 };
+      },
+      14,
+    );
+  return joined(
+    Array.from({ length: 44 }, (_, at) => {
+      const share = at / 44;
+      const a = at * 2.4;
+      const r = Math.sqrt(1 - share) * 2.9;
+      return placed(bubble(dice.between(0.5, 1.15)), {
+        at: [Math.cos(a) * r, share * 3.1, Math.sin(a) * r],
+      });
+    }),
+  );
+}
+
 interface Trace {
   x: number;
   z: number;
@@ -133,12 +157,16 @@ interface Trace {
 
 export class Mobs {
   readonly root = new Group();
-  readonly #flocks = { ball: new Flock(ballCast(), 96), egg: new Flock(eggCast(), 40) };
+  readonly #flocks = {
+    ball: new Flock(ballCast(), 96),
+    egg: new Flock(eggCast(), 40),
+    aku: new Flock(akuCast(), 1),
+  };
   readonly #traces = new Map<number, Trace>();
   readonly #stance = new Stance();
 
   constructor() {
-    this.root.add(this.#flocks.ball.mesh, this.#flocks.egg.mesh);
+    this.root.add(...Object.values(this.#flocks).map((flock) => flock.mesh));
   }
 
   draw(mobs: readonly MobState[], clock: number, secs: number): void {

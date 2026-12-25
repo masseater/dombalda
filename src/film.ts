@@ -2,9 +2,9 @@ import "@fontsource/dela-gothic-one/400.css";
 import "@fontsource/yusei-magic/400.css";
 import { Touch } from "#/controls/index.ts";
 import { Hud } from "#/hud/index.ts";
-import { Kitchen, Session, Tableau } from "#/play/index.ts";
+import { Screening, Session, Tableau } from "#/play/index.ts";
 import type { Pose, Scene } from "#/play/index.ts";
-import { AKA, arenaOf, SHIRO, TICKS } from "#/rules/index.ts";
+import { AKA, POT, TICKS } from "#/rules/index.ts";
 import type { HeroId, MobState, Side } from "#/rules/index.ts";
 import { Stage } from "#/stage/index.ts";
 import type { Shot } from "#/stage/index.ts";
@@ -17,8 +17,8 @@ interface Frame {
 
 interface Cut extends Frame {
   seed: number;
-  heroes: readonly [HeroId, HeroId];
-  you: Side;
+  heroes: readonly [readonly HeroId[], readonly HeroId[]];
+  you: number;
   hud: boolean;
 }
 
@@ -29,24 +29,24 @@ interface Still extends Frame {
 }
 
 class Film {
-  readonly #kitchen: Kitchen;
+  readonly #screening: Screening;
   readonly #session: Session;
   readonly #stage: Stage;
   readonly #hud: Hud | undefined;
   #tick = 0;
   #scene: Scene | undefined;
 
-  constructor(stage: Stage, hud: Hud | undefined, kitchen: Kitchen, session: Session) {
+  constructor(stage: Stage, hud: Hud | undefined, screening: Screening, session: Session) {
     this.#stage = stage;
     this.#hud = hud;
-    this.#kitchen = kitchen;
+    this.#screening = screening;
     this.#session = session;
   }
 
   #turn(): void {
     this.#tick += 1;
     const now = (this.#tick * 1000) / TICKS;
-    this.#kitchen.step(now);
+    this.#screening.beat(now);
     this.#scene = this.#session.frame(now);
   }
 
@@ -81,7 +81,7 @@ async function dressed(frame: Frame, side: Side, hud?: Hud): Promise<Stage> {
     document.fonts.load('16px "Yusei Magic"', "生煮食¥0123456789"),
     document.fonts.load('16px "Dela Gothic One"', "0123456789生煮食"),
   ]);
-  stage.dress(arenaOf("straight"), side);
+  stage.dress(POT, side);
   stage.fit(frame.width, frame.height, frame.ratio);
   hud?.fit(frame.width, frame.height, frame.ratio);
   return stage;
@@ -89,25 +89,22 @@ async function dressed(frame: Frame, side: Side, hud?: Hud): Promise<Stage> {
 
 async function openStill(plan: Still): Promise<void> {
   const stage = await dressed(plan, AKA);
-  const tableau = new Tableau("straight");
+  const tableau = new Tableau();
   for (let tick = 1; tick <= 40; tick++)
     stage.play(tableau.at(tick, plan.poses, plan.mobs), 1 / TICKS, plan.shot);
   stage.show();
 }
 
 async function openFilm(cut: Cut): Promise<void> {
-  const kitchen = new Kitchen({
-    arena: "straight",
-    seed: cut.seed,
-    you: cut.you,
-    seats: [
-      { side: AKA, hero: cut.heroes[0], temper: "keen", human: false },
-      { side: SHIRO, hero: cut.heroes[1], temper: "keen", human: false },
-    ],
-  });
+  const screening = new Screening(
+    { seed: cut.seed, temper: "keen", cast: cut.heroes.flat() },
+    cut.you,
+  );
   let session: Session | undefined;
-  kitchen.onRoom((card) => {
-    session = new Session(kitchen, card, () => {
+  let side: Side = AKA;
+  screening.host.onRoom((card) => {
+    side = card.seats[card.you]!.side;
+    session = new Session(screening.host, card, () => {
       throw new Error("観戦中は操作しない");
     });
   });
@@ -118,7 +115,7 @@ async function openFilm(cut: Cut): Promise<void> {
         pick: () => {},
       })
     : undefined;
-  window.film = new Film(await dressed(cut, cut.you, hud), hud, kitchen, session!);
+  window.film = new Film(await dressed(cut, side, hud), hud, screening, session!);
 }
 
 declare global {

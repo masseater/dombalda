@@ -1,7 +1,22 @@
 import { gap } from "#/math.ts";
-import { AKA, MOB_BODY, NOBODY, POST_BODY, SOUP, TICK, ticks, WAVES } from "#/rules/index.ts";
+import {
+  HERO_BODY,
+  MOB_BODY,
+  MOB_IDS,
+  NOBODY,
+  POST_BODY,
+  POST_IDS,
+  SIDES,
+  SOUP,
+  TICK,
+  ticks,
+  trailOf,
+  WAVES,
+  WILD,
+} from "#/rules/index.ts";
+import type { Side } from "#/rules/index.ts";
 import { hurtHero, hurtMob, hurtPost, spawnMob } from "./combat.ts";
-import { cue, freshId, reachable, SIDES } from "./world.ts";
+import { cue, freshId, reachable } from "./world.ts";
 import type { Mob, World } from "./world.ts";
 import { settleOut } from "./body.ts";
 
@@ -27,17 +42,12 @@ function sendWave(world: World): void {
   cue(world, { kind: "wave", ago: 0, number: world.wave });
 }
 
-function pathOf(world: World, mob: Mob): readonly { x: number; z: number }[] {
-  const lane = world.arena.lanes[mob.lane]!;
-  return mob.side === AKA ? lane : lane.toReversed();
-}
-
 function preyOf(world: World, mob: Mob): number {
   const body = MOB_BODY[mob.mob];
   let best = NOBODY;
   let near: number = body.sight;
   for (const foe of world.mobs) {
-    if (foe.side === mob.side || foe.health <= 0) continue;
+    if (foe.side === mob.side || foe.side === WILD || foe.health <= 0) continue;
     const far = gap(mob.x, mob.z, foe.x, foe.z);
     if (far < near) {
       near = far;
@@ -75,19 +85,19 @@ interface Goal {
 
 function goalOf(world: World, id: number, from: number): Goal | undefined {
   if (id === NOBODY) return undefined;
-  if (id < 16) {
+  if (id < POST_IDS) {
     const hero = world.heroes[id]!;
     if (!reachable(hero)) return undefined;
     return {
       x: hero.x,
       z: hero.z,
-      radius: 1.1,
+      radius: HERO_BODY.radius,
       hit: (harm) => {
         hurtHero(world, hero, harm, undefined, from, false);
       },
     };
   }
-  if (id < 100) {
+  if (id < MOB_IDS) {
     const post = world.posts.find((each) => each.id === id);
     if (!post || post.hp <= 0 || post.shut) return undefined;
     return {
@@ -111,7 +121,11 @@ function goalOf(world: World, id: number, from: number): Goal | undefined {
   };
 }
 
-function lob(world: World, mob: Mob, harm: number): void {
+interface Trooper extends Mob {
+  side: Side;
+}
+
+function lob(world: World, mob: Trooper, harm: number): void {
   world.shots.push({
     id: freshId(world),
     side: mob.side,
@@ -155,7 +169,7 @@ function march(world: World, mob: Mob, x: number, z: number): void {
   settleOut(world, mob, body.radius);
 }
 
-function drive(world: World, mob: Mob): void {
+function drive(world: World, mob: Trooper): void {
   const body = MOB_BODY[mob.mob];
   if (mob.wait > 0) mob.wait -= 1;
   if ((world.tick + mob.id) % 8 === 0 && mob.windup === 0) mob.prey = preyOf(world, mob);
@@ -163,7 +177,7 @@ function drive(world: World, mob: Mob): void {
   if (!goal) {
     mob.prey = NOBODY;
     mob.windup = 0;
-    const path = pathOf(world, mob);
+    const path = trailOf(world.arena, mob.lane, mob.side).points;
     const next = path[Math.min(mob.leg, path.length - 1)]!;
     if (gap(mob.x, mob.z, next.x, next.z) < 3 && mob.leg < path.length - 1) mob.leg += 1;
     march(world, mob, next.x, next.z);
@@ -175,7 +189,8 @@ function drive(world: World, mob: Mob): void {
     if (mob.windup > 0) return;
     const harm = body.harm * mob.power;
     const postHarm = body.postHarm * mob.power;
-    if (mob.mob === "egg") lob(world, mob, mob.prey >= 16 && mob.prey < 100 ? postHarm : harm);
+    if (mob.mob === "egg")
+      lob(world, mob, mob.prey >= POST_IDS && mob.prey < MOB_IDS ? postHarm : harm);
     else if (far <= body.reach + 0.8) goal.hit(harm, postHarm);
     return;
   }
@@ -190,6 +205,10 @@ function drive(world: World, mob: Mob): void {
   } else march(world, mob, mob.x, mob.z);
 }
 
+function trooping(mob: Mob): mob is Trooper {
+  return mob.side !== WILD;
+}
+
 export function stepMobs(world: World): void {
   if (world.tick >= world.nextWave && world.flow.phase !== "over") {
     world.nextWave = world.tick + ticks(world.arena.times.waveEvery);
@@ -197,22 +216,19 @@ export function stepMobs(world: World): void {
   }
   world.spawns = world.spawns.filter((spawn) => {
     if (spawn.tick > world.tick) return true;
-    const lane = world.arena.lanes[spawn.lane]!;
-    const path = spawn.side === AKA ? lane : lane.toReversed();
-    const from = path[0]!;
-    const next = path[1]!;
-    const face = Math.atan2(next.z - from.z, next.x - from.x);
+    const from = trailOf(world.arena, spawn.lane, spawn.side).at(4);
     spawnMob(world, spawn.side, spawn.lane, spawn.mob, {
-      x: from.x + Math.cos(face) * 4 + world.dice.between(-0.4, 0.4),
-      z: from.z + Math.sin(face) * 4 + world.dice.between(-0.8, 0.8),
+      x: from.x + world.dice.between(-0.6, 0.6),
+      z: from.z + world.dice.between(-0.6, 0.6),
     });
     return false;
   });
-  for (const mob of world.mobs) if (mob.health > 0) drive(world, mob);
+  for (const mob of world.mobs) if (mob.health > 0 && trooping(mob)) drive(world, mob);
   world.mobs = world.mobs.filter((mob) => mob.health > 0);
 }
 
 export function paintMobs(world: World, secs: number): void {
   for (const mob of world.mobs)
-    world.field.paint(mob.side, mob.x, mob.z, SOUP.mob.size, SOUP.mob.rate * secs);
+    if (trooping(mob))
+      world.field.paint(mob.side, mob.x, mob.z, SOUP.mob.size, SOUP.mob.rate * secs);
 }

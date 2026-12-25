@@ -2,6 +2,7 @@ export interface Dice {
   next(): number;
   between(low: number, high: number): number;
   pick<T>(items: readonly T[]): T;
+  draw<T>(items: readonly T[], count: number): T[];
 }
 
 export function diceOf(seed: number): Dice {
@@ -17,5 +18,12 @@ export function diceOf(seed: number): Dice {
     next,
     between: (low, high) => low + (high - low) * next(),
     pick: (items) => items[Math.floor(next() * items.length)]!,
+    draw: (items, count) => {
+      const left = [...items];
+      return Array.from(
+        { length: Math.min(count, items.length) },
+        () => left.splice(Math.floor(next() * left.length), 1)[0]!,
+      );
+    },
   };
 }

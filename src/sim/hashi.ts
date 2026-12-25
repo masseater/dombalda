@@ -1,6 +1,6 @@
 import { gap } from "#/math.ts";
-import { HASHI_RULE, HERO_BODY, NOBODY, PRICE, TICK, ticks } from "#/rules/index.ts";
-import { hurtPost } from "./combat.ts";
+import { HASHI_RULE, HERO_BODY, NOBODY, TICK, ticks, WILD } from "#/rules/index.ts";
+import { cheapen, hurtPost } from "./combat.ts";
 import { interrupt } from "./body.ts";
 import { alive, cue, reachable } from "./world.ts";
 import type { World } from "./world.ts";
@@ -34,22 +34,24 @@ function snap(world: World): void {
     hero.lift = 0;
     hero.burnLeft = 0;
     hero.wrongs.clear();
-    hero.price = Math.round(PRICE.base + (hero.price - PRICE.base) * (1 - PRICE.fall));
+    cheapen(hero);
     if (flow.hashiPrey === NOBODY) flow.hashiPrey = hero.id;
   }
   for (const mob of world.mobs)
-    if (caught(mob.x, mob.z, 0.5)) {
+    if (mob.side !== WILD && caught(mob.x, mob.z, 0.5)) {
       mob.health = 0;
       cue(world, { kind: "pop", ago: 0, to: mob.id, x: mob.x, z: mob.z, side: mob.side });
     }
   for (const post of world.posts)
-    if (caught(post.x, post.z, 1.5)) hurtPost(world, post, HASHI_RULE.bag, undefined, NOBODY);
+    if (post.post !== "naruto" && caught(post.x, post.z, 1.5))
+      hurtPost(world, post, HASHI_RULE.bag, undefined, NOBODY);
 }
 
 export function stepHashi(world: World): void {
   const flow = world.flow;
   flow.hashiSince += 1;
   if (flow.hashi === "away") {
+    flow.hashiIn = Math.max(0, world.nextHashi - world.tick) * TICK;
     if (world.tick < world.nextHashi || flow.phase === "over") return;
     const known = world.heroes.filter(alive);
     if (known.length === 0) return;

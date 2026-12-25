@@ -1,5 +1,5 @@
 import { gap } from "#/math.ts";
-import { HERO_BODY, NOBODY, POST_BODY, SOUP, ticks } from "#/rules/index.ts";
+import { HERO_BODY, NOBODY, POST_BODY, SOUP, TICK, ticks, WILD } from "#/rules/index.ts";
 import { freshId, reachable } from "./world.ts";
 import type { Post, World } from "./world.ts";
 
@@ -25,7 +25,7 @@ function preyOf(world: World, post: Post): number {
   let best = NOBODY;
   let closest = Infinity;
   for (const mob of world.mobs) {
-    if (mob.side === post.side || !near(mob.x, mob.z, 0.7)) continue;
+    if (mob.side === post.side || mob.side === WILD || !near(mob.x, mob.z, 0.7)) continue;
     const far = gap(mob.x, mob.z, post.x, post.z);
     if (far < closest) {
       closest = far;
@@ -53,6 +53,11 @@ export function stepPosts(world: World): void {
     }
     post.calm += 1;
     if (post.wait > 0) post.wait -= 1;
+    if (post.post === "naruto") {
+      if (post.calm > ticks(6))
+        post.hp = Math.min(post.hpMax, post.hp + post.hpMax * POST_BODY.mend * TICK);
+      continue;
+    }
     const prey = preyOf(world, post);
     if (prey !== post.prey) {
       post.heat = 0;

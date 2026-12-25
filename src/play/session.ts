@@ -1,5 +1,5 @@
 import type { Frame, RoomCard } from "#/net/index.ts";
-import { arenaOf, idle, TICKS } from "#/rules/index.ts";
+import { idle, POT, TICKS } from "#/rules/index.ts";
 import type {
   Arena,
   Cue,
@@ -41,11 +41,10 @@ export interface Scene {
 
 export class Session {
   readonly host: Host;
-  readonly arena: Arena;
   readonly you: number;
   readonly #watching: boolean;
   readonly #timeline = new Timeline();
-  readonly #foresight: Foresight;
+  readonly #foresight = new Foresight(POT);
   readonly #sample: () => Intent;
   #clock = -1;
   #seq = 0;
@@ -54,11 +53,9 @@ export class Session {
 
   constructor(host: Host, card: RoomCard, sample: () => Intent) {
     this.host = host;
-    this.arena = arenaOf(card.arena);
     this.you = card.you;
     this.#watching = !card.seats[card.you]?.human;
     this.#sample = sample;
-    this.#foresight = new Foresight(this.arena);
     host.onFrame((frame: Frame, at) => {
       this.#timeline.push(frame, at);
       this.#over = frame.snapshot.flow.phase === "over";
@@ -88,7 +85,7 @@ export class Session {
       (cue) => !(mine && (cue.kind === "act" || cue.kind === "release") && cue.by === this.you),
     );
     return {
-      arena: this.arena,
+      arena: POT,
       tick: moment.tick,
       you: this.you,
       me: mine ?? (seen && this.#own ? { ...seen, ...this.#own } : undefined),
@@ -103,9 +100,5 @@ export class Session {
       soup: moment.now.soup,
       cues: [...this.#foresight.drain(), ...cues],
     };
-  }
-
-  close(): void {
-    this.host.close();
   }
 }

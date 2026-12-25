@@ -1,14 +1,12 @@
-import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig } from "vite-plus";
 
-export default defineConfig(({ mode }) => ({
-  plugins: mode === "test" ? [] : [cloudflare()],
+export default defineConfig({
+  base: "/dombalda/",
   build: { target: "esnext", chunkSizeWarningLimit: 3000 },
   test: { include: ["src/**/*.test.ts"], testTimeout: 60_000 },
   fmt: { ignorePatterns: ["public/**", "LICENSE"] },
   staged: { "*": "vp fmt --no-error-on-unmatched-pattern" },
   lint: {
-    ignorePatterns: [".cloudflare/**"],
     options: { typeAware: true, typeCheck: true, denyWarnings: true },
     rules: { "typescript/restrict-template-expressions": ["error", { allowNumber: true }] },
     overrides: [
@@ -37,4 +35,4 @@ export default defineConfig(({ mode }) => ({
       ci: "vp test run",
     },
   },
-}));
+});

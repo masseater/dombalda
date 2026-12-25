@@ -3,6 +3,7 @@ import { Hud } from "#/hud/index.ts";
 import type { RoomCard } from "#/net/index.ts";
 import { Session } from "#/play/index.ts";
 import type { Host, Scene } from "#/play/index.ts";
+import { POT } from "#/rules/index.ts";
 import type { Sound } from "#/sound/index.ts";
 import type { Stage } from "#/stage/index.ts";
 
@@ -38,7 +39,7 @@ export class Match {
     this.#session = new Session(host, card, () => this.#pilot.sample());
     this.#hud = new Hud(this.#pilot);
     this.root.append(this.#hud.root);
-    stage.dress(this.#session.arena, side);
+    stage.dress(POT, side);
   }
 
   fit(width: number, height: number, ratio: number): void {
@@ -72,7 +73,6 @@ export class Match {
   close(): void {
     this.#pilot.close();
     this.#hud.close();
-    this.#session.close();
     this.root.remove();
   }
 }

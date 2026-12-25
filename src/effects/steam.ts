@@ -3,6 +3,7 @@ import { Flock, Stance } from "#/flock/index.ts";
 import { paintOf } from "#/gloss/index.ts";
 import { joined, tube } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
+import { kitOf } from "#/heroes/index.ts";
 import { doneOf, MARK } from "#/rules/index.ts";
 import type { HeroState } from "#/rules/index.ts";
 
@@ -42,7 +43,7 @@ export class Steam {
     for (const hero of heroes) {
       if (hero.out > 0 || hero.marks & MARK.dive || doneOf(hero.done) !== "prime") continue;
       const step = Math.floor(clock * 4 + hero.id) % 2;
-      this.#stance.at(hero.x, hero.lift + (hero.hero === "negi" ? 5.6 : 2.6), hero.z);
+      this.#stance.at(hero.x, hero.lift + kitOf(hero.hero).body.high - 0.9, hero.z);
       this.#stance.turn(-this.#turn()).size(1.1);
       this.#poses[step]!.add(this.#stance.matrix, hero.side);
     }

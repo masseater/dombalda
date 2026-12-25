@@ -1,13 +1,12 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  "entry": ["*.html", "bin/*.ts", "cloudflare.config.ts"],
+  "entry": ["*.html", "bin/*.ts"],
   "includeEntryExports": true,
-  "ignoreExports": [{ "file": "cloudflare.config.ts", "exports": ["default"] }],
   "ignoreExportsUsedInFile": true,
   "failOnParseError": true,
   "typeAware": {
     "enabled": true,
-    "projects": ["tsconfig.json", "src/server/tsconfig.json"]
+    "projects": ["tsconfig.json"]
   },
   "rules": { "private-type-leak": "off" },
   "duplication": { "threshold": 1 },
@@ -16,7 +15,7 @@
       { "name": "module", "autoDiscover": ["src"], "publicFiles": ["index.ts", "index.*.ts"] },
       { "name": "math", "patterns": ["src/math.ts"] },
       { "name": "page", "patterns": ["src/*.ts"] },
-      { "name": "command", "patterns": ["bin/*.ts", "vite.config.ts", "cloudflare.config.ts"] }
+      { "name": "command", "patterns": ["bin/*.ts", "vite.config.ts"] }
     ],
     "rules": [
       { "from": "module/wire", "allow": ["math"] },
@@ -33,7 +32,7 @@
         "allow": ["math", "module/wire", "module/rules", "module/heroes", "module/sim"]
       },
       {
-        "from": "module/server",
+        "from": "module/table",
         "allow": [
           "math",
           "module/wire",
@@ -53,9 +52,11 @@
           "module/heroes",
           "module/sim",
           "module/brains",
-          "module/net"
+          "module/net",
+          "module/table"
         ]
-      }
+      },
+      { "from": "module/friends", "allow": ["math", "module/rules", "module/net"] }
     ]
   }
 }

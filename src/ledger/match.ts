@@ -1,12 +1,10 @@
-import { Brain, TEMPERS } from "#/brains/index.ts";
-import type { TemperId } from "#/brains/index.ts";
-import { AKA, doneOf, idle, TICKS } from "#/rules/index.ts";
-import type { ArenaId, Done, HeroId, Side } from "#/rules/index.ts";
+import { Brain } from "#/brains/index.ts";
+import { AKA, CREW, doneOf, idle, TICKS } from "#/rules/index.ts";
+import type { Done, HeroId, Side, TemperId } from "#/rules/index.ts";
 import { Bout } from "#/sim/index.ts";
 import type { World } from "#/sim/index.ts";
 
 export interface Card {
-  arena: ArenaId;
   seed: number;
   seats: readonly { side: Side; hero: HeroId; temper: TemperId }[];
 }
@@ -19,6 +17,8 @@ export interface MatchRecord {
   kills: [number, number];
   picks: number;
   posts: number;
+  flips: number;
+  ladles: number;
   ults: number;
   swings: number;
   turned: boolean;
@@ -32,35 +32,37 @@ export interface MatchRecord {
     kills: number;
     deaths: number;
     dealt: number;
+    healed: number;
     toPosts: number;
     level: number;
   }[];
 }
 
+const WEIGHT = { core: 1.4, bag: 1, naruto: 0.25 } as const;
+
 function edgeOf(world: World): number {
   let edge = (world.flow.share - 0.5) * 2;
   for (const post of world.posts)
-    edge +=
-      (post.side === AKA ? 1 : -1) * (post.hp / post.hpMax) * (post.post === "core" ? 1.4 : 1);
-  for (const hero of world.heroes) edge += (hero.side === AKA ? 1 : -1) * hero.level * 0.18;
+    edge += (post.side === AKA ? 1 : -1) * (post.hp / post.hpMax) * WEIGHT[post.post];
+  for (const hero of world.heroes)
+    edge += ((hero.side === AKA ? 1 : -1) * hero.level * 0.18) / CREW;
   return edge;
 }
 
 export function playOut(card: Card): MatchRecord {
   const bout = new Bout({
-    arena: card.arena,
     seed: card.seed,
     seats: card.seats.map((seat) => ({ side: seat.side, hero: seat.hero, human: false })),
   });
   const world = bout.world;
-  const brains = card.seats.map(
-    (seat, at) => new Brain(TEMPERS[seat.temper], card.arena, card.seed * 31 + at * 7919),
-  );
+  const brains = card.seats.map((seat, at) => new Brain(seat.temper, card.seed * 31 + at * 7919));
   const cooked = { raw: 0, warm: 0, prime: 0, over: 0 };
   const edges: number[] = [];
   let picks = 0;
   let ults = 0;
   let posts = 0;
+  let flips = 0;
+  let ladles = 0;
   let swings = 0;
   let firstFall = -1;
   let last = 0;
@@ -74,6 +76,8 @@ export function playOut(card: Card): MatchRecord {
       if (cue.kind === "hashi" && cue.stage === "snap" && cue.prey < 16) picks += 1;
       if (cue.kind === "release" && cue.act === "ult") ults += 1;
       if (cue.kind === "break") posts += 1;
+      if (cue.kind === "flip") flips += 1;
+      if (cue.kind === "ladle" && cue.stage === "pour") ladles += 1;
       if (cue.kind === "fall" && firstFall < 0) firstFall = world.flow.clock;
     }
     if (world.tick % TICKS !== 0) continue;
@@ -96,6 +100,8 @@ export function playOut(card: Card): MatchRecord {
     kills: [flow.killsAka, flow.killsShiro],
     picks,
     posts,
+    flips,
+    ladles,
     ults,
     swings,
     turned: won !== 0 && Math.abs(halfway) > 0.25 && Math.sign(halfway) !== won,
@@ -109,6 +115,7 @@ export function playOut(card: Card): MatchRecord {
       kills: hero.kills,
       deaths: hero.deaths,
       dealt: Math.round(hero.dealt),
+      healed: Math.round(hero.healed),
       toPosts: Math.round(hero.toPosts),
       level: hero.level,
     })),

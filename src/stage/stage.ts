@@ -3,16 +3,24 @@ import type { Aim } from "#/effects/index.ts";
 import { LAMP } from "#/gloss/index.ts";
 import type { Scene } from "#/play/index.ts";
 import { AKA } from "#/rules/index.ts";
-import type { Arena, Side } from "#/rules/index.ts";
+import type { Arena, HeroId, Side } from "#/rules/index.ts";
 import { Eye } from "./eye.ts";
 import type { Shot } from "./eye.ts";
+import { Pace } from "./pace.ts";
+import { portrait } from "./portrait.ts";
 import { Set } from "./set.ts";
+
+export type Grade = "auto" | "fine" | "light";
 
 export class Stage {
   readonly renderer: WebGPURenderer;
   #eye = new Eye(AKA);
   #set: Set | undefined;
-  #size = { width: 1, height: 1, ratio: 1 };
+  #size = { width: 1, height: 1 };
+  #grade: Grade = "auto";
+  #pace = new Pace(1);
+  #pinned: number | undefined;
+  readonly #portraits = new Map<string, Promise<string>>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGPURenderer({ canvas, antialias: true });
@@ -34,12 +42,24 @@ export class Stage {
     const eye = new Eye(side);
     this.#eye = eye;
     this.#set = new Set(arena, () => eye.turn);
-    this.fit(this.#size.width, this.#size.height, this.#size.ratio);
+    this.#lay();
   }
 
-  fit(width: number, height: number, ratio: number): void {
-    this.#size = { width, height, ratio };
-    this.renderer.setPixelRatio(ratio);
+  grade(grade: Grade): void {
+    this.#grade = grade;
+    this.#pace = new Pace(grade === "light" ? 1 : Math.min(2, window.devicePixelRatio));
+    this.#lay();
+  }
+
+  fit(width: number, height: number, pinned?: number): void {
+    this.#size = { width, height };
+    this.#pinned = pinned;
+    this.grade(this.#grade);
+  }
+
+  #lay(): void {
+    const { width, height } = this.#size;
+    this.renderer.setPixelRatio(this.#pinned ?? this.#pace.ratio);
     this.renderer.setSize(width, height, false);
     this.#eye.fit(width, height);
     LAMP.set(-Math.sin(this.#eye.turn), Math.cos(this.#eye.turn));
@@ -51,7 +71,15 @@ export class Stage {
     else this.#eye.follow(focus.x, focus.z, secs);
   }
 
-  show(): void {
+  show(now?: number): void {
+    if (now !== undefined && this.#grade !== "fine" && this.#pace.beat(now)) this.#lay();
     if (this.#set) this.renderer.render(this.#set.space, this.#eye.camera);
+  }
+
+  portrait(hero: HeroId, side: Side): Promise<string> {
+    const key = hero + side.toString();
+    const kept = this.#portraits.get(key) ?? portrait(this.renderer, hero, side);
+    this.#portraits.set(key, kept);
+    return kept;
   }
 }

@@ -22,6 +22,13 @@ const BLANK_FLOW: Snapshot["flow"] = {
   hashiZ: 0,
   hashiFace: 0,
   hashiPrey: 0,
+  hashiIn: 0,
+  ladle: "away",
+  ladleSide: 0,
+  ladleSince: 0,
+  ladleX: 0,
+  ladleZ: 0,
+  akuIn: 0,
 };
 
 const BLANK_OWN: OwnState = {

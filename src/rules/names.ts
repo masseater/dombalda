@@ -1,6 +1,11 @@
 export const AKA = 0;
 export const SHIRO = 1;
-export type Side = typeof AKA | typeof SHIRO;
+export const WILD = 2;
+export const SIDES = [AKA, SHIRO] as const;
+export type Side = (typeof SIDES)[number];
+export type Camp = Side | typeof WILD;
+
+export const CREW = 3;
 
 export function rival(side: Side): Side {
   return side === AKA ? SHIRO : AKA;
@@ -10,7 +15,16 @@ export function tint(side: Side): 1 | -1 {
   return side === AKA ? 1 : -1;
 }
 
-export const HEROES = ["ebi", "negi"] as const;
+export const HEROES = [
+  "ebi",
+  "negi",
+  "tofu",
+  "gyu",
+  "mochi",
+  "hamaguri",
+  "shiitake",
+  "kani",
+] as const;
 export type HeroId = (typeof HEROES)[number];
 
 export const ACTS = ["none", "attack", "a", "b", "ult", "dive"] as const;
@@ -30,17 +44,40 @@ export const SPICES = [
 ] as const;
 export type Spice = (typeof SPICES)[number];
 
-export const MOBS = ["ball", "egg"] as const;
-export const POSTS = ["bag", "core"] as const;
+export const TEMPERS = ["easy", "plain", "keen"] as const;
+export type TemperId = (typeof TEMPERS)[number];
+
+export const MOBS = ["ball", "egg", "aku"] as const;
+export const POSTS = ["bag", "core", "naruto"] as const;
+export type PostKind = (typeof POSTS)[number];
 export const PHASES = ["ready", "boil", "shime", "over"] as const;
 export type Phase = (typeof PHASES)[number];
 export const WINNERS = ["none", "aka", "shiro", "draw"] as const;
 export const HASHI = ["away", "seek", "lock", "snap", "lift"] as const;
+export const LADLE = ["away", "aim", "pour"] as const;
+export const CALLS = ["none", "come", "back", "push", "thanks"] as const;
+export type Call = (typeof CALLS)[number];
 export const FORMS = ["disc", "lane", "fan"] as const;
 export type Form = (typeof FORMS)[number];
-export const SHOTS = ["boil", "yolk", "wagiri", "teppo"] as const;
+export const SHOTS = ["boil", "yolk", "wagiri", "teppo", "hira", "nobi", "suna", "houshi"] as const;
 export type ShotKind = (typeof SHOTS)[number];
-export const ZONES = ["swing", "slam", "teppo", "peel", "shiraga"] as const;
+export const ZONES = [
+  "slam",
+  "peel",
+  "shiraga",
+  "kado",
+  "kuzushi",
+  "shabu",
+  "shimofuri",
+  "torimochi",
+  "fukure",
+  "dashi",
+  "tsuyu",
+  "kumo",
+  "kasa",
+  "koura",
+  "awa",
+] as const;
 export type ZoneKind = (typeof ZONES)[number];
 
 export const MARK = {
@@ -58,3 +95,4 @@ export const MARK = {
 
 export const NOBODY = 0xffff;
 export const POST_IDS = 16;
+export const MOB_IDS = 100;
