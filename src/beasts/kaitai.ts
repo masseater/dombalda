@@ -65,8 +65,8 @@ const CRUSH: Moves = {
   look: "0:0 0.09:-0.5:out 0.2:0.2:in 0.26:0.42 0.33:0.12 0.42:0",
   jaw: "0:0 0.09:1.0:out 0.165:1.05 0.2:-0.45:in 0.33:-0.45 0.42:0",
   snout: "0:0 0.09:0.46:out 0.165:0.5 0.2:0:in 0.42:0",
-  tail: "0:0 0.09:-0.2 0.2:0.34 0.3:0.2 0.42:0",
-  whip: "0:0 0.09:0.35 0.24:-0.5 0.42:0",
+  tail: "0:0 0.09:0.14 0.2:0.02 0.3:0.06 0.42:0",
+  whip: "0:0 0.09:0.3 0.24:-0.4 0.42:0",
   paws: "0:0 0.1:0.9 0.2:-0.4 0.42:0",
 };
 
@@ -82,8 +82,8 @@ const RIP: Moves = {
   look: "0:0 0.09:0.5:out 0.2:-0.2:in 0.27:-0.46 0.34:-0.14 0.44:0",
   jaw: "0:0 0.09:0.95:out 0.165:1.05 0.2:-0.45:in 0.34:-0.45 0.44:0",
   snout: "0:0 0.09:0.4:out 0.165:0.5 0.2:0:in 0.44:0",
-  tail: "0:0 0.09:0.25 0.22:-0.25 0.3:-0.15 0.44:0",
-  whip: "0:0 0.09:-0.35 0.24:0.5 0.44:0",
+  tail: "0:0 0.09:-0.08 0.2:0.1 0.28:0.2 0.44:0",
+  whip: "0:0 0.09:-0.3 0.24:0.4 0.44:0",
   paws: "0:0 0.1:-0.4 0.2:1.0 0.44:0",
 };
 
@@ -958,13 +958,13 @@ class Kaitai implements Motion {
       (scene === "ult" && this.#head.within(0.5, 0.8)) ||
       (scene === "b" && this.#head.within(0.2, 0.5));
     if (scene === "dead" && since > 1) return;
-    const every = roars ? 0.035 : speed > 20 ? 0.09 : this.#proud.value > 0.5 ? 0.16 : 0.4;
+    const every = roars ? 0.035 : speed > 20 ? 0.08 : this.#proud.value > 0.5 ? 0.13 : 0.24;
     this.#smoke -= secs;
     if (this.#smoke > 0) return;
     this.#smoke = every;
     const [x, y, z] = STACKS[Math.floor(this.#dice() * STACKS.length)]!;
     const at = this.#rig.bones.torso!.localToWorld(new Vector3(x, y, z));
-    const big = roars ? 6 : speed > 20 ? 3.4 : 2.2;
+    const big = roars ? 7 : speed > 20 ? 4.4 : 3.4;
     this.#effects.puff({
       x: at.x,
       y: at.y,
@@ -973,7 +973,7 @@ class Kaitai implements Motion {
       driftX: stance.vx * 0.25,
       driftY: roars ? 26 : 11,
       driftZ: stance.vz * 0.25,
-      secs: roars ? 1.7 : 1.1,
+      secs: roars ? 1.9 : 1.5,
       tone: "smoke",
     });
   }
