@@ -3,21 +3,19 @@ import type { DirectionalLight, HemisphereLight, Scene, WebGPURenderer } from "t
 import { air, lamps } from "#/render/index.ts";
 import { LOOKS, lookAt } from "./looks.ts";
 import type { Hour, HourLook } from "./looks.ts";
-import { fill, skyDome, Surround, sunLight } from "./sky.ts";
+import { Around } from "./around.ts";
+import { fill, skyDome, sunLight } from "./sky.ts";
 
 const DOME = 3600;
 const AWAY = 420;
-const RENEW = 9;
 
 export class Daylight {
   readonly #renderer: WebGPURenderer;
   readonly #scene: Scene;
   readonly #sun: DirectionalLight;
   readonly #fill: HemisphereLight;
-  readonly #surround: Surround;
   readonly #moves: boolean;
   readonly #from = new Vector3();
-  #mirrored = 0;
 
   constructor(renderer: WebGPURenderer, scene: Scene, reach: number, hour?: Hour) {
     this.#renderer = renderer;
@@ -26,10 +24,9 @@ export class Daylight {
     this.#sun = sunLight(reach, 4096, AWAY);
     this.#fill = fill();
     this.#set(hour ? LOOKS[hour] : lookAt(0));
-    this.#surround = new Surround(renderer);
-    scene.environment = this.#surround.texture;
+    scene.environmentNode = new Around();
     (scene as unknown as { fogNode: unknown }).fogNode = air.fog();
-    scene.add(skyDome(renderer, DOME, true), this.#sun, this.#sun.target, this.#fill);
+    scene.add(skyDome(renderer, DOME), this.#sun, this.#sun.target, this.#fill);
     this.follow(new Vector3());
   }
 
@@ -38,11 +35,7 @@ export class Daylight {
   }
 
   turn(clock: number): void {
-    if (!this.#moves) return;
-    this.#set(lookAt(clock));
-    if (Math.abs(clock - this.#mirrored) < RENEW) return;
-    this.#mirrored = clock;
-    this.#surround.renew();
+    if (this.#moves) this.#set(lookAt(clock));
   }
 
   #set(look: HourLook): void {

@@ -35,6 +35,7 @@ export const lin = (hex: number): V => {
 };
 
 const blank = () => uniform(new Vector3());
+export const RISES = { mid: [0, 0.22], high: [0.16, 0.85] } as const;
 const HALF = Math.sqrt(Math.LN2);
 const DEEPEST = 0.8;
 const FACING = 0.7;
@@ -74,8 +75,8 @@ class Air {
   }
 
   over(way: F3): F3 {
-    const low = mix(f3(this.low), f3(this.mid), smoothstep(0, 0.22, way.y));
-    return f3(mix(low, f3(this.high), smoothstep(0.16, 0.85, way.y)));
+    const low = mix(f3(this.low), f3(this.mid), smoothstep(...RISES.mid, way.y));
+    return f3(mix(low, f3(this.high), smoothstep(...RISES.high, way.y)));
   }
 
   fade(at: F3): F1 {
