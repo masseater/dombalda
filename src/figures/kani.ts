@@ -28,7 +28,7 @@ const DONE_DARK = paintOf(0xb8300d);
 const DONE_PALE = paintOf(0xffe2bb);
 const BEAD: Coat = { raw: [0.012, 0.012, 0.012], done: [0.012, 0.01, 0.01], shine: 1.8 };
 
-function crust(at: Point, pale: number, dark = 0): Coat {
+export function crust(at: Point, pale: number, dark = 0): Coat {
   const speck = clamp((mottle(at[0] * 5, at[1] * 5, at[2] * 5) - 0.6) * 5, 0, 1);
   const tone = (body: typeof RAW, deep: typeof RAW, light: typeof RAW) =>
     mixPaint(mixPaint(body, deep, clamp(speck * 0.7 + dark, 0, 1)), light, pale);
@@ -50,8 +50,8 @@ function shellAt(turn: number, r: number, top: boolean): Point {
   ];
 }
 
-function carapace(): Cast {
-  const shell = kneaded(
+export function carapace(): Cast {
+  return kneaded(
     skin({
       across: 52,
       along: 26,
@@ -66,7 +66,10 @@ function carapace(): Cast {
       return [x + nx * lump, y + ny * lump, z + nz * lump];
     },
   );
-  const eyes = paired(
+}
+
+function eyes(): Cast {
+  return paired(
     joined([
       strand(
         [
@@ -85,7 +88,6 @@ function carapace(): Cast {
       ),
     ]),
   );
-  return joined([shell, eyes]);
 }
 
 const SHOULDER: Point = [0.86, 0.86, 1.02];
@@ -118,7 +120,7 @@ function arm(): Cast {
   ]);
 }
 
-function pincer(way: 1 | -1): Cast {
+export function pincer(way: 1 | -1): Cast {
   return strand(
     [
       [2.12, 0.2, 0.42 + way * 0.24],
@@ -193,7 +195,7 @@ export class Kani extends Figure<Joint> {
 
   constructor(side: Side) {
     super(side, "kani", 0.98);
-    this.part("shell", carapace);
+    this.part("shell", () => joined([carapace(), eyes()]));
     this.part("band", () =>
       joined([
         girdle((angle, v) => {

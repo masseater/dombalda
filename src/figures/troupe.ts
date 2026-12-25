@@ -1,7 +1,7 @@
 import { Group } from "three/webgpu";
 import type { Scene } from "#/play/index.ts";
 import { AKA, HERO_BODY } from "#/rules/index.ts";
-import type { HeroId, HeroState, Side } from "#/rules/index.ts";
+import type { Cue, HeroId, HeroState, Side } from "#/rules/index.ts";
 import { Ebi } from "./ebi.ts";
 import type { Bearing, Mood, Puppet } from "./figure.ts";
 import { Gyu } from "./gyu.ts";
@@ -84,7 +84,15 @@ export class Troupe {
       const aura = scene.zones.find((zone) => zone.by === hero.id && AURAS.has(zone.zone))?.zone;
       puppet.pose(hero, clock, secs, { mood, aura: aura ?? "none" });
     }
+    for (const cue of scene.cues) this.#hear(cue);
     this.#mobs.draw(scene.mobs, clock, secs);
     this.#posts.draw(scene.posts, clock, secs);
+  }
+
+  #hear(cue: Cue): void {
+    if (cue.kind === "fall") this.#puppets.get(cue.to)?.puppet.hold(0.16);
+    if (cue.kind !== "hit" || !cue.heavy) return;
+    this.#puppets.get(cue.by)?.puppet.hold(0.07);
+    this.#puppets.get(cue.to)?.puppet.hold(0.1);
   }
 }

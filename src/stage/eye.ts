@@ -1,6 +1,8 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
+import { ease, mix } from "#/math.ts";
 import { tint } from "#/rules/index.ts";
 import type { Side } from "#/rules/index.ts";
+import { Tremor } from "./tremor.ts";
 
 export interface Shot {
   x: number;
@@ -18,14 +20,21 @@ const PITCH = (51 * Math.PI) / 180;
 const FOV = 32;
 const WIDE = 44;
 const TALL = 27;
+const HALL = 780;
+const LEAP = 16;
+const LINGER = 1.1;
+const PUNCH = 0.34;
 
 export class Eye {
-  readonly camera = new PerspectiveCamera(FOV, 1, 2, 420);
+  readonly camera = new PerspectiveCamera(FOV, 1, 2, HALL);
+  readonly tremor = new Tremor();
   readonly #side: Side;
   readonly #at = new Vector3();
   #turn = 0;
   #far = 46;
   #placed = false;
+  #away = 0;
+  #punch = PUNCH;
   #width = 1;
   #height = 1;
   readonly #spare = new Vector3();
@@ -50,15 +59,29 @@ export class Eye {
     this.camera.updateProjectionMatrix();
   }
 
+  jolt(x: number, z: number, power: number): void {
+    this.tremor.jolt(power, Math.hypot(x - this.#at.x, z - this.#at.z));
+  }
+
+  punch(): void {
+    this.#punch = 0;
+  }
+
   follow(x: number, z: number, secs: number): void {
     if (!this.#placed) {
       this.#at.set(x, 0, z);
       this.#placed = true;
     }
-    const share = 1 - Math.exp(-secs * 9);
+    const gone = Math.hypot(x - this.#at.x, z - this.#at.z);
+    this.#away = gone > LEAP || (this.#away > 0 && gone > 2) ? this.#away + secs : 0;
+    const pace = this.#away === 0 ? 9 : 3.4 * ease((this.#away - LINGER) / 0.8);
+    const share = 1 - Math.exp(-secs * pace);
     this.#at.x += (x - this.#at.x) * share;
     this.#at.z += (z - this.#at.z) * share;
-    this.#aim(this.#at, this.#far, PITCH, this.#turn);
+    this.#punch += secs;
+    this.tremor.step(secs);
+    const near = mix(1 - 0.07 * this.tremor.share, 1, ease(this.#punch / PUNCH));
+    this.#aim(this.#at, this.#far * near, PITCH, this.#turn);
   }
 
   project(x: number, y: number, z: number): { x: number; y: number; seen: boolean } {
@@ -82,7 +105,7 @@ export class Eye {
     };
   }
 
-  hold(shot: Shot): void {
+  hold(shot: Shot, secs: number): void {
     if (this.camera.fov !== shot.fov) {
       this.camera.fov = shot.fov;
       this.camera.updateProjectionMatrix();
@@ -96,16 +119,34 @@ export class Eye {
       this.#width,
       this.#height,
     );
-    this.#aim(new Vector3(shot.x, shot.y, shot.z), shot.far, shot.pitch, shot.turn);
+    this.#at.set(shot.x, shot.y, shot.z);
+    this.tremor.step(secs);
+    this.#aim(this.#at, shot.far, shot.pitch, shot.turn);
   }
 
   #aim(at: Vector3, far: number, pitch: number, turn: number): void {
+    const { camera, tremor } = this;
+    const near = Math.min(2, far * 0.14);
+    const deep = Math.max(HALL, far + HALL * 0.62);
+    if (camera.near !== near || camera.far !== deep) {
+      camera.near = near;
+      camera.far = deep;
+      camera.updateProjectionMatrix();
+    }
+    const scale = far / 46;
+    const side = tremor.side * scale;
     const flat = Math.cos(pitch) * far;
-    this.camera.position.set(
-      at.x - Math.sin(turn) * flat,
-      at.y + Math.sin(pitch) * far,
-      at.z + Math.cos(turn) * flat,
+    const spot = this.#spare.set(
+      at.x + Math.cos(turn) * side,
+      at.y + tremor.rise * scale,
+      at.z + Math.sin(turn) * side,
     );
-    this.camera.lookAt(at);
+    camera.position.set(
+      spot.x - Math.sin(turn) * flat,
+      spot.y + Math.sin(pitch) * far,
+      spot.z + Math.cos(turn) * flat,
+    );
+    camera.lookAt(spot);
+    if (tremor.roll !== 0) camera.rotateZ(tremor.roll);
   }
 }

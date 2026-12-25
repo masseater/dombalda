@@ -1,7 +1,7 @@
 import { float, normalWorld, positionWorld, texture, vec3 } from "three/tsl";
 import { DoubleSide, Mesh, MeshBasicNodeMaterial } from "three/webgpu";
 import { beadMap, f1, f3, lit, mixPaint, PALETTE, paintOf, paints } from "#/gloss/index.ts";
-import { geometryOf, joined, lathe, placed, tube } from "#/mold/index.ts";
+import { geometryOf, joined, lathe, placed, tube, painted } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 
 const BRASS = paintOf(PALETTE.brass);
@@ -9,7 +9,7 @@ const TARNISH = paintOf(0x7a4a22);
 
 const metal = (soot: number): Coat => {
   const paint = mixPaint(BRASS, TARNISH, soot);
-  return { raw: paint, done: paint, shine: 1.9 };
+  return painted(paint, 1.9);
 };
 
 function handle(): Cast {

@@ -42,6 +42,7 @@ export interface Moment extends Bearing {
 export interface Puppet {
   readonly root: Group;
   pose(hero: HeroState, clock: number, secs: number, bearing: Bearing): void;
+  hold(secs: number): void;
 }
 
 export type Posed<J extends string> = Pose<J | Core>;
@@ -66,6 +67,7 @@ export abstract class Figure<J extends string = never> implements Puppet {
   #up = 9;
   #hp = -1;
   #hurt = 0;
+  #still = 0;
   #face: number | undefined;
 
   constructor(side: Side, hero: HeroId, size: number) {
@@ -93,6 +95,10 @@ export abstract class Figure<J extends string = never> implements Puppet {
   protected abstract rest(moment: Moment): Posed<J>;
   protected abstract shape(moment: Moment): void;
 
+  hold(secs: number): void {
+    this.#still = Math.max(this.#still, secs);
+  }
+
   pose(hero: HeroState, clock: number, secs: number, bearing: Bearing): void {
     const { mood, aura } = bearing;
     this.motion.follow(hero.x, hero.z, secs);
@@ -103,6 +109,11 @@ export abstract class Figure<J extends string = never> implements Puppet {
     const now = `${beat.slot}${beat.step}${beat.phase}${mood}${aura}`;
     const frame = Math.floor(clock * RATE + hero.id * 0.37);
     this.#spare += secs;
+    if (this.#still > 0) {
+      this.#still -= secs;
+      this.root.position.x += Math.sin(this.#still * 170) * this.#hurt * 0.16;
+      return;
+    }
     if (now === this.#beat && frame === this.#frame) return;
     this.#beat = now;
     this.#frame = frame;

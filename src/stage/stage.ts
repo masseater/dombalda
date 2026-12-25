@@ -1,4 +1,5 @@
 import { WebGPURenderer } from "three/webgpu";
+import { befriend } from "#/effects/index.ts";
 import type { Aim } from "#/effects/index.ts";
 import { LAMP } from "#/gloss/index.ts";
 import type { Scene } from "#/play/index.ts";
@@ -20,6 +21,7 @@ export class Stage {
   #grade: Grade = "auto";
   #pace = new Pace(1);
   #pinned: number | undefined;
+  #sway = 1;
   readonly #portraits = new Map<string, Promise<string>>();
 
   constructor(canvas: HTMLCanvasElement) {
@@ -40,8 +42,15 @@ export class Stage {
   async dress(arena: Arena, side: Side): Promise<void> {
     this.#set?.close();
     const eye = new Eye(side);
+    eye.tremor.share = this.#sway;
     this.#eye = eye;
-    this.#set = new Set(arena, () => eye.turn);
+    this.#set = new Set(
+      arena,
+      () => eye.turn,
+      ({ x, z, power }) => {
+        eye.jolt(x, z, power);
+      },
+    );
     this.#lay();
     await this.renderer.compileAsync(this.#set.space, eye.camera);
   }
@@ -50,6 +59,15 @@ export class Stage {
     this.#grade = grade;
     this.#pace = new Pace(grade === "light" ? 1 : Math.min(2, window.devicePixelRatio));
     this.#lay();
+  }
+
+  sway(share: number): void {
+    this.#sway = share;
+    this.#eye.tremor.share = share;
+  }
+
+  allies(color: string): void {
+    befriend(color);
   }
 
   fit(width: number, height: number, pinned?: number): void {
@@ -68,7 +86,9 @@ export class Stage {
 
   play(scene: Scene, secs: number, focus: { x: number; z: number } | Shot, aim?: Aim): void {
     this.#set?.play(scene, secs, aim);
-    if ("far" in focus) this.#eye.hold(focus);
+    for (const cue of scene.cues)
+      if (cue.kind === "fall" && (cue.by === scene.you || cue.to === scene.you)) this.#eye.punch();
+    if ("far" in focus) this.#eye.hold(focus, secs);
     else this.#eye.follow(focus.x, focus.z, secs);
   }
 
@@ -77,9 +97,9 @@ export class Stage {
     if (this.#set) this.renderer.render(this.#set.space, this.#eye.camera);
   }
 
-  portrait(hero: HeroId, side: Side): Promise<string> {
-    const key = hero + side.toString();
-    const kept = this.#portraits.get(key) ?? portrait(this.renderer, hero, side);
+  portrait(hero: HeroId, side: Side, done = 74): Promise<string> {
+    const key = [hero, side, done].join();
+    const kept = this.#portraits.get(key) ?? portrait(this.renderer, hero, side, done);
     this.#portraits.set(key, kept);
     return kept;
   }

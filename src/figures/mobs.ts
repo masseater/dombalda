@@ -1,13 +1,12 @@
 import { Group } from "three/webgpu";
 import { clamp, mix, mixTurn, TAU } from "#/math.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
-import { ball, joined, mottle, placed, skin, tube } from "#/mold/index.ts";
+import { ball, joined, mottle, placed, skin, tube, painted, CLOTH } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 import { diceOf } from "#/rules/index.ts";
 import type { MobState } from "#/rules/index.ts";
 import { Flock, Stance } from "#/flock/index.ts";
 
-const CLOTH: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 0.12, dyed: 1 };
 const WOOD: Coat = { raw: paintOf(0xdcb878), done: paintOf(0xdcb878), shine: 0.4 };
 
 function pennant(pole: number, wide: number, high: number): Cast {
@@ -120,7 +119,7 @@ function akuCast(): Cast {
       size,
       (_, v) => {
         const paint = mixPaint(paintOf(0x9c8a63), paintOf(0xe9dfc2), v);
-        return { raw: paint, done: paint, shine: 1.2 };
+        return painted(paint, 1.2);
       },
       14,
     );

@@ -21,7 +21,7 @@ import {
 } from "#/menus/index.ts";
 import type { Bill, Taste, Usual } from "#/menus/index.ts";
 import type { Gone, RoomCard } from "#/net/index.ts";
-import { Faces, see } from "#/paper/index.ts";
+import { Faces, see, tone } from "#/paper/index.ts";
 import { Guest, House } from "#/play/index.ts";
 import type { Host, Scene } from "#/play/index.ts";
 import { AKA, POT, SHIRO } from "#/rules/index.ts";
@@ -157,7 +157,9 @@ export class Shop {
     this.#sound.level("music", taste.music);
     this.#sound.level("effects", taste.effects);
     this.#stage.grade(taste.grade);
+    this.#stage.sway(taste.sway ? 1 : 0);
     see(taste.sight);
+    this.#stage.allies(tone("ally"));
     this.#match?.prefer(taste);
   }
 

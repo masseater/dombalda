@@ -1,7 +1,17 @@
 import { Group } from "three/webgpu";
 import { clamp, mix, TAU } from "#/math.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
-import { ball, block, joined, kneaded, lathe, mottle, placed, sheet } from "#/mold/index.ts";
+import {
+  ball,
+  block,
+  joined,
+  kneaded,
+  lathe,
+  mottle,
+  placed,
+  sheet,
+  painted,
+} from "#/mold/index.ts";
 import type { Cast, Coat, Point } from "#/mold/index.ts";
 import type { Side } from "#/rules/index.ts";
 import { Figure } from "./figure.ts";
@@ -83,7 +93,7 @@ function relish(): Cast {
           [0.16, 0],
           [0.07, -0.01],
         ],
-        () => ({ raw: paint, done: paint, shine: 1.1 }),
+        () => painted(paint, 1.1),
         10,
         1,
       ),
@@ -98,7 +108,7 @@ function relish(): Cast {
     const long = 0.8 + (at % 3) * 0.2;
     const coat = (_u: number, v: number): Coat => {
       const paint = mixPaint(paintOf(0xb5673c), paintOf(0xe9b98c), v);
-      return { raw: paint, done: paint, shine: 0.9, loose: v };
+      return { ...painted(paint, 0.9), loose: v };
     };
     return placed(
       sheet(

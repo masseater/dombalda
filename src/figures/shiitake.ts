@@ -31,7 +31,7 @@ function cutAt(x: number, z: number): number {
   return clamp(1 - near / wide, 0, 1);
 }
 
-function cap(): Cast {
+export function cap(): Cast {
   const whole = lathe(
     [
       [0.3, 0.02],
