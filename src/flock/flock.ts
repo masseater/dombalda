@@ -1,4 +1,4 @@
-import { abs, attribute, instancedDynamicBufferAttribute, mix, normalWorld, vec3 } from "three/tsl";
+import { attribute, mix, vec3 } from "three/tsl";
 import {
   DoubleSide,
   DynamicDrawUsage,
@@ -7,42 +7,49 @@ import {
   MeshBasicNodeMaterial,
 } from "three/webgpu";
 import type { Matrix4 } from "three/webgpu";
-import { either, f1, f3, f4, flat, lit, paintOf } from "#/gloss/index.ts";
+import { CAMPS, f1, f3, f4, flat, lit, paints } from "#/gloss/index.ts";
 import { geometryOf } from "#/mold/index.ts";
 import type { Cast } from "#/mold/index.ts";
-import type { Paint } from "#/gloss/index.ts";
 import type { Camp } from "#/rules/index.ts";
 
-const CLOTHS: readonly [Paint, Paint] = [paintOf(0xd6241a), paintOf(0xfbf7ea)];
-export const SOUPS: readonly [Paint, Paint] = [paintOf(0xe23d1f), paintOf(0xf8efd6)];
+function made(): MeshBasicNodeMaterial {
+  const tag = f4(attribute("tag", "vec4"));
+  const { raw, done, shine, dyed } = paints();
+  const camp = mix(
+    mix(flat(CAMPS[0]), flat(CAMPS[1]), tag.x.clamp(0, 1)),
+    flat(CAMPS[2]),
+    tag.x.sub(1).clamp(0, 1),
+  );
+  const meat = mix(mix(raw, done, tag.y), vec3(0.07, 0.035, 0.018), tag.w.mul(0.7));
+  const material = new MeshBasicNodeMaterial();
+  material.colorNode = mix(
+    lit({
+      tint: f3(mix(meat, camp, dyed)),
+      shine: f1(shine),
+      blur: f1(mix(3, 0.35, shine.mul(3).clamp(0, 1))),
+    }),
+    vec3(1, 0.98, 0.9),
+    tag.z.mul(0.7),
+  );
+  material.side = DoubleSide;
+  return material;
+}
+
+let shared: MeshBasicNodeMaterial | undefined;
 
 export class Flock {
   readonly mesh: InstancedMesh;
   readonly #tags: InstancedBufferAttribute;
   readonly #most: number;
 
-  constructor(cast: Cast, most: number, tints: readonly [Paint, Paint] = CLOTHS) {
+  constructor(cast: Cast, most: number) {
+    shared ??= made();
     this.#most = most;
     this.#tags = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
     this.#tags.setUsage(DynamicDrawUsage);
-    const tag = f4(instancedDynamicBufferAttribute(this.#tags, "vec4"));
-    const shine = f1(attribute("shine", "float"));
-    const cloth = shine.lessThan(0);
-    const band = mix(flat(tints[0]), flat(tints[1]), tag.x);
-    const meat = mix(attribute("raw", "vec3"), attribute("done", "vec3"), tag.y);
-    const material = new MeshBasicNodeMaterial();
-    material.colorNode = mix(
-      lit({
-        tint: f3(mix(meat, band, either(cloth, 1, 0))),
-        normal: f3(normalWorld),
-        shine: f1(abs(shine)),
-        blur: f1(either(abs(shine).lessThan(0.3), 3, 0.4)),
-      }),
-      vec3(1, 0.98, 0.9),
-      tag.z.mul(0.7),
-    );
-    material.side = DoubleSide;
-    this.mesh = new InstancedMesh(geometryOf(cast), material, most);
+    const geometry = geometryOf(cast);
+    geometry.setAttribute("tag", this.#tags);
+    this.mesh = new InstancedMesh(geometry, shared, most);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
@@ -52,17 +59,23 @@ export class Flock {
     this.mesh.count = 0;
   }
 
-  add(matrix: Matrix4, side: Camp, done = 0, flash = 0): void {
+  add(matrix: Matrix4, side: Camp, done = 0, flash = 0, char = 0): void {
     const at = this.mesh.count;
     if (at >= this.#most) return;
     this.mesh.setMatrixAt(at, matrix);
-    this.#tags.setXYZW(at, Math.min(side, 1), done, flash, 0);
+    this.#tags.setXYZW(at, side, done, flash, char);
     this.mesh.count = at + 1;
   }
 
   end(): void {
-    this.mesh.visible = this.mesh.count > 0;
-    this.mesh.instanceMatrix.needsUpdate = true;
+    const { count, instanceMatrix } = this.mesh;
+    this.mesh.visible = count > 0;
+    if (count === 0) return;
+    instanceMatrix.clearUpdateRanges();
+    instanceMatrix.addUpdateRange(0, count * 16);
+    instanceMatrix.needsUpdate = true;
+    this.#tags.clearUpdateRanges();
+    this.#tags.addUpdateRange(0, count * 4);
     this.#tags.needsUpdate = true;
   }
 }

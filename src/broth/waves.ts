@@ -1,10 +1,14 @@
 import { clamp, sampled } from "#/math.ts";
-import type { Arena } from "#/rules/index.ts";
+import { halved, SHORE, SOUP_LAYERS, SOUP_SIDE, STEEP } from "#/gloss/index.ts";
+import { diceOf, heatAt, tint } from "#/rules/index.ts";
+import type { Arena, Side } from "#/rules/index.ts";
 
-export const CELLS = 176;
-export const STEEP = 0.8;
-const N = CELLS;
-const STEP = 1 / 40;
+const N = SOUP_SIDE;
+const STEP = 1 / 30;
+const EDGE = 0.86;
+const SPRING = 0.13;
+const CALM = 0.955;
+const BLOOM = 0.3;
 
 export interface Stirrer {
   x: number;
@@ -15,24 +19,42 @@ export interface Stirrer {
   shade: number;
 }
 
+interface Pour {
+  x: number;
+  z: number;
+  size: number;
+  value: 1 | -1;
+  age: number;
+}
+
+const FAR = Float32Array.from({ length: 512 }, (_, at) => {
+  const c = clamp((at + 0.5) / 256 - 1, -0.998, 0.998);
+  return EDGE * Math.atanh(c);
+});
+
 export class Waves {
   readonly span: number;
-  readonly pixels = new Uint8Array(N * N * 4);
+  readonly #arena: Arena;
   readonly #cell: number;
   readonly #inside = new Uint8Array(N * N);
-  readonly #still: Float32Array;
+  readonly #still = new Float32Array(N * N).fill(1);
+  readonly #dice = diceOf(5);
   #high = new Float32Array(N * N);
-  #past = new Float32Array(N * N);
+  #pace = new Float32Array(N * N);
   #dye = new Float32Array(N * N);
+  #next = new Float32Array(N * N);
   #goal = new Float32Array(N * N);
+  #flow = new Float32Array(N * N);
   #shade = new Float32Array(N * N);
+  #pours: Pour[] = [];
   #spare = 0;
   #soup: Uint8Array | undefined;
 
   constructor(arena: Arena) {
+    this.#arena = arena;
     this.span = arena.radius * 1.03;
     this.#cell = (this.span * 2) / N;
-    this.#still = new Float32Array(N * N).fill(1);
+    const floor = SOUP_LAYERS.floor;
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
         const x = this.#place(i);
@@ -40,25 +62,32 @@ export class Waves {
         const at = j * N + i;
         const out = Math.sqrt(x * x + z * z);
         if (out < arena.radius) this.#inside[at] = 1;
-        let shade = clamp((arena.radius - out) / 5, 0, 1) * 0.35 + 0.65;
-        for (const rock of arena.rocks)
-          shade *=
-            1 - 0.45 * clamp(1 - (Math.hypot(x - rock.x, z - rock.z + 0.8) - rock.r) / 1.8, 0, 1);
-        for (const post of arena.posts)
-          shade *= 1 - 0.4 * clamp(1 - (Math.hypot(x - post.x, z - post.z + 0.8) - 2) / 2.4, 0, 1);
+        let shade = clamp((arena.radius - out) / 4, 0, 1) * 0.4 + 0.6;
+        const under = (body: { x: number; z: number }, r: number, wide: number, dark: number) => {
+          const near = clamp(1 - (Math.hypot(x - body.x, z - body.z + 0.7) - r) / wide, 0, 1);
+          shade *= 1 - dark * near * near;
+        };
+        for (const rock of arena.rocks) under(rock, rock.r, 2.2, 0.5);
+        for (const leaf of arena.leaves) under(leaf, leaf.r * 0.8, 2.4, 0.45);
+        for (const post of arena.posts) under(post, 2, 2.6, 0.45);
         this.#still[at] = shade;
         this.#dye[at] = arena.start(x, z);
         this.#goal[at] = this.#dye[at]!;
+        floor.data[at * 4] = shade * 255;
+        floor.data[at * 4 + 1] = clamp((heatAt(arena, x, z) - 1) / 0.7, 0, 1) * 255;
       }
+    floor.map.needsUpdate = true;
+    this.#pack();
   }
 
   #place(cell: number): number {
     return (cell + 0.5) * this.#cell - this.span;
   }
 
-  follow(soup: Uint8Array, radius: number): void {
+  follow(soup: Uint8Array): void {
     if (soup === this.#soup) return;
     this.#soup = soup;
+    const { radius } = this.#arena;
     const cells = Math.sqrt(soup.length);
     const scale = cells / (radius * 2);
     for (let j = 0; j < N; j++) {
@@ -78,16 +107,19 @@ export class Waves {
     }
   }
 
+  settle(): void {
+    this.#dye.set(this.#goal);
+    this.#flow.fill(0);
+  }
+
   splash(x: number, z: number, size: number, power: number): void {
     this.#around(x, z, size, (at, near) => {
-      this.#high[at]! -= power * Math.sin(near * Math.PI);
+      this.#high[at]! -= power * Math.sin(near * Math.PI) * near;
     });
   }
 
-  dye(x: number, z: number, size: number, value: 1 | -1): void {
-    this.#around(x, z, size, (at, near) => {
-      this.#dye[at]! += (value - this.#dye[at]!) * Math.min(1, near * 3);
-    });
+  pour(x: number, z: number, size: number, side: Side): void {
+    this.#pours.push({ x, z, size, value: tint(side), age: 0 });
   }
 
   #around(x: number, z: number, size: number, each: (at: number, near: number) => void): void {
@@ -113,81 +145,125 @@ export class Waves {
 
   #ripple(): void {
     const high = this.#high;
-    const past = this.#past;
+    const pace = this.#pace;
     for (let j = 1; j < N - 1; j++)
       for (let i = 1; i < N - 1; i++) {
         const at = j * N + i;
-        if (!this.#inside[at]) {
-          past[at] = 0;
-          continue;
-        }
-        const around = (high[at - 1]! + high[at + 1]! + high[at - N]! + high[at + N]!) * 0.5;
-        past[at] = (around - past[at]!) * 0.968;
+        if (!this.#inside[at]) continue;
+        const pull = high[at - 1]! + high[at + 1]! + high[at - N]! + high[at + N]! - 4 * high[at]!;
+        pace[at] = (pace[at]! + pull * SPRING) * CALM;
       }
-    this.#high = past;
-    this.#past = high;
+    for (let at = 0; at < N * N; at++) high[at] = (high[at]! + pace[at]!) * 0.995;
   }
 
-  update(secs: number, stirrers: readonly Stirrer[]): void {
+  #soak(): void {
+    const dye = this.#dye;
+    const next = this.#next;
+    const goal = this.#goal;
+    const flow = this.#flow;
+    for (let j = 1; j < N - 1; j++)
+      for (let i = 1; i < N - 1; i++) {
+        const at = j * N + i;
+        const c = dye[at]!;
+        const spread = dye[at - 1]! + dye[at + 1]! + dye[at - N]! + dye[at + N]! - 4 * c;
+        const after = clamp(
+          c + spread * 0.17 + 0.2 * c * (1 - c * c) + 0.16 * (goal[at]! - c),
+          -1,
+          1,
+        );
+        next[at] = after;
+        flow[at] = clamp((flow[at]! + (after - c) * 1.5) * 0.88, -1, 1);
+      }
+    this.#dye = next;
+    this.#next = dye;
+    this.#pours = this.#pours.filter((pour) => {
+      pour.age += STEP;
+      const share = clamp(pour.age / BLOOM, 0, 1);
+      const reach = pour.size * (1 - (1 - share) ** 2);
+      this.#around(pour.x, pour.z, reach + this.#cell, (at, near) => {
+        const deep = clamp((near * (reach + this.#cell)) / this.#cell - 1, -1, 1);
+        const before = next[at]!;
+        const after = pour.value > 0 ? Math.max(before, deep) : Math.min(before, -deep);
+        next[at] = after;
+        flow[at] = clamp(flow[at]! + (after - before) * 0.9, -1, 1);
+      });
+      return share < 1;
+    });
+  }
+
+  #boil(power: number): void {
+    for (const { x, z, r } of this.#arena.boils)
+      for (let at = 0; at < 2 * power; at++) {
+        const turn = this.#dice.next() * Math.PI * 2;
+        const out = Math.sqrt(this.#dice.next()) * r;
+        this.splash(x + Math.cos(turn) * out, z + Math.sin(turn) * out, 1.9, 0.05 * power);
+      }
+  }
+
+  update(secs: number, stirrers: readonly Stirrer[], power: number): boolean {
     this.#spare = Math.min(this.#spare + secs, 0.12);
+    if (this.#spare < STEP) return false;
     while (this.#spare >= STEP) {
       this.#spare -= STEP;
-      for (const each of stirrers) {
-        const speed = Math.hypot(each.vx, each.vz);
-        if (speed > 0.4) {
-          const push = Math.min(speed, 16) * 0.0062 * each.size;
-          this.splash(
-            each.x + (each.vx / speed) * 0.5,
-            each.z + (each.vz / speed) * 0.5,
-            each.size * 0.9,
-            -push,
-          );
-          this.splash(
-            each.x - (each.vx / speed) * 0.7,
-            each.z - (each.vz / speed) * 0.7,
-            each.size * 0.9,
-            push,
-          );
-          this.#drag(each);
-        }
-      }
+      for (const each of stirrers) this.#stir(each);
+      this.#boil(power);
       this.#ripple();
+      this.#soak();
     }
-    const pull = Math.min(1, secs * 1.5);
-    for (let at = 0; at < N * N; at++) this.#dye[at]! += (this.#goal[at]! - this.#dye[at]!) * pull;
     this.#shade.set(this.#still);
     for (const each of stirrers)
       if (each.shade > 0)
-        this.#around(each.x, each.z + 0.5, each.size * 1.9, (at, near) => {
+        this.#around(each.x, each.z + 0.35, each.size * 1.9, (at, near) => {
           this.#shade[at]! *= 1 - each.shade * Math.min(1, near * 1.7);
         });
     this.#pack();
+    return true;
   }
 
-  #drag(each: Stirrer): void {
-    const reach = each.size * 1.7;
+  #stir(each: Stirrer): void {
+    const speed = Math.hypot(each.vx, each.vz);
+    if (speed < 0.4) return;
+    const push = Math.min(speed, 14) * 0.0042 * each.size;
+    const ahead = each.size * 0.45;
+    const nx = each.vx / speed;
+    const nz = each.vz / speed;
+    this.splash(each.x + nx * ahead, each.z + nz * ahead, each.size * 1.15, -push);
+    this.splash(each.x - nx * ahead, each.z - nz * ahead, each.size * 1.15, push);
     const next: [number, number][] = [];
-    this.#around(each.x, each.z, reach, (at, near) => {
+    this.#around(each.x, each.z, each.size * 1.6, (at, near) => {
       const x = this.#place(at % N);
       const z = this.#place(Math.floor(at / N));
-      const share = Math.min(1, near * 1.6) * STEP * 0.85;
+      const share = Math.min(1, near * 1.6) * STEP * 0.8;
       next.push([at, this.#sample(this.#dye, x - each.vx * share, z - each.vz * share)]);
     });
     for (const [at, value] of next) this.#dye[at] = value;
   }
 
   #pack(): void {
-    const pixels = this.pixels;
+    const { sea, drift } = SOUP_LAYERS;
     const high = this.#high;
-    const slope = 127 / (STEEP * this.#cell * 2);
+    const dye = this.#dye;
+    const flow = this.#flow;
+    const tilt = 1 / (STEEP * this.#cell * 2);
     for (let j = 1; j < N - 1; j++)
       for (let i = 1; i < N - 1; i++) {
         const at = j * N + i;
         const to = at * 4;
-        pixels[to] = clamp(127.5 + (high[at + 1]! - high[at - 1]!) * slope, 0, 255);
-        pixels[to + 1] = clamp(127.5 + (high[at + N]! - high[at - N]!) * slope, 0, 255);
-        pixels[to + 2] = clamp((this.#dye[at]! + 1) * 127.5, 0, 255);
-        pixels[to + 3] = clamp(this.#shade[at]! * 255, 0, 255);
+        const c = dye[at]!;
+        const gx = (dye[at + 1]! - dye[at - 1]!) / (this.#cell * 2);
+        const gz = (dye[at + N]! - dye[at - N]!) / (this.#cell * 2);
+        const steep = Math.sqrt(gx * gx + gz * gz) + 1e-4;
+        const slack = clamp((1 - c * c) / (EDGE * steep), 1, 9);
+        const far = FAR[clamp(Math.floor((c + 1) * 256), 0, 511)]! * slack;
+        sea.data[to] = halved(far / SHORE);
+        sea.data[to + 1] = halved((high[at + 1]! - high[at - 1]!) * tilt);
+        sea.data[to + 2] = halved((high[at + N]! - high[at - N]!) * tilt);
+        sea.data[to + 3] = halved(this.#shade[at]!);
+        drift.data[to] = ((gx / steep) * 0.5 + 0.5) * 255;
+        drift.data[to + 1] = ((gz / steep) * 0.5 + 0.5) * 255;
+        drift.data[to + 2] = (flow[at]! * 0.5 + 0.5) * 255;
       }
+    sea.map.needsUpdate = true;
+    drift.map.needsUpdate = true;
   }
 }
