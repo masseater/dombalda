@@ -81,7 +81,7 @@ const SKINS = [0xcfd2d1, 0xd3ccb8, 0xc2c7c6, 0xcfd2d1, 0xaeb9b4] as const;
 
 export function chiller(k: Kit, kind: Cooler, serial: number, deep = 4.2, still = true): Piece {
   if (!k.fine) return icebox(k, kind, deep);
-  const { ink, steel, bare, lamp, rope, gold } = huesOf(k);
+  const { ink, steel, bare, lamp, rope, gold, work } = huesOf(k);
   const silver = k.paint({ color: SKINS[serial % SKINS.length]!, rough: 0.42 });
   const wall = k.paint({ color: 0xb9bdbd, rough: 0.5 });
   const code = numbered("GHRU", serial);
@@ -153,7 +153,11 @@ export function chiller(k: Kit, kind: Cooler, serial: number, deep = 4.2, still 
     rib(WIDE - 0.24)
       .turn(-90, 0, 0)
       .at(deep / 2, Y - 0.02, 0),
-    stock(k, 0.06, HIGH - 0.4, inner, ink, 0).at(0.36, 0, 0),
+    k
+      .corrugated(inner, HIGH - 0.4, ink, 0.7, 0.04, 0.7)
+      .turn(0, -90, 0)
+      .at(0.4, 0, 0),
+    FAN[kind].length > 0 && stock(k, 0.12, 0.06, 1.3, work, 0).at(0.24, 1, 0),
     ...front[kind](),
     ...FAN[kind].flatMap(({ y, z, radius }) => [
       hood(k, radius, bare).at(0, y, z),

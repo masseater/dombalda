@@ -110,6 +110,7 @@ const draft: Draft = (k) => {
   const b = new Blueprint("futo", k);
   b.wear = 0.52;
   b.hollow = true;
+  b.lit = true;
   b.shading = k.fine ? { least: 1.44, step: 0.21 } : { rounds: 0 };
   const { first, gold, steel, lamp, rope } = huesOf(k);
   const rest: Record<string, V3> = { root: ORIGIN };

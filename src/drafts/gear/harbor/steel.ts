@@ -16,8 +16,9 @@ export const huesOf = (k: Kit) => ({
   silver: k.paint({ color: 0xcfd2d1, rough: 0.42 }),
   ballast: k.paint({ color: 0x8e8b83, rough: 0.96 }),
   glass: k.paint({ color: 0x0c1418, rough: 0.07, metal: 0.4 }),
-  lamp: k.paint({ color: 0xffffff, rough: 0.2, glow: 1.6, team: "lamp" }),
+  lamp: k.paint({ color: 0xffffff, rough: 0.2, glow: 1.6, beam: 0.6, team: "lamp" }),
   warm: k.paint({ color: 0xffd9a0, rough: 0.4, glow: 1.1 }),
+  work: k.paint({ color: 0xffdcae, rough: 0.3, glow: 2, beam: 2 }),
 });
 
 export function stock(k: Kit, x: number, y: number, z: number, paint: number, ridge = 0.45): Piece {
@@ -158,6 +159,19 @@ export function flood(k: Kit, radius: number, rim: number, lens: number): Piece 
     k.turn(line, rim, { sides: 14 }),
     k.turn(glass, lens, { sides: 14, smooth: 60 }),
   ).turn(0, 0, -90);
+}
+
+export function worklight(k: Kit, from: V3, at: V3, to: V3, size = 1): Piece {
+  const { ink, steel, work } = huesOf(k);
+  if (!k.fine) return k.panel(0.78, 0.46, work).turn(0, 90, 0).grow(size).aim(at, to);
+  const lens = stock(k, 0.05, 0.46, 0.78, work, 0).at(0.13, 0, 0);
+  const head = joined(
+    lens,
+    stock(k, 0.26, 0.62, 0.94, ink, 0.3),
+    stock(k, 0.34, 0.04, 0.98, ink, 0.3).at(0.24, 0.33, 0),
+    stock(k, 0.12, 0.74, 1.12, steel, 0.4).at(-0.06, 0, 0),
+  );
+  return joined(strut(k, from, at, 0.13, 0.13, steel), head.grow(size).aim(at, to));
 }
 
 export function beacon(k: Kit, paint: number): Piece {

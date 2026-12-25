@@ -3,26 +3,33 @@ import type { V3 } from "#/forge/index.ts";
 import { HIGH, WIDE } from "../container.ts";
 
 const STEP = 0.03;
-const BREAK = 0.35;
-const FOLD = 17;
-const TWIST = 3.4;
 const RAD = Math.PI / 180;
+
+export interface Dent {
+  at: number;
+  fold: number;
+  pinch: number;
+  twist: number;
+  corner: number;
+}
 
 const dip = (x: number, wide: number) => Math.exp(-((x / wide) ** 2));
 
-export function buckled([x, y, z]: V3): V3 {
-  const [far, up] = [x - BREAK, y / HIGH + 0.5];
-  const pinch = dip(far, 0.95);
-  const corner = dip(far - 2.7, 1.2) * dip(z - WIDE / 2, 1) * up;
-  const low = y - pinch * up * 0.85 - corner * 0.75;
-  const out = z * (1 + pinch * 0.24 * (1.2 - up)) - corner * 0.6 + 0.12 * Math.sin(x * 2.3 + up);
-  const fold = -FOLD * RAD * Math.tanh(far / 0.55);
-  const [a, b] = [Math.cos(fold), Math.sin(fold)];
-  const [alongX, alongY] = [far * a - low * b, far * b + low * a];
-  const twist = far * TWIST * RAD;
-  const [c, d] = [Math.cos(twist), Math.sin(twist)];
-  return [BREAK + alongX, 0.35 + alongY * c - out * d, alongY * d + out * c];
-}
+export const dented =
+  ({ at, fold, pinch, twist, corner }: Dent) =>
+  ([x, y, z]: V3): V3 => {
+    const [far, up] = [x - at, y / HIGH + 0.5];
+    const waist = dip(far, 0.95);
+    const cave = corner * dip(far - 2.7, 1.2) * dip(z - WIDE / 2, 1) * up;
+    const low = y - pinch * waist * up - cave;
+    const out = z * (1 + pinch * waist * 0.28 * (1.2 - up)) - cave * 0.8;
+    const sway = out + pinch * 0.14 * Math.sin(x * 2.3 + up);
+    const turned = -fold * RAD * Math.tanh(far / 0.55);
+    const [a, b] = [Math.cos(turned), Math.sin(turned)];
+    const [alongX, alongY] = [far * a - low * b, far * b + low * a];
+    const [c, d] = [Math.cos(far * twist * RAD), Math.sin(far * twist * RAD)];
+    return [at + alongX, alongY * c - sway * d, alongY * d + sway * c];
+  };
 
 function halved(piece: Piece, most: number): Piece {
   const { idx } = piece;

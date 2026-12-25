@@ -182,7 +182,7 @@ export function foot(k: Kit): Piece {
         : stock(k, 7.4, 0.2, 1.3, first).at(1.3, -0.2, s * TRACK),
     ),
     disc(k, 1.1, 2.7, steel, 16),
-    ...AXLES.map((x) =>
+    ...(k.fine ? AXLES : []).map((x) =>
       k
         .turn(
           [

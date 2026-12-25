@@ -12,6 +12,7 @@ import {
   sheaves,
   stock,
   strut,
+  worklight,
 } from "./steel.ts";
 
 const moss = (k: Kit) => k.paint({ color: 0x5c6f52, rough: 0.6 });
@@ -56,6 +57,20 @@ function rib(k: Kit, x: number, half: number, deep: number): Piece {
     ...run(mirrored),
     strut(k, path.at(-1)!, mirrored.at(-1)!, 0.5, 0.62, bone),
   );
+}
+
+function necks(k: Kit): Piece {
+  const { steel, ink } = huesOf(k);
+  const neck = (s: number) => {
+    const tip: V3 = [-9.7, 23.3, s * 2.5];
+    return joined(
+      hoses(k, [bend([-4.8, 20.1, s * 2.4], [-6.4, 23.6, s * 2.6], tip)], 0.15, steel),
+      k.fine && k.block(0.5, 0.36, 0.7, ink, 0.05, 0).at(...tip),
+      worklight(k, tip, [-9.9, 22.9, s * 2.3], [-8.5, 17.4, s * 1.5], 1.3),
+      worklight(k, tip, [-9.7, 23.4, s * 3], [-5.9, 22.9, s * 6.6], 1.3),
+    );
+  };
+  return joined(neck(1), neck(-1));
 }
 
 export function torso(k: Kit): Piece {
@@ -133,6 +148,17 @@ export function torso(k: Kit): Piece {
     ),
     portal,
     deck,
+    necks(k),
+    worklight(k, [-0.4, 20.2, 0], [0.2, 23.2, 0], [5.4, 22.6, 0], 1.1),
+    ...[-1, 1].map((s) =>
+      worklight(k, [4.4, 19.6, s * 2.1], [3.4, 23.3, s * 2.3], [-3.6, 19.4, s * 1.3], 1.3),
+    ),
+    ...[-1, 1].map((s) =>
+      worklight(k, [-2.2, 14.2, s * 3.6], [-3.4, 15.4, s * 5.2], [-1.2, 9.8, s * 5.4], 1.15),
+    ),
+    ...[-1, 1].map((s) =>
+      worklight(k, [5.8, 19.3, s * 3.6], [7, 19.7, s * 3.8], [7.6, 14, s * 3.4], 1.1),
+    ),
   );
 }
 
@@ -174,6 +200,11 @@ export function rump(k: Kit): Piece {
         stock(k, 0.08, 0.44, 0.44, gold, 0).at(-0.14, 0, s * -0.28),
       ).at(-8.42, 9, s * 3.1),
     ),
+    ...[-1, 1].flatMap((s) => [
+      worklight(k, [-8.3, 9.9, s * 1.9], [-10.5, 10.1, s * 2.1], [-9.1, 15.4, s * 1.7], 1.15),
+      worklight(k, [-8.2, 8, s * 3.7], [-9.2, 7.7, s * 3.9], [-6.2, 2.6, s * 4.4], 1.2),
+      worklight(k, [-8.2, 10, s * 3.4], [-9.4, 10.5, s * 3.5], [-8, 8.2, s * 2.2], 0.7),
+    ]),
     k.block(3, 2.3, 4.6, skin, 0.1, 0.2).at(-6.6, 11.8, 0),
     louver(k, 3.6, 1.5, ink).turn(0, -90, 0).at(-8.14, 11.8, 0),
     ...[-1, 1].flatMap((s) => [
@@ -220,7 +251,9 @@ export function reel(k: Kit): Piece {
     disc(k, 0.55, 0.7, ink, 12),
     disc(k, 1.7, 0.34, rope, 22),
     ring(2.3, 0.44, gold),
-    ...[-0.24, 0.24].flatMap((z) => spokes.map((spoke) => spoke.copy().at(0, 0, z))),
+    ...(k.fine ? [-0.24, 0.24] : [0]).flatMap((z) =>
+      spokes.map((spoke) => spoke.copy().at(0, 0, z)),
+    ),
     k.fine && disc(k, 0.28, 1, steel, 8),
   );
 }

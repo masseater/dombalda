@@ -3,7 +3,7 @@ import type { Kit, P2, Piece } from "#/forge/index.ts";
 import { container, HIGH, LONG, WIDE } from "../container.ts";
 import { dressed } from "./livery.ts";
 import type { FirmName } from "./livery.ts";
-import { disc, hoses, huesOf, sheaves, stock, strut } from "./steel.ts";
+import { disc, hoses, huesOf, sheaves, stock, strut, worklight } from "./steel.ts";
 
 const round = (x: number, y: number, rx: number, ry: number, sides: number): P2[] =>
   Array.from({ length: sides }, (_, i) => {
@@ -98,6 +98,11 @@ export function forearm(k: Kit, long: number): Piece {
     sheaves(k, 3, 1.02, 0.42, steel).at(-0.1, -1.5, 0),
     disc(k, 0.58, 3.4, ink, 12),
     ...(k.fine ? [2.2, 6.4] : []).map(cradle),
+    worklight(k, [long - 0.8, 0, 1.1], [long - 0.5, 0.1, 4.9], [1.4, 0, 3.6], 1.15),
+    worklight(k, [long - 0.8, 1, 0], [long - 0.5, 4.8, 0.1], [1.4, 3.8, 0], 1.15),
+    worklight(k, [long - 0.8, -1, 0], [long - 0.4, -5.1, 0.2], [0.8, -3.7, 0.1], 1.25),
+    worklight(k, [long - 0.8, -1, 0.4], [long - 0.6, -2.5, 0.6], [long + 4, -1.6, 0.4]),
+    worklight(k, [long - 0.8, 1, 0.8], [long - 0.7, 2.3, 1.2], [long + 4, 1.4, 0.8]),
     k.block(0.8, 2.3, 2.3, gold, 0.1, 0.16).at(long - 0.75, 0, 0),
     k
       .turn(
