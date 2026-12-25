@@ -1,15 +1,13 @@
-import { FLOW_RULE, HASHI_RULE, SOUP, TICK, ticks } from "#/rules/index.ts";
+import { DAY, FLOW_RULE, TICK, ticks } from "#/rules/index.ts";
 import type { Intent, Phase } from "#/rules/index.ts";
 import type { BodyVerbs } from "./body.ts";
-import { paintHeroes, stepHeroes } from "./heroes.ts";
-import { stepAku } from "./aku.ts";
-import { stepHashi } from "./hashi.ts";
+import { stepHeroes } from "./heroes.ts";
 import { restored } from "./keep.ts";
 import type { StoredWorld } from "./keep.ts";
-import { stepLadle } from "./ladle.ts";
-import { paintMobs, stepMobs } from "./mobs.ts";
-import { paintPosts, stepPosts } from "./posts.ts";
-import { stepShots } from "./shots.ts";
+import { stepFuses } from "./lots.ts";
+import { stepMobs } from "./mobs.ts";
+import { stepPosts } from "./posts.ts";
+import { stepScraps } from "./scraps.ts";
 import { verbsOf } from "./verbs.ts";
 import { createWorld, cue } from "./world.ts";
 import type { Setup, World } from "./world.ts";
@@ -20,44 +18,17 @@ function enter(world: World, phase: Phase): void {
   cue(world, { kind: "phase", ago: 0, phase });
 }
 
-function simmer(world: World): void {
-  world.soupTurn += 1;
-  if (world.soupTurn < SOUP.every) return;
-  world.soupTurn = 0;
-  const secs = SOUP.every * TICK;
-  world.field.settle(secs);
-  paintMobs(world, secs);
-  paintHeroes(world, secs);
-  paintPosts(world, secs);
-  world.soup = world.field.pack();
-  world.flow.share = world.field.share();
+function standing(world: World, side: number): number {
+  return world.posts.reduce((sum, post) => sum + (post.side === side ? post.hp : 0), 0);
 }
 
 function judge(world: World): void {
-  const flow = world.flow;
-  if (flow.phase === "over") return;
-  if (flow.phase === "boil" && flow.clock >= world.arena.times.shime) {
-    world.nextAku = Math.min(world.nextAku, world.tick);
-    world.nextHashi = Math.max(world.nextHashi, world.tick + ticks(HASHI_RULE.hush));
-    for (const hero of world.heroes)
-      if (hero.outLeft === 0) hero.hp = hero.hpMax;
-      else if (!hero.grabbed) hero.outLeft = 1;
-    for (const post of world.posts) post.shut = false;
-    enter(world, "shime");
-  }
-  if (flow.winner === "none" && flow.clock >= world.arena.times.end) {
-    const red = flow.share - 0.5;
-    const kills = flow.killsAka - flow.killsShiro;
-    flow.winner =
-      Math.abs(red) > 0.004
-        ? red > 0
-          ? "aka"
-          : "shiro"
-        : kills !== 0
-          ? kills > 0
-            ? "aka"
-            : "shiro"
-          : "draw";
+  const { flow } = world;
+  if (flow.phase === "day" && flow.clock >= DAY.dusk) enter(world, "dusk");
+  if (flow.phase === "dusk" && flow.clock >= DAY.night) enter(world, "night");
+  if (flow.winner === "none" && flow.clock >= DAY.end) {
+    const lead = standing(world, 0) - standing(world, 1) || flow.killsAka - flow.killsAo;
+    flow.winner = lead > 0 ? "aka" : lead < 0 ? "ao" : "draw";
   }
   if (flow.winner !== "none") enter(world, "over");
 }
@@ -76,26 +47,20 @@ export class Bout {
     world.cues = [];
     world.tick += 1;
     if (world.flow.phase === "ready") {
-      world.flow.clock = 0;
       if (world.tick >= ticks(FLOW_RULE.ready)) {
         world.nextWave += world.tick;
-        world.nextHashi += world.tick;
-        world.nextAku += world.tick;
-        enter(world, "boil");
+        enter(world, "day");
       }
       return;
     }
     if (world.flow.phase === "over") return;
     world.flow.clock += TICK;
     stepHeroes(world, intents, this.#verbs);
-    stepAku(world);
+    stepZones(world);
+    stepFuses(world);
     stepMobs(world);
     stepPosts(world);
-    stepShots(world);
-    stepZones(world);
-    stepHashi(world);
-    stepLadle(world);
-    simmer(world);
+    stepScraps(world);
     judge(world);
   }
 }

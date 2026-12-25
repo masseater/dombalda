@@ -3,20 +3,19 @@ import type { TypeOf } from "#/wire/index.ts";
 import { CALLS } from "./names.ts";
 import type { Slot } from "./names.ts";
 
-export const KEY: Record<Slot, number> = { attack: 1, a: 2, b: 4, ult: 8, dive: 16 };
+export const KEY: Record<Slot, number> = { attack: 1, a: 2, b: 4, ult: 8, leap: 16 };
 
 export const INTENT = record({
   seq: u16,
   moveX: fixed(1000),
   moveZ: fixed(1000),
   aim: turn,
-  reach: fixed(250),
+  reach: fixed(80),
   keys: u8,
-  pick: u8,
   call: choice(CALLS),
 });
 export type Intent = TypeOf<typeof INTENT>;
 
 export function idle(seq = 0): Intent {
-  return { seq, moveX: 0, moveZ: 0, aim: 0, reach: 0, keys: 0, pick: 0, call: "none" };
+  return { seq, moveX: 0, moveZ: 0, aim: 0, reach: 0, keys: 0, call: "none" };
 }

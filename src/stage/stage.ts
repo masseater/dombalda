@@ -1,188 +1,240 @@
-import { LinearSRGBColorSpace, WebGPURenderer } from "three/webgpu";
-import type { Object3D } from "three/webgpu";
-import { befriend } from "#/effects/index.ts";
-import type { Aim } from "#/effects/index.ts";
-import { LAMP, lampPower } from "#/gloss/index.ts";
-import type { Scene } from "#/play/index.ts";
-import { chase, ease } from "#/math.ts";
-import { written } from "#/pot/index.ts";
-import { AKA, FLOW_RULE, TICKS } from "#/rules/index.ts";
-import type { Arena, HeroId, Side } from "#/rules/index.ts";
-import { Eye } from "./eye.ts";
-import type { Shot, Sweep } from "./eye.ts";
-import { Finale } from "./finale.ts";
-import { Pace } from "./pace.ts";
-import { Set } from "./set.ts";
-import { Studio } from "./studio.ts";
+import {
+  BoxGeometry,
+  Color,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  MeshStandardNodeMaterial,
+  NeutralToneMapping,
+  PCFShadowMap,
+  Quaternion,
+  Scene,
+  Vector3,
+  WebGPURenderer,
+} from "three/webgpu";
+import type { DirectionalLight } from "three/webgpu";
+import { Beast } from "#/beasts/index.ts";
+import { City } from "#/city/index.ts";
+import { Effects } from "#/effects/index.ts";
+import { kitOf } from "#/heroes/index.ts";
+import { Air, createPipeline, finishDraws } from "#/render/index.ts";
+import type { Quality, ViewPipeline } from "#/render/index.ts";
+import { MARK, sizeOf } from "#/rules/index.ts";
+import type { Cue, HeroState, Side, Snapshot } from "#/rules/index.ts";
+import { environment, fill, LOOKS, skyDome, sunLight } from "#/sky/index.ts";
+import type { Hour } from "#/sky/index.ts";
+import { blended } from "./blend.ts";
+import type { Seen } from "./blend.ts";
+import { Chase } from "./chase.ts";
 
-export type Grade = "auto" | "fine" | "light";
+export interface Shown {
+  was: Snapshot;
+  now: Snapshot;
+  share: number;
+}
 
-const ARRIVE = 0.3;
-const HEAVE = 2.8;
-const SPARE = 6;
-const RUSH = 30;
-const SHARE = 0.4;
+const MOST = 256;
 
 export class Stage {
   readonly renderer: WebGPURenderer;
-  #eye = new Eye(AKA);
-  #set: Set | undefined;
-  #front = Promise.resolve();
-  #whole = Promise.resolve();
-  #waiting = 0;
-  #size = { width: 1, height: 1 };
-  #grade: Grade = "auto";
-  #pace = new Pace(1);
-  #pinned: number | undefined;
-  #sway = 1;
-  #gaze = 0;
-  #finale: Finale | undefined;
-  readonly #studio: Studio;
+  readonly chase = new Chase();
+  readonly scene = new Scene();
+  readonly #beasts = new Map<number, Beast>();
+  readonly #effects: Effects;
+  readonly #city: City;
+  readonly #crowd = new Group();
+  readonly #mobs: InstancedMesh[];
+  readonly #scraps: InstancedMesh;
+  readonly #view: ViewPipeline;
+  readonly #side: Side;
+  readonly #sun: DirectionalLight;
+  readonly #noon: Vector3;
+  readonly #fell = new Map<number, number>();
+  #clock = 0;
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new WebGPURenderer({ canvas, antialias: true });
-    this.renderer.outputColorSpace = LinearSRGBColorSpace;
-    this.#studio = new Studio(this.renderer);
-  }
-
-  get eye(): Eye {
-    return this.#eye;
-  }
-
-  async open(): Promise<void> {
-    await Promise.all([
-      this.renderer.init(),
-      document.fonts.load('112px "Dela Gothic One"', "紅白"),
-      written(),
-    ]);
-  }
-
-  async dress(arena: Arena, side: Side, hurried = false): Promise<void> {
-    this.#eye = new Eye(side);
-    this.#eye.tremor.share = this.#sway;
-    this.#finale = undefined;
-    this.#gaze = 0;
-    if (this.#set?.arena === arena) this.#set.renew();
-    else this.#build(arena);
-    this.#lay();
-    this.#waiting++;
-    await (hurried ? this.#front : this.#whole);
-    this.#waiting--;
-  }
-
-  #build(arena: Arena): void {
-    const set = new Set(arena, () => this.#eye);
-    this.#set = set;
-    this.#front = this.#worked(set.cast()).then(() => this.#compiled(set.space));
-    this.#whole = this.#front
-      .then(() => this.#worked(set.furnish()))
-      .then(() => this.#compiled(set.space));
-  }
-
-  async #worked(job: Generator<void>): Promise<void> {
-    let since = performance.now();
-    let spare = SPARE;
-    while (!job.next().done) {
-      const now = performance.now();
-      if (now - since < (this.#waiting > 0 ? RUSH : spare)) continue;
-      await new Promise((resolve) => {
-        if (this.#waiting > 0) setTimeout(resolve);
-        else requestAnimationFrame(resolve);
-      });
-      since = performance.now();
-      spare = Math.max(SPARE, (since - now) * SHARE);
-    }
-  }
-
-  async #compiled(space: Object3D): Promise<void> {
-    const hidden: Object3D[] = [];
-    const culled: Object3D[] = [];
-    space.traverse((each) => {
-      if (!each.visible) hidden.push(each);
-      if (each.frustumCulled) culled.push(each);
-      each.visible = true;
-      each.frustumCulled = false;
+  private constructor(renderer: WebGPURenderer, side: Side, hour: Hour, quality: Quality) {
+    this.renderer = renderer;
+    this.#side = side;
+    const look = LOOKS[hour];
+    this.scene.add(skyDome(renderer, look, 3600, true));
+    this.scene.environment = environment(renderer, look).texture;
+    this.scene.environmentIntensity = 0.62;
+    (this.scene as unknown as { fogNode: unknown }).fogNode = new Air(look).fog();
+    const sun = sunLight(look, 230, 4096);
+    this.scene.add(sun, sun.target, fill(look));
+    this.#effects = new Effects(renderer, look);
+    this.#city = new City(this.#effects);
+    this.#mobs = [0x2f6f8c, 0xb0452f].map((color) => {
+      const m = new MeshStandardNodeMaterial({ color: new Color(color), roughness: 0.55 });
+      const mesh = new InstancedMesh(new BoxGeometry(9.5, 4.6, 4.4), m, MOST);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      return mesh;
     });
-    const compiled = this.renderer.compileAsync(space, this.#eye.camera);
-    for (const each of hidden) each.visible = false;
-    for (const each of culled) each.frustumCulled = true;
-    await compiled;
+    this.#scraps = new InstancedMesh(
+      new BoxGeometry(3.4, 2.2, 3),
+      new MeshStandardNodeMaterial({ color: new Color(0x8f8a80), roughness: 0.9 }),
+      MOST,
+    );
+    this.#scraps.frustumCulled = false;
+    this.#scraps.castShadow = true;
+    this.scene.add(
+      this.#city.object,
+      this.#effects.object,
+      this.#crowd,
+      ...this.#mobs,
+      this.#scraps,
+    );
+    this.#sun = sun;
+    this.#noon = new Vector3(...look.sunDir).normalize();
+    this.#view = createPipeline(renderer, this.scene, this.chase.camera, quality);
   }
 
-  grade(grade: Grade): void {
-    this.#grade = grade;
-    this.#pace = new Pace(grade === "light" ? 1 : Math.min(2, window.devicePixelRatio));
-    this.#lay();
+  static async open(
+    canvas: HTMLCanvasElement,
+    size: readonly [number, number],
+    side: Side,
+    hour: Hour,
+    quality: Quality = "high",
+  ): Promise<Stage> {
+    const renderer = new WebGPURenderer({ canvas, antialias: false });
+    renderer.toneMapping = NeutralToneMapping;
+    renderer.toneMappingExposure = 0.92;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = PCFShadowMap;
+    renderer.setSize(size[0], size[1]);
+    await renderer.init();
+    const stage = new Stage(renderer, side, hour, quality);
+    stage.chase.size(size[0], size[1]);
+    return stage;
   }
 
-  sway(share: number): void {
-    this.#sway = share;
-    this.#eye.tremor.share = share;
-  }
-
-  lamp(share: number): void {
-    lampPower.value = share;
-  }
-
-  allies(color: string): void {
-    befriend(color);
-  }
-
-  fit(width: number, height: number, pinned?: number): void {
-    this.#size = { width, height };
-    this.#pinned = pinned;
-    this.grade(this.#grade);
-  }
-
-  #lay(): void {
-    const { width, height } = this.#size;
-    this.renderer.setPixelRatio(this.#pinned ?? this.#pace.ratio);
-    this.renderer.setSize(width, height, false);
-    this.#eye.fit(width, height);
-    LAMP.set(-Math.sin(this.#eye.turn), Math.cos(this.#eye.turn));
-  }
-
-  play(scene: Scene, secs: number, focus: { x: number; z: number } | Shot, aim?: Aim): void {
-    for (const cue of scene.cues)
-      if (cue.kind === "fall" && (cue.by === scene.you || cue.to === scene.you)) this.#eye.punch();
-    this.#look(scene, secs, focus);
-    this.#set?.play(scene, Math.min(0.1, secs), aim);
-  }
-
-  #look(scene: Scene, secs: number, focus: { x: number; z: number } | Shot): void {
-    if ("far" in focus) {
-      this.#eye.hold(focus, secs);
-      return;
+  reset(now: Snapshot): void {
+    for (const beast of this.#beasts.values()) beast.dispose();
+    this.#beasts.clear();
+    this.#crowd.clear();
+    for (const hero of now.heroes) {
+      const beast = new Beast(hero.hero, hero.side !== this.#side);
+      this.#beasts.set(hero.id, beast);
+      this.#crowd.add(beast.object);
     }
-    const { flow } = scene;
-    if (flow.phase === "over") {
-      this.#finale ??= new Finale(this.#eye.turn);
-      this.#eye.hold(this.#finale.step(scene, secs), secs);
-      return;
+    this.#city.sync(now.town);
+    this.chase.cut();
+  }
+
+  seen(shown: Shown, id: number): Seen {
+    return blended(shown.was.heroes[id]!, shown.now.heroes[id]!, shown.share);
+  }
+
+  play(cues: readonly Cue[]): void {
+    for (const cue of cues)
+      if (cue.kind === "crack") this.#city.crack(cue.lot, cue.x, cue.z, cue.face, cue.power);
+      else if (cue.kind === "crumble") {
+        this.#city.crumble(cue.lot, cue.face, cue.power);
+        this.#effects.shake = Math.min(1, this.#effects.shake + 0.25);
+      } else if (cue.kind === "hit" && cue.to < 16)
+        this.#beasts.get(cue.to)?.flinch(cue.face, cue.harm);
+      else if (cue.kind === "fall") this.#fell.set(cue.to, 0);
+  }
+
+  show(shown: Shown, secs: number, subject: number, prey: number | null): void {
+    this.#clock += secs;
+    const { now } = shown;
+    const all = now.heroes.map((hero) => this.seen(shown, hero.id));
+    for (const hero of all) this.#posed(hero, all, secs);
+    this.#city.posts(now.posts);
+    this.#city.step(secs);
+    this.#mobbed(shown);
+    this.#strewn(now);
+    this.#effects.step(secs, this.chase.camera);
+    const own = all[subject]!;
+    const foe = prey === null ? undefined : all[prey];
+    const high = kitOf(own.hero).body.high * sizeOf(own.mass);
+    this.chase.follow(
+      { x: own.x, y: own.lift, z: own.z, face: own.face, high },
+      foe && foe.out === 0 ? foe : null,
+      secs,
+    );
+    this.chase.jolt(this.#effects.shake, this.#clock);
+    this.#city.clear(this.chase.camera.position, this.chase.subject, high * 0.55);
+    this.#sun.target.position.copy(this.chase.subject);
+    this.#sun.position.copy(this.chase.subject).addScaledVector(this.#noon, 420);
+  }
+
+  #posed(hero: Seen, all: readonly Seen[], secs: number): void {
+    const beast = this.#beasts.get(hero.id)!;
+    const prey = all.find((each) => each.id === hero.prey && each.out === 0);
+    const fallen = this.#fell.get(hero.id);
+    if (hero.out > 0) this.#fell.set(hero.id, (fallen ?? 9) + secs);
+    else this.#fell.delete(hero.id);
+    beast.pose(
+      {
+        x: hero.x,
+        z: hero.z,
+        lift: hero.lift,
+        face: hero.face,
+        vx: hero.vx,
+        vz: hero.vz,
+        size: sizeOf(hero.mass),
+        full: Math.min(1, hero.mass / Math.max(1, hero.cap)),
+        act: hero.act,
+        step: hero.step,
+        since: hero.since,
+        aimX: hero.aimX,
+        aimZ: hero.aimZ,
+        marks: hero.marks,
+        prey: prey
+          ? { x: prey.x, y: kitOf(prey.hero).body.high * sizeOf(prey.mass) * 0.7, z: prey.z }
+          : null,
+        out: hero.out,
+        fallen: fallen ?? 0,
+      },
+      secs,
+    );
+  }
+
+  #mobbed({ was, now, share }: Shown): void {
+    const counts = [0, 0];
+    const at = new Matrix4();
+    const turn = new Quaternion();
+    for (const mob of now.mobs) {
+      const old = was.mobs.find((each) => each.id === mob.id) ?? mob;
+      const team = mob.side === this.#side ? 0 : 1;
+      at.compose(
+        new Vector3(old.x + (mob.x - old.x) * share, 2.4, old.z + (mob.z - old.z) * share),
+        turn,
+        new Vector3(1, 1, 1),
+      );
+      this.#mobs[team]!.setMatrixAt(counts[team]!++, at);
     }
-    const plucked =
-      (flow.hashi === "snap" || flow.hashi === "lift") && flow.hashiPrey === scene.you;
-    this.#gaze = chase(this.#gaze, plucked ? 1 : 0, plucked ? 3.2 : 6, secs);
-    const spot = plucked ? { x: flow.hashiX, z: flow.hashiZ } : focus;
-    this.#eye.follow(spot.x, spot.z, secs, this.#sweep(scene));
+    this.#mobs.forEach((mesh, team) => {
+      mesh.count = counts[team]!;
+      mesh.instanceMatrix.needsUpdate = true;
+    });
   }
 
-  #sweep({ flow, tick, arena }: Scene): Sweep {
-    const gaze = this.#gaze;
-    if (flow.phase === "ready") {
-      const share = (tick / TICKS - ARRIVE) / (FLOW_RULE.ready - ARRIVE - 0.4);
-      return { gaze, wide: 1 - ease(share) };
-    }
-    const heave = flow.phase === "shime" ? (flow.clock - arena.times.shime) / HEAVE : 1;
-    return { gaze, wide: heave < 1 ? 0.3 * Math.sin(Math.max(0, heave) * Math.PI) ** 2 : 0 };
+  #strewn(now: Snapshot): void {
+    const at = new Matrix4();
+    now.scraps.forEach((scrap, n) => {
+      const size = Math.cbrt(scrap.mass / 26);
+      at.compose(
+        new Vector3(scrap.x, 1.1 * size, scrap.z),
+        new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), scrap.id * 1.7),
+        new Vector3(size, size, size),
+      );
+      this.#scraps.setMatrixAt(n, at);
+    });
+    this.#scraps.count = now.scraps.length;
+    this.#scraps.instanceMatrix.needsUpdate = true;
   }
 
-  show(now?: number): void {
-    if (now !== undefined && this.#grade !== "fine" && this.#pace.beat(now)) this.#lay();
-    if (this.#set) this.renderer.render(this.#set.space, this.#eye.camera);
+  async ready(): Promise<void> {
+    await finishDraws(this.renderer);
   }
 
-  portrait(hero: HeroId, side: Side): Promise<string> {
-    return this.#studio.portrait(hero, side);
+  render(): void {
+    this.#view.render();
   }
 }
+
+export const flying = (hero: HeroState): boolean => (hero.marks & MARK.flung) > 0;

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { launch, serve } from "#/darkroom/index.ts";
@@ -10,21 +10,24 @@ const { values } = parseArgs({
   options: {
     out: { type: "string", default: "out" },
     seed: { type: "string", default: "1" },
-    heroes: { type: "string", default: "ebi,tofu,negi/gyu,kani,shiitake" },
+    heroes: { type: "string", default: "futo,kanjo,kaitai/kaitai,futo,kanjo" },
     you: { type: "string", default: "0" },
     ticks: { type: "string" },
     size: { type: "string", default: "1280x720" },
-    ratio: { type: "string", default: "1" },
+    hour: { type: "string", default: "day" },
+    quality: { type: "string", default: "high" },
     trial: { type: "string" },
-    drama: { type: "string" },
-    still: { type: "string" },
-    shot: { type: "string" },
-    bare: { type: "boolean", default: false },
+    mass: { type: "string", default: "1500" },
+    far: { type: "string", default: "40" },
+    at: { type: "string", default: "-30x0" },
+    step: { type: "string", default: "0" },
+    clip: { type: "string" },
+    fps: { type: "string", default: "30" },
     sheet: { type: "string" },
   },
 });
 
-const SLOTS: readonly Slot[] = ["attack", "a", "b", "ult", "dive"];
+const SLOTS: readonly Slot[] = ["attack", "a", "b", "ult", "leap"];
 
 function ticksOf(text: string): number[] {
   return text.split(",").flatMap((part) => {
@@ -37,17 +40,21 @@ function ticksOf(text: string): number[] {
   });
 }
 
-function trialsOf(text: string): [HeroId, Slot][] {
+function trialsOf(text: string): [HeroId, Slot, HeroId][] {
   return text.split(",").flatMap((part) => {
-    const [who = "", slot] = part.split(":");
-    const heroes = who === "all" ? HEROES : HEROES.filter((hero) => hero === who);
-    const slots = SLOTS.filter((each) => slot === undefined || each === slot);
-    if (heroes.length * slots.length === 0) throw new Error(`知らない具か技 ${part}`);
-    return heroes.flatMap((hero) => slots.map((each): [HeroId, Slot] => [hero, each]));
+    const [who = "", slot, foe] = part.split(":");
+    const heroes = HEROES.filter((hero) => who === "all" || hero === who);
+    const slots = SLOTS.filter((each) => !slot || slot === "all" || each === slot);
+    if (heroes.length * slots.length === 0) throw new Error(`知らない巨獣か技 ${part}`);
+    return heroes.flatMap((hero, n) =>
+      slots.map((each): [HeroId, Slot, HeroId] => [
+        hero,
+        each,
+        HEROES.find((id) => id === foe) ?? HEROES[(n + 1) % HEROES.length]!,
+      ]),
+    );
   });
 }
-
-type Opening = "openFilm" | "openDrama" | "openTrial" | "openStill";
 
 const [browser, served] = await Promise.all([launch(), serve()]);
 const [width = 1280, height = 720] = values.size.split("x").map(Number);
@@ -58,37 +65,42 @@ page.on("console", (message) => {
 page.on("pageerror", (error) => {
   console.log(error.stack ?? error.message);
 });
-await page.goto(served.url + "film.html");
-await page.waitForFunction(() => "openFilm" in window);
 
-const take = {
-  width,
-  height,
-  ratio: Number(values.ratio),
-  hud: values.bare ? undefined : "whole",
-  shot: values.shot && (JSON.parse(values.shot) as object),
-};
+const take = { width, height, hour: values.hour, quality: values.quality };
 
-async function open(opening: Opening, plan: object): Promise<void> {
+async function open(plan: object): Promise<void> {
+  await page.goto(served.url + "film.html");
+  await page.waitForFunction(() => "openFilm" in window);
   await page.evaluate(
-    async ([name, cut]) => {
-      await (window as unknown as Record<Opening, (cut: object) => Promise<void>>)[name](cut);
+    async (cut) => {
+      await (window as unknown as { openFilm(cut: object): Promise<void> }).openFilm(cut);
     },
-    [opening, { ...take, ...plan }] as const,
+    { ...take, ...plan },
   );
 }
 
-async function shoot(folder: string, ticks: string): Promise<void> {
-  mkdirSync(folder, { recursive: true });
-  for (const tick of ticksOf(ticks)) {
-    await page.evaluate(async (at) => {
+async function moved(verb: "seek" | "roll", by: number): Promise<object> {
+  return await page.evaluate(
+    async ([name, value]) => {
       const { film } = window as unknown as {
-        film: { seek(tick: number): void; settled(): Promise<void> };
+        film: Record<"seek" | "roll", (value: number) => Promise<object>>;
       };
-      film.seek(at);
-      await film.settled();
-    }, tick);
-    await page.screenshot({ path: join(folder, `${tick.toString().padStart(5, "0")}.png`) });
+      return await film[name](value);
+    },
+    [verb, by] as const,
+  );
+}
+
+function fresh(folder: string): void {
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+}
+
+async function shoot(folder: string, ticks: string): Promise<void> {
+  fresh(folder);
+  for (const tick of ticksOf(ticks)) {
+    console.log(JSON.stringify(await moved("seek", tick)));
+    await page.screenshot({ path: join(folder, `${String(tick).padStart(5, "0")}.png`) });
   }
   if (!values.sheet) return;
   const shots = ["-pattern_type", "glob", "-i", join(folder, "[0-9]*.png")];
@@ -96,31 +108,37 @@ async function shoot(folder: string, ticks: string): Promise<void> {
   execFileSync("ffmpeg", ["-v", "error", "-y", ...shots, ...tile, `${folder}.png`]);
 }
 
-function planIn(path: string): object {
-  return JSON.parse(readFileSync(path, "utf8")) as object;
+async function film(folder: string, clip: string): Promise<void> {
+  fresh(folder);
+  const [from = 0, secs = 4] = clip.split("+").map(Number);
+  const fps = Number(values.fps);
+  await moved("seek", from);
+  for (let frame = 0; frame < secs * fps; frame++) {
+    await moved("roll", 1 / fps);
+    const path = join(folder, `${String(frame).padStart(5, "0")}.jpg`);
+    await page.screenshot({ path, type: "jpeg", quality: 94 });
+  }
+  const shots = ["-framerate", values.fps, "-i", join(folder, "%05d.jpg")];
+  const coded = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "medium"];
+  execFileSync("ffmpeg", ["-v", "error", "-y", ...shots, ...coded, `${folder}.mp4`]);
 }
 
-if (values.still) {
-  mkdirSync(values.out, { recursive: true });
-  for (const [name, plan] of Object.entries(planIn(values.still))) {
-    await open("openStill", plan as object);
-    await page.screenshot({ path: join(values.out, `${name}.png`) });
+async function act(folder: string, ticks: string): Promise<void> {
+  if (values.clip) await film(folder, values.clip);
+  else await shoot(folder, ticks);
+}
+
+if (values.trial) {
+  const [x = 0, z = 0] = values.at.split("x").map(Number);
+  for (const [hero, slot, foe] of trialsOf(values.trial)) {
+    const [mass, far, step] = [Number(values.mass), Number(values.far), Number(values.step)];
+    await open({ you: 0, trial: { hero, slot, foe, mass, far, x, z, step } });
+    await act(join(values.out, `${hero}-${slot}`), values.ticks ?? "12-57:5");
   }
-} else if (values.trial) {
-  for (const [hero, slot] of trialsOf(values.trial)) {
-    await open("openTrial", { trial: [hero, slot], hud: undefined });
-    await shoot(join(values.out, `${hero}-${slot}`), values.ticks ?? "60-102:6");
-  }
-} else if (values.drama) {
-  await open("openDrama", { drama: planIn(values.drama) });
-  await shoot(values.out, values.ticks ?? "30,90,150");
 } else {
-  await open("openFilm", {
-    seed: Number(values.seed),
-    heroes: values.heroes.split("/").map((team) => team.split(",")),
-    you: Number(values.you),
-  });
-  await shoot(values.out, values.ticks ?? "300,900,1800");
+  const heroes = values.heroes.split("/").map((team) => team.split(","));
+  await open({ you: Number(values.you), card: { seed: Number(values.seed), heroes } });
+  await act(values.out, values.ticks ?? "900,1800,3600");
 }
 await browser.close();
 await served.close();

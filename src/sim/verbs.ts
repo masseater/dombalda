@@ -1,271 +1,324 @@
-import { atan2, clamp, cos, gap, sin } from "#/math.ts";
+import { atan2, clamp, cos, gap, sin, wrapTurn } from "#/math.ts";
 import {
-  doneOf,
-  DONENESS,
-  HERO_BODY,
+  BODY,
+  CRUSH,
   inside,
+  lotsNear,
+  mightOf,
   MOB_BODY,
+  nearestIn,
+  NOBODY,
   POST_BODY,
-  powerOf,
+  rival,
+  sizeOf,
+  TICK,
   ticks,
 } from "#/rules/index.ts";
-import type {
-  Act,
-  Area,
-  Blow,
-  Camp,
-  Fighter,
-  Help,
-  Patch,
-  Slot,
-  Spot,
-  Throw,
-} from "#/rules/index.ts";
-import { COOLS } from "./body.ts";
+import type { Area, Blow, Fighter, Lot, Spot } from "#/rules/index.ts";
+import { kitOf } from "#/heroes/index.ts";
+import { dashed, radiusOf } from "./body.ts";
 import type { Body, BodyVerbs } from "./body.ts";
-import { afflict, has, hurtHero, hurtMob, hurtPost, mightOf } from "./combat.ts";
-import { alive, cue, freshId, reachable } from "./world.ts";
+import { afflict, flingFrom, hurtHero, hurtMob, hurtPost } from "./combat.ts";
+import { hurtLot, razed } from "./lots.ts";
+import { strewn } from "./scraps.ts";
+import { alive, cue, freshId } from "./world.ts";
 import type { Hero, World } from "./world.ts";
 
-function sting(by: Hero, blow: Blow): Blow {
-  return has(by, "rayu") && blow.heavy && !blow.burn
-    ? { ...blow, burn: { harm: 46, secs: 2 } }
-    : blow;
-}
-
-function mend(world: World, by: Hero, to: Hero, amount: number): void {
-  const given = Math.min(to.hpMax - to.hp, amount * powerOf(by.level));
-  if (given < 1) return;
-  to.hp += given;
-  by.healed += given;
-  cue(world, { kind: "heal", ago: 0, to: to.id, amount: given });
-}
-
-function shield(to: Hero, amount: number, secs: number): void {
-  to.guard = Math.max(to.guard, Math.round(amount));
-  to.guardLeft = Math.max(to.guardLeft, ticks(secs));
-}
-
-export function aidArea(world: World, by: Hero, area: Area, help: Help, at: Spot): number {
-  let aided = 0;
-  for (const friend of world.heroes) {
-    if (friend.side !== by.side || !alive(friend)) continue;
-    if (!inside(area, at, friend.x, friend.z, HERO_BODY.radius)) continue;
-    aided += 1;
-    if (help.heal) mend(world, by, friend, help.heal);
-    if (help.guard) shield(friend, help.guard.amount * powerOf(by.level), help.guard.secs);
-    if (help.haste) {
-      friend.haste = help.haste.share;
-      friend.hasteLeft = ticks(help.haste.secs);
-    }
-    if (friend === by) continue;
-    if (help.ward) {
-      friend.ward = help.ward.share;
-      friend.wardLeft = ticks(help.ward.secs);
-      friend.wardBy = by.id;
-    }
-    if (help.cook) {
-      const before = friend.done;
-      friend.done = clamp(before + help.cook, 0, Math.max(before, DONENESS.over - 1));
-      by.stewed += friend.done - before;
-    }
-  }
-  return aided;
-}
-
-export function strikeArea(
+export function smite(
   world: World,
-  by: Hero | undefined,
-  side: Camp,
+  by: Hero,
   area: Area,
-  blow: Blow,
   at: Spot,
-  power: number,
-  act: Act = "none",
+  blow: Blow,
+  mass: number,
+  once?: number[],
 ): number {
-  let struck = 0;
-  const felt = by ? sting(by, blow) : blow;
-  const from = by?.id ?? 0xff;
-  for (const foe of world.heroes) {
-    if (foe.side === side || !reachable(foe)) continue;
-    if (!inside(area, at, foe.x, foe.z, HERO_BODY.radius)) continue;
-    struck += 1;
-    const face = area.form === "disc" ? atan2(foe.z - at.z, foe.x - at.x) : at.face;
-    hurtHero(world, foe, felt.harm * power, by, from, felt.heavy ?? false, act);
-    afflict(foe, felt, by, face, act);
+  const might = mightOf(mass);
+  const harm = blow.harm * might;
+  let hits = 0;
+  for (const hero of world.heroes) {
+    if (hero.side === by.side || !alive(hero) || once?.includes(hero.id)) continue;
+    if (!inside(area, at, hero.x, hero.z, radiusOf(hero))) continue;
+    once?.push(hero.id);
+    hits += 1;
+    const face =
+      area.form === "lane"
+        ? at.face
+        : gap(hero.x, hero.z, at.x, at.z) > 1
+          ? atan2(hero.z - at.z, hero.x - at.x)
+          : at.face;
+    hurtHero(world, hero, harm, by, face, blow.heavy ?? false, by.act);
+    afflict(world, hero, blow, by, face);
   }
-  for (const mob of world.mobs) {
-    if (mob.side === side || mob.health <= 0) continue;
-    if (!inside(area, at, mob.x, mob.z, MOB_BODY[mob.mob].radius)) continue;
-    struck += 1;
-    hurtMob(world, mob, felt.harm * power, by);
-  }
-  for (const post of world.posts) {
-    if (!by || post.side === side || post.hp <= 0 || post.shut) continue;
-    if (!inside(area, at, post.x, post.z, POST_BODY[post.post].radius)) continue;
-    struck += 1;
-    hurtPost(world, post, felt.harm * power * POST_BODY.hero * (felt.siege ?? 1), by, from, act);
-  }
-  return struck;
+  for (const mob of world.mobs)
+    if (mob.side === rival(by.side) && inside(area, at, mob.x, mob.z, MOB_BODY[mob.mob].radius))
+      hurtMob(world, mob, harm, by);
+  for (const post of world.posts)
+    if (
+      post.side !== by.side &&
+      post.hp > 0 &&
+      !once?.includes(post.id) &&
+      inside(area, at, post.x, post.z, POST_BODY[post.post].radius)
+    ) {
+      once?.push(post.id);
+      hits += 1;
+      hurtPost(world, post, harm, by, by.id, by.act);
+    }
+  if (!once) razed(world, area, at, harm * (blow.raze ?? 1.5), by);
+  return hits;
 }
 
-export function shootFrom(world: World, by: Hero, spec: Throw): void {
-  const face = by.face + (spec.turn ?? 0);
-  world.shots.push({
-    id: freshId(world),
-    side: by.side,
-    shot: spec.shot,
-    by: by.id,
-    act: by.act,
-    x: by.x,
-    z: by.z,
-    atX: by.x,
-    atZ: by.z,
-    face,
-    speed: spec.speed,
-    homing: false,
-    born: world.tick,
-    left: spec.reach,
-    radius: spec.radius,
-    blow: sting(by, spec.blow),
-    power: mightOf(by),
-    to: -1,
-    pierce: spec.pierce ?? false,
-    paint: spec.paint ?? 0,
-    struck: new Set(),
-  });
-}
+const self = (by: Fighter): Spot => ({ x: by.x, z: by.z, face: by.face });
 
-function layFrom(world: World, by: Hero, spec: Patch): void {
-  const at = spec.at ?? { x: by.x, z: by.z, face: by.face };
-  world.zones.push({
-    id: freshId(world),
-    side: by.side,
-    zone: spec.zone,
-    form: spec.area.form,
-    by: by.id,
-    act: by.act,
-    x: at.x,
-    z: at.z,
-    face: at.face,
-    size: spec.area.size,
-    wide: spec.area.wide,
-    born: world.tick,
-    arm: ticks(spec.arm),
-    last: ticks(spec.last ?? spec.arm),
-    spec,
-    power: mightOf(by),
-    prime: doneOf(by.done) === "prime",
-  });
+function targetOf(
+  world: World,
+  body: Body,
+  face: number,
+  far: number,
+  wide: number,
+): { face: number; far: number } | undefined {
+  const own = radiusOf(body);
+  let best: { face: number; far: number } | undefined;
+  let least = Infinity;
+  const weigh = (x: number, z: number, radius: number, bias: number, id: number) => {
+    const out = Math.max(0, gap(x, z, body.x, body.z) - radius - own);
+    if (out > far) return;
+    const turn = atan2(z - body.z, x - body.x);
+    const off = Math.abs(wrapTurn(turn - face));
+    if (off > wide && out > 4) return;
+    const cost = out * 0.6 + off * 26 + bias;
+    if (cost >= least) return;
+    least = cost;
+    best = { face: turn, far: out };
+    body.prey = id;
+  };
+  body.prey = NOBODY;
+  for (const hero of world.heroes)
+    if (hero.side !== body.side && alive(hero)) weigh(hero.x, hero.z, radiusOf(hero), 0, hero.id);
+  for (const post of world.posts)
+    if (post.side !== body.side && post.hp > 0 && !post.shut)
+      weigh(post.x, post.z, POST_BODY[post.post].radius, 14, post.id);
+  for (const mob of world.mobs)
+    if (mob.side !== body.side) weigh(mob.x, mob.z, MOB_BODY[mob.mob].radius, 22, mob.id);
+  if (best) return best;
+  for (const lot of lotsNear(body.x + cos(face) * 14, body.z + sin(face) * 14, 26)) {
+    if (world.town[lot.id] === 0) continue;
+    const near = nearestIn(lot, body.x, body.z);
+    weigh(near.x, near.z, 0, 40, NOBODY);
+  }
+  return best;
 }
 
 export function verbsOf(world: World): BodyVerbs {
-  const own = (by: Fighter) => world.heroes[by.id]!;
-  const announce = (kind: "act" | "release", body: Body, slot: Slot) => {
-    cue(world, {
-      kind,
-      ago: 0,
-      by: body.id,
-      act: slot,
-      step: body.step,
-      prime: slot === "ult" || doneOf(body.done) === "prime",
-      x: body.x,
-      z: body.z,
-      face: body.face,
-    });
-  };
-  return {
-    begun: (body: Body, slot: Slot) => {
-      announce("act", body, slot);
+  const at = (by: Fighter) => world.heroes[by.id]!;
+  const verbs: BodyVerbs = {
+    strike: (by, area, blow, spot) => smite(world, at(by), area, spot ?? self(by), blow, by.mass),
+    lay(by, spec) {
+      const spot = spec.at ?? self(by);
+      const every = spec.every ? ticks(spec.every.secs) : 0;
+      world.zones.push({
+        id: freshId(world),
+        side: by.side,
+        zone: spec.zone,
+        form: spec.area.form,
+        by: by.id,
+        fromX: by.x,
+        fromZ: by.z,
+        x: spot.x,
+        z: spot.z,
+        face: spot.face,
+        size: spec.area.size,
+        wide: spec.area.wide,
+        born: world.tick,
+        arm: ticks(spec.arm),
+        last: Math.max(ticks(spec.arm), ticks(spec.last ?? 0), every),
+        act: at(by).act,
+        spec,
+        mass: by.mass,
+      });
     },
-    fired: (body: Body, slot: Slot) => {
-      announce("release", body, slot);
-      const hero = world.heroes[body.id]!;
-      if (slot === "ult") {
-        if (has(hero, "ponzu")) hero.done = 25;
-      } else if (slot !== "attack" && has(hero, "yuzu")) {
-        hero[COOLS[slot]] = Math.round(hero[COOLS[slot]] * 0.82);
+    rush(by, spec) {
+      const hero = at(by);
+      hero.face = spec.face;
+      hero.dash = spec;
+      hero.struck = [];
+      dashed(hero, spec.face, spec.far, spec.secs);
+    },
+    hop(by, spec) {
+      const hero = at(by);
+      hero.land = spec.land ?? null;
+      const far = gap(spec.x, spec.z, hero.x, hero.z);
+      const face = far > 0.5 ? atan2(spec.z - hero.z, spec.x - hero.x) : hero.face;
+      hero.face = face;
+      dashed(hero, face, far, spec.secs, spec.high);
+    },
+    hook(by, spec) {
+      const hero = at(by);
+      const area: Area = { form: "lane", size: spec.far, wide: spec.wide };
+      let prey: Hero | undefined;
+      let least = Infinity;
+      for (const other of world.heroes) {
+        if (other.side === hero.side || !alive(other)) continue;
+        if (!inside(area, self(by), other.x, other.z, radiusOf(other))) continue;
+        const far = gap(other.x, other.z, by.x, by.z);
+        if (far < least) {
+          least = far;
+          prey = other;
+        }
       }
-    },
-    strike: (by, area, blow, at) =>
-      strikeArea(
-        world,
-        own(by),
-        by.side,
-        area,
-        blow,
-        at ?? { x: by.x, z: by.z, face: by.face },
-        mightWhile(world, by),
-        own(by).act,
-      ),
-    aid: (by, area, help, at) =>
-      aidArea(world, own(by), area, help, at ?? { x: by.x, z: by.z, face: by.face }),
-    shoot: (by, spec) => {
-      shootFrom(world, own(by), spec);
-    },
-    lay: (by, spec) => {
-      layFrom(world, own(by), spec);
-    },
-    rush: (by, face, far, secs) => {
-      const hero = own(by);
-      hero.rush = Math.max(1, ticks(secs));
-      hero.rushX = (cos(face) * far) / secs;
-      hero.rushZ = (sin(face) * far) / secs;
-      hero.hopSpan = 0;
-    },
-    hop: (by, x, z, secs) => {
-      const hero = own(by);
-      const span = Math.max(1, ticks(secs));
-      const far = gap(x, z, hero.x, hero.z);
-      const speed = far / (span / 30);
-      const face = atan2(z - hero.z, x - hero.x);
-      hero.rush = span;
-      hero.hopSpan = span;
-      hero.rushX = cos(face) * speed;
-      hero.rushZ = sin(face) * speed;
-    },
-    carry: (by, area, to) => {
-      for (const foe of world.heroes) {
-        if (foe.side === by.side || !reachable(foe) || foe.steelLeft > 0) continue;
-        if (!inside(area, by, foe.x, foe.z, HERO_BODY.radius)) continue;
-        foe.held = Math.max(foe.held, 3);
-        foe.rush = 2;
-        foe.hopSpan = 0;
-        foe.rushX = (to.x - foe.x) * 8;
-        foe.rushZ = (to.z - foe.z) * 8;
+      if (!prey) {
+        razed(world, area, self(by), spec.blow.harm * mightOf(by.mass), hero);
+        return;
       }
+      const back = atan2(by.z - prey.z, by.x - prey.x);
+      cue(world, { kind: "catch", ago: 0, by: hero.id, to: prey.id, x: prey.x, z: prey.z });
+      hurtHero(world, prey, spec.blow.harm * mightOf(by.mass), hero, back, true, hero.act);
+      if (!alive(prey) || (prey.steelLeft > 0 && prey.steel >= 0.4)) return;
+      const far = Math.max(0, least - spec.to - radiusOf(hero) - radiusOf(prey));
+      flingFrom(world, prey, { far, secs: spec.secs, high: 5 }, back);
+      if (prey.rush > 0) prey.downLeft = ticks(0.3);
     },
-    vanish: (by, secs) => {
-      own(by).dive = ticks(secs);
+    grab(by, spec) {
+      const hero = at(by);
+      let prey: Hero | undefined;
+      let least = Infinity;
+      for (const other of world.heroes) {
+        if (other.side === hero.side || !alive(other) || other.safe > 0 || other.gripBy !== NOBODY)
+          continue;
+        if (!inside(spec.area, self(by), other.x, other.z, radiusOf(other))) continue;
+        const far = gap(other.x, other.z, by.x, by.z);
+        if (far < least) {
+          least = far;
+          prey = other;
+        }
+      }
+      if (!prey) {
+        razed(world, spec.area, self(by), spec.blow.harm, hero);
+        hero.since += ticks(spec.hold);
+        return;
+      }
+      if (prey.act !== "none") {
+        prey.act = "none";
+        prey.fired = false;
+      }
+      prey.rush = 0;
+      prey.arc = 0;
+      prey.dash = null;
+      prey.land = null;
+      prey.held = ticks(spec.hold) + 2;
+      prey.downLeft = 0;
+      prey.steady = 0;
+      prey.gripBy = hero.id;
+      hero.grip = prey.id;
+      hero.gripLeft = ticks(spec.hold);
+      hero.gripBlow = spec.blow;
+      cue(world, { kind: "catch", ago: 0, by: hero.id, to: prey.id, x: prey.x, z: prey.z });
     },
-    steel: (by, share, secs) => {
-      const hero = own(by);
+    steel(by, share, secs) {
+      const hero = at(by);
       hero.steel = share;
       hero.steelLeft = ticks(secs);
     },
-    haste: (by, share, secs) => {
-      const hero = own(by);
-      hero.haste = share;
-      hero.hasteLeft = ticks(secs);
+    spill(by, share) {
+      const hero = at(by);
+      const lost = Math.min(hero.mass * 0.6, hero.cap * share);
+      hero.mass -= lost;
+      strewn(world, hero, lost * 0.6, 5, 30);
     },
-    heal: (by, amount) => {
-      mend(world, own(by), own(by), amount);
+    seek(body, face, move) {
+      const reach = Math.max(BODY.contact, (move.lunge ?? 0) + move.reach * 0.5);
+      const found = targetOf(world, body, face, Math.min(BODY.seek, reach + 12), BODY.wide);
+      return found && { face: found.face, far: Math.max(0, found.far - 3) };
     },
-    guard: (by, amount, secs) => {
-      shield(own(by), amount * powerOf(by.level), secs);
+    begun(body, slot, move) {
+      move;
+      cue(world, {
+        kind: "act",
+        ago: 0,
+        by: body.id,
+        act: slot,
+        step: body.step,
+        x: body.x,
+        z: body.z,
+        face: body.face,
+      });
     },
-    splash: (by, x, z, size) => {
-      own(by).painted += world.field.paint(by.side, x, z, size, 0.9);
-      cue(world, { kind: "splash", ago: 0, side: by.side, x, z, size });
+    fired(body, slot, move) {
+      if (slot === "ult") verbs.spill({ ...body }, 0.3);
+      move;
+      cue(world, {
+        kind: "release",
+        ago: 0,
+        by: body.id,
+        act: slot,
+        step: body.step,
+        x: body.x,
+        z: body.z,
+        face: body.face,
+      });
     },
-    refund: (by, slot, share) => {
-      const hero = own(by);
-      hero[COOLS[slot]] = Math.round(hero[COOLS[slot]] * (1 - share));
+    during(body) {
+      const hero = world.heroes[body.id]!;
+      const { dash } = hero;
+      if (!dash?.blow) return;
+      const spot = { x: hero.x, z: hero.z, face: dash.face };
+      const area: Area = { form: "disc", size: dash.wide ?? 8, wide: 0, ahead: 5 };
+      smite(world, hero, area, spot, dash.blow, hero.mass, hero.struck);
     },
+    landed(body) {
+      const hero = world.heroes[body.id]!;
+      const flung = hero.downLeft > 0 && hero.held > 0;
+      hero.dash = null;
+      if (hero.land) {
+        const { area, blow } = hero.land;
+        hero.land = null;
+        smite(world, hero, area, { x: hero.x, z: hero.z, face: hero.face }, blow, hero.mass);
+        cue(world, { kind: "land", ago: 0, to: hero.id, x: hero.x, z: hero.z, heavy: true });
+      } else if (flung) {
+        hero.held = hero.downLeft;
+        cue(world, { kind: "land", ago: 0, to: hero.id, x: hero.x, z: hero.z, heavy: false });
+      }
+    },
+    bump: (body, lot, x, z) => bump(world, world.heroes[body.id]!, lot, x, z),
   };
+  return verbs;
 }
 
-function mightWhile(world: World, by: Fighter): number {
-  const hero = world.heroes[by.id]!;
-  return hero.act === "ult" ? powerOf(hero.level) * 1.22 : mightOf(hero);
+function bump(world: World, hero: Hero, lot: Lot, x: number, z: number): boolean {
+  const might = mightOf(hero.mass);
+  const flung = hero.held > 0 && hero.rush > 0;
+  const by = flung ? world.heroes[hero.wrongs.at(-1)?.[0] ?? -1] : hero;
+  if (hero.rush > 0) {
+    const face = atan2(hero.rushZ, hero.rushX);
+    const speed = Math.sqrt(hero.rushX * hero.rushX + hero.rushZ * hero.rushZ);
+    if (speed < 14) return false;
+    const fell = hurtLot(
+      world,
+      lot,
+      CRUSH.smash * might * clamp(speed / 90, 0.4, 1.4) * 0.5,
+      by,
+      face,
+      { x, z },
+    );
+    if (flung && !hero.struck.includes(1000 + lot.id)) {
+      hero.struck.push(1000 + lot.id);
+      hurtHero(world, hero, fell ? CRUSH.crash : CRUSH.halt, by, face, true, "none");
+      cue(world, { kind: "crash", ago: 0, to: hero.id, lot: lot.id, x, z, face, through: fell });
+    }
+    if (fell) {
+      hero.rushX *= CRUSH.keep;
+      hero.rushZ *= CRUSH.keep;
+    }
+    return fell;
+  }
+  const speed = Math.sqrt(hero.vx * hero.vx + hero.vz * hero.vz);
+  if (speed < 3) return false;
+  const face = atan2(z - hero.z, x - hero.x);
+  const tall = kitOf(hero.hero).body.high * sizeOf(hero.mass);
+  const low = lot.h < tall * CRUSH.low;
+  const fell = hurtLot(world, lot, low ? 9999 : CRUSH.push * might * TICK, hero, face, { x, z });
+  const drag = low ? CRUSH.dragLow : CRUSH.dragHigh;
+  hero.vx *= drag;
+  hero.vz *= drag;
+  return fell;
 }

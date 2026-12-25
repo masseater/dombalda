@@ -1,110 +1,66 @@
-import { kitOf } from "#/heroes/index.ts";
-import { atan2, clamp, cos, gap, sin } from "#/math.ts";
+import { atan2, gap } from "#/math.ts";
 import {
   AKA,
-  doneOf,
-  DONENESS,
-  LEVELS,
+  BODY,
   MARK,
-  MOB_BODY,
+  MASS,
   NOBODY,
   POST_BODY,
-  powerOf,
-  PRICE,
-  priceOf,
   respawnOf,
   rival,
-  SOUP,
   ticks,
-  WILD,
-  xpTo,
 } from "#/rules/index.ts";
-import type { Act, Blow, Camp, Side } from "#/rules/index.ts";
-import { interrupt } from "./body.ts";
-import { alive, cue, freshId, reachable } from "./world.ts";
+import type { Act, Blow, Fling } from "#/rules/index.ts";
+import { dashed, interrupt } from "./body.ts";
+import { shed, strewn } from "./scraps.ts";
+import { alive, cue } from "./world.ts";
 import type { Hero, Mob, Post, World } from "./world.ts";
 
-export function has(hero: Hero, spice: Hero["spice1"]): boolean {
-  return hero.spice1 === spice || hero.spice2 === spice || hero.spice3 === spice;
-}
+const HEAP = 26;
 
-export function mightOf(hero: Hero): number {
-  return powerOf(hero.level) * DONENESS.might[doneOf(hero.done)];
-}
-
-function rise(hero: Hero, amount: number): void {
-  hero.price += Math.round(amount * (kitOf(hero.hero).worth ?? 1));
-}
-
-function earn(world: World, hero: Hero, amount: number): void {
-  if (hero.level >= LEVELS.most) return;
-  const lead = Math.max(...world.heroes.map((each) => each.level)) - hero.level;
-  let points = hero.xp * xpTo(hero.level) + amount * (1 + LEVELS.chase * lead);
-  while (hero.level < LEVELS.most && points >= xpTo(hero.level)) {
-    points -= xpTo(hero.level);
-    hero.level += 1;
-    const more = kitOf(hero.hero).body.hpUp;
-    hero.hpMax += more;
-    if (alive(hero)) hero.hp += more;
-    rise(hero, PRICE.level);
-    cue(world, { kind: "level", ago: 0, to: hero.id, level: hero.level });
+export function letGo(world: World, hero: Hero): void {
+  if (hero.grip !== NOBODY) {
+    const held = world.heroes[hero.grip];
+    if (held) held.gripBy = NOBODY;
   }
-  hero.xp = hero.level >= LEVELS.most ? 1 : points / xpTo(hero.level);
+  hero.grip = NOBODY;
+  hero.gripLeft = 0;
+  hero.gripBlow = null;
 }
 
-export function reward(world: World, side: Side, x: number, z: number, amount: number): void {
-  const near = world.heroes.filter(
-    (hero) => hero.side === side && alive(hero) && gap(hero.x, hero.z, x, z) <= LEVELS.near,
-  );
-  const each = near.length > 1 ? amount * LEVELS.shared : amount;
-  for (const hero of near) earn(world, hero, each);
+function freed(world: World, hero: Hero): void {
+  const by = world.heroes[hero.gripBy];
+  if (by) letGo(world, by);
+  hero.gripBy = NOBODY;
 }
 
-function splash(world: World, side: Side, x: number, z: number, size: number): number {
-  cue(world, { kind: "splash", ago: 0, side, x, z, size });
-  return world.field.paint(side, x, z, size, 1);
-}
-
-export function cheapen(hero: Hero): void {
-  const base = priceOf(kitOf(hero.hero));
-  hero.price = Math.round(base + (hero.price - base) * (1 - PRICE.fall));
-}
-
-export function felled(world: World, hero: Hero, by: Hero | undefined, act: Act): void {
-  const price = hero.price;
+function felled(world: World, hero: Hero, by: Hero | undefined, act: Act, face: number): void {
   interrupt(hero);
-  hero.hp = 0;
-  hero.guard = 0;
-  hero.outLeft = ticks(respawnOf(hero.level, world.flow.phase === "shime"));
+  letGo(world, hero);
+  freed(world, hero);
+  strewn(world, hero, hero.cap * MASS.burst, 7, 20);
+  hero.mass = 0;
+  hero.outLeft = ticks(respawnOf(world.flow.clock));
   hero.deaths += 1;
-  hero.streak = 0;
-  hero.burnLeft = 0;
   hero.held = 0;
+  hero.downLeft = 0;
   hero.rush = 0;
-  hero.hopSpan = 0;
+  hero.arc = 0;
   hero.lift = 0;
-  if (rival(hero.side) === 0) world.flow.killsAka += 1;
-  else world.flow.killsShiro += 1;
-  const since = world.tick - ticks(9);
-  if (by) {
-    by.kills += 1;
-    by.streak += 1;
-    rise(by, PRICE.kill);
-    earn(world, by, LEVELS.hero + Math.max(0, price - by.price * 0.5) * LEVELS.heroPrice * 2);
-  }
+  hero.dash = null;
+  hero.land = null;
+  hero.shed = 0;
+  if (hero.side === AKA) world.flow.killsAo += 1;
+  else world.flow.killsAka += 1;
+  if (by) by.kills += 1;
   let aid = 0;
   for (const [id, tick] of hero.wrongs) {
     const helper = world.heroes[id];
-    if (!helper || helper === by || tick < since) continue;
+    if (!helper || helper === by || tick < world.tick - ticks(9)) continue;
     aid |= 1 << id;
     helper.assists += 1;
-    rise(helper, PRICE.assist);
-    earn(world, helper, LEVELS.hero * 0.6);
   }
-  hero.wrongs.clear();
-  cheapen(hero);
-  const won = splash(world, rival(hero.side), hero.x, hero.z, SOUP.fall);
-  if (by) by.painted += won;
+  hero.wrongs = [];
   cue(world, {
     kind: "fall",
     ago: 0,
@@ -112,10 +68,9 @@ export function felled(world: World, hero: Hero, by: Hero | undefined, act: Act)
     by: by?.id ?? 0xff,
     act,
     aid,
-    price,
-    streak: by?.streak ?? 0,
     x: hero.x,
     z: hero.z,
+    face,
   });
 }
 
@@ -124,42 +79,22 @@ export function hurtHero(
   hero: Hero,
   harm: number,
   by: Hero | undefined,
-  from: number,
+  face: number,
   heavy: boolean,
   act: Act,
+  from = by?.id ?? NOBODY,
 ): void {
-  if (!alive(hero) || hero.dive > 0 || harm <= 0) return;
-  const cover = hero.wardLeft > 0 ? world.heroes[hero.wardBy] : undefined;
-  const moved = cover && reachable(cover) ? hero.ward : 0;
-  if (cover && moved > 0) wound(world, cover, harm * moved, by, from, false, act);
-  wound(world, hero, harm * (1 - moved), by, from, heavy, act);
-}
-
-function wound(
-  world: World,
-  hero: Hero,
-  harm: number,
-  by: Hero | undefined,
-  from: number,
-  heavy: boolean,
-  act: Act,
-): void {
-  const done = doneOf(hero.done);
-  let dealt = harm * (kitOf(hero.hero).crust?.[done] ?? 1);
-  if (done === "over" && !has(hero, "oroshi")) dealt *= DONENESS.frail;
-  if (hero.steelLeft > 0) dealt *= 1 - hero.steel;
-  if (by && has(by, "momiji") && hero.price > by.price) dealt *= 1.14;
-  dealt = Math.max(1, Math.round(dealt));
-  const kept = Math.min(hero.guard, dealt);
-  hero.guard -= kept;
-  hero.hp -= dealt - kept;
+  if (!alive(hero) || hero.safe > 0 || harm <= 0) return;
+  const dealt = Math.max(1, Math.round(harm * (1 - (hero.steelLeft > 0 ? hero.steel : 0))));
+  const lost = Math.min(hero.mass, dealt);
+  hero.mass -= lost;
   hero.calm = 0;
-  hero.taken += dealt;
+  hero.taken += lost;
+  hero.shed += lost * MASS.scraps;
   if (by) {
-    by.dealt += dealt;
-    by.provoked = ticks(1.6);
-    hero.wrongs.set(by.id, world.tick);
-    if (has(by, "goma") && alive(by)) by.hp = Math.min(by.hpMax, by.hp + dealt * 0.14);
+    by.dealt += lost;
+    by.calm = 0;
+    hero.wrongs = [...hero.wrongs.filter(([id]) => id !== by.id), [by.id, world.tick]];
   }
   cue(world, {
     kind: "hit",
@@ -171,56 +106,72 @@ function wound(
     heavy,
     x: hero.x,
     z: hero.z,
-    face: by ? atan2(hero.z - by.z, hero.x - by.x) : 0,
+    face,
   });
-  if (hero.hp <= 0) {
-    let killer = by;
-    if (!killer) {
-      let last = world.tick - ticks(9);
-      for (const [id, tick] of hero.wrongs)
-        if (tick >= last) {
-          last = tick;
-          killer = world.heroes[id];
-        }
-    }
-    felled(world, hero, killer, act);
+  while (hero.shed >= HEAP) {
+    hero.shed -= HEAP;
+    shed(world, hero, HEAP, face, heavy ? 26 : 17);
   }
+  if (hero.mass > 0) return;
+  let killer = by;
+  if (!killer) {
+    let last = world.tick - ticks(9);
+    for (const [id, tick] of hero.wrongs)
+      if (tick >= last) {
+        last = tick;
+        killer = world.heroes[id];
+      }
+  }
+  felled(world, hero, killer, act, face);
+}
+
+export function flingFrom(world: World, hero: Hero, fling: Fling, face: number): void {
+  if (!alive(hero) || hero.safe > 0 || hero.steady > 0 || hero.gripBy !== NOBODY) return;
+  if (hero.steelLeft > 0 && hero.steel >= 0.4) return;
+  interrupt(hero);
+  letGo(world, hero);
+  hero.dash = null;
+  hero.land = null;
+  dashed(hero, face, fling.far, fling.secs, fling.high);
+  hero.held = Math.max(hero.held, ticks(fling.secs) + 1);
+  hero.downLeft = ticks(BODY.downed);
+  hero.struck = [];
+}
+
+export function afflict(
+  world: World,
+  hero: Hero,
+  blow: Blow,
+  by: Hero | undefined,
+  face: number,
+): void {
+  if (!alive(hero) || hero.safe > 0) return;
+  const firm = hero.steelLeft > 0 && hero.steel >= 0.4;
+  if (blow.slow) {
+    hero.slow = Math.max(hero.slowLeft > 0 ? hero.slow : 0, blow.slow.share);
+    hero.slowLeft = Math.max(hero.slowLeft, ticks(blow.slow.secs));
+  }
+  if (blow.stun && !firm && hero.steady === 0) {
+    hero.held = Math.max(hero.held, ticks(blow.stun));
+    if (hero.act !== "ult") interrupt(hero);
+    letGo(world, hero);
+  }
+  if (blow.pull && by && !firm && hero.rush === 0) {
+    const far = gap(hero.x, hero.z, by.x, by.z);
+    const share = Math.min(1, blow.pull / Math.max(1, far));
+    hero.x += (by.x - hero.x) * share;
+    hero.z += (by.z - hero.z) * share;
+  }
+  if (blow.fling) flingFrom(world, hero, blow.fling, face);
 }
 
 export function hurtMob(world: World, mob: Mob, harm: number, by: Hero | undefined): void {
   if (mob.health <= 0) return;
   mob.health -= harm;
-  mob.calm = 0;
-  if (by) mob.last = by.side;
   mob.hp = Math.max(0, mob.health / mob.healthMax);
-  if (mob.health > 0 || mob.side === WILD) return;
-  const side = by?.side ?? rival(mob.side);
-  reward(world, rival(mob.side), mob.x, mob.z, mob.mob === "egg" ? LEVELS.egg : LEVELS.ball);
-  world.field.paint(side, mob.x, mob.z, SOUP.mobFall, 0.8);
+  if (mob.health > 0) return;
+  if (by) by.mass = Math.min(by.cap, by.mass + 6);
   cue(world, { kind: "pop", ago: 0, to: mob.id, x: mob.x, z: mob.z, side: mob.side });
-}
-
-function guardedHarm(world: World, post: Post, harm: number): number {
-  if (post.post === "naruto") return harm;
-  const escorted =
-    (world.flow.ladle === "pour" && world.ladleTo === post.id) ||
-    world.mobs.some(
-      (mob) =>
-        mob.side === rival(post.side) &&
-        mob.health > 0 &&
-        gap(mob.x, mob.z, post.x, post.z) < POST_BODY.escort,
-    );
-  const alone = escorted ? 1 : POST_BODY.alone;
-  const tender = world.flow.clock < world.arena.times.tender ? POST_BODY.tender : 1;
-  return harm * alone * tender * (world.flow.phase === "shime" ? POST_BODY.shime : 1);
-}
-
-function flip(world: World, post: Post): void {
-  post.side = rival(post.side);
-  post.hp = post.hpMax;
-  splash(world, post.side, post.x, post.z, SOUP.bagFall);
-  reward(world, post.side, post.x, post.z, LEVELS.naruto);
-  cue(world, { kind: "flip", ago: 0, to: post.id, side: post.side });
 }
 
 export function hurtPost(
@@ -231,12 +182,12 @@ export function hurtPost(
   from: number,
   act: Act,
 ): void {
-  if (post.hp <= 0 || post.shut) return;
-  const dealt = Math.max(1, Math.round(guardedHarm(world, post, harm)));
+  if (post.hp <= 0 || post.shut || world.flow.winner !== "none") return;
+  const dealt = Math.max(1, Math.round(harm * (by ? POST_BODY.hero : 1)));
   post.hp = Math.max(0, post.hp - dealt);
-  post.calm = 0;
-  if (by) by.toPosts += dealt;
-  if (by)
+  const face = by ? atan2(post.z - by.z, post.x - by.x) : post.x > 0 ? 0 : Math.PI;
+  if (by) {
+    by.toPosts += dealt;
     cue(world, {
       kind: "hit",
       ago: 0,
@@ -247,120 +198,30 @@ export function hurtPost(
       heavy: false,
       x: post.x,
       z: post.z,
-      face: atan2(post.z - by.z, post.x - by.x),
+      face,
     });
+  }
   if (post.hp > 0) return;
-  if (post.post === "naruto") {
-    flip(world, post);
-    return;
-  }
-  const side = rival(post.side);
-  splash(world, side, post.x, post.z, SOUP.bagFall);
-  cue(world, { kind: "break", ago: 0, to: post.id, by: from });
-  if (post.post === "bag") {
-    for (const hero of world.heroes)
-      if (hero.side === side) {
-        earn(world, hero, LEVELS.bag);
-        if (hero === by || gap(hero.x, hero.z, post.x, post.z) < LEVELS.near) rise(hero, PRICE.bag);
-      }
-    for (const other of world.posts)
-      if (other.side === post.side && other.post === "core") other.shut = false;
-  } else {
-    world.flow.winner = side === 0 ? "aka" : "shiro";
-  }
-}
-
-export function afflict(
-  hero: Hero,
-  blow: Blow,
-  by: Hero | undefined,
-  face: number,
-  act: Act,
-): void {
-  if (!alive(hero) || hero.dive > 0) return;
-  if (by)
-    by.snared +=
-      (blow.stun ?? 0) +
-      (blow.root ?? 0) +
-      (blow.slow ? blow.slow.share * blow.slow.secs * 0.5 : 0);
-  if (blow.slow && blow.slow.share >= (hero.slowLeft > 0 ? hero.slow : 0)) {
-    hero.slow = blow.slow.share;
-    hero.slowLeft = ticks(blow.slow.secs);
-  }
-  if (blow.stun) {
-    hero.held = Math.max(hero.held, ticks(blow.stun));
-    if (hero.act !== "ult" || !hero.fired) interrupt(hero);
-  }
-  if (blow.cook) {
-    const before = hero.done;
-    hero.done = clamp(hero.done + blow.cook, 0, DONENESS.most);
-    if (by) by.stewed += Math.abs(hero.done - before);
-  }
-  if (blow.tag && by) {
-    const moved = Math.round(by.price * blow.tag);
-    by.price = Math.max(priceOf(kitOf(by.hero)), by.price - moved);
-    hero.price += moved;
-  }
-  if (blow.root) hero.rooted = Math.max(hero.rooted, ticks(blow.root));
-  if (blow.burn) {
-    hero.burn = blow.burn.harm / ticks(blow.burn.secs);
-    hero.burnLeft = ticks(blow.burn.secs);
-    hero.burnBy = by?.id ?? NOBODY;
-    hero.burnAct = act;
-  }
-  if (blow.push && hero.steelLeft === 0) {
-    const secs = blow.push.secs;
-    hero.rush = Math.max(1, ticks(secs));
-    hero.hopSpan = 0;
-    hero.lift = 0;
-    hero.rushX = (cos(face) * blow.push.far) / secs;
-    hero.rushZ = (sin(face) * blow.push.far) / secs;
-  }
+  cue(world, { kind: "break", ago: 0, to: post.id, by: from, face });
+  if (post.post === "tower") world.flow.winner = rival(post.side) === AKA ? "aka" : "ao";
+  else if (
+    !world.posts.some((other) => other.side === post.side && other.post === "pylon" && other.hp > 0)
+  )
+    for (const other of world.posts) if (other.side === post.side) other.shut = false;
 }
 
 export function marksOf(hero: Hero): number {
+  const flung = hero.held > 0 && hero.rush > 0 && hero.arc > 0;
   return (
     (hero.slowLeft > 0 ? MARK.slow : 0) |
-    (hero.held > 0 ? MARK.stun : 0) |
-    (hero.rooted > 0 ? MARK.root : 0) |
-    (hero.burnLeft > 0 ? MARK.burn : 0) |
-    (hero.hasteLeft > 0 ? MARK.haste : 0) |
-    (hero.dive > 0 ? MARK.dive : 0) |
-    (hero.lift > 0.05 ? MARK.air : 0) |
+    (hero.held > 0 && !flung && hero.downLeft === 0 ? MARK.stun : 0) |
+    (flung ? MARK.flung : 0) |
+    (hero.held > 0 && !flung && hero.downLeft > 0 ? MARK.down : 0) |
+    (hero.gripBy !== NOBODY ? MARK.held : 0) |
+    (hero.grip !== NOBODY ? MARK.holding : 0) |
     (hero.steelLeft > 0 ? MARK.steel : 0) |
-    (hero.grabbed ? MARK.held : 0) |
-    (hero.wardLeft > 0 ? MARK.ward : 0)
+    (hero.lift > 0 && !flung ? MARK.leap : 0) |
+    (hero.steady > 0 ? MARK.steady : 0) |
+    (hero.safe > 0 ? MARK.safe : 0)
   );
-}
-
-export function spawnMob(
-  world: World,
-  side: Camp,
-  lane: number,
-  mob: Mob["mob"],
-  at: { x: number; z: number },
-): Mob {
-  const body = MOB_BODY[mob];
-  const health = body.hp + body.hpUp * world.wave;
-  const made: Mob = {
-    id: freshId(world),
-    side,
-    mob,
-    x: at.x,
-    z: at.z,
-    hp: 1,
-    swings: 0,
-    health,
-    healthMax: health,
-    lane,
-    leg: 1,
-    prey: NOBODY,
-    wait: 0,
-    windup: 0,
-    calm: 0,
-    last: AKA,
-    power: 1 + world.wave * 0.03,
-  };
-  world.mobs.push(made);
-  return made;
 }

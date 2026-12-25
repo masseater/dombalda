@@ -1,24 +1,21 @@
 import { choice, fixed, flag, ratio, record, turn, u16, u32, u8 } from "#/wire/index.ts";
 import type { TypeOf } from "#/wire/index.ts";
+import type { Cue } from "./cues.ts";
 import {
   ACTS,
   FORMS,
-  HASHI,
   HEROES,
-  LADLE,
   MOBS,
   PHASES,
   POSTS,
-  SHOTS,
+  SCRAPS,
   SIDES,
-  SPICES,
   WILD,
   WINNERS,
   ZONES,
 } from "./names.ts";
-import type { Cue } from "./cues.ts";
 
-const place = fixed(250);
+export const place = fixed(80);
 const tenth = fixed(10);
 const side = choice(SIDES);
 const camp = choice([...SIDES, WILD]);
@@ -31,13 +28,8 @@ export const HERO = record({
   z: place,
   lift: place,
   face: turn,
-  hp: u16,
-  hpMax: u16,
-  guard: u16,
-  level: u8,
-  xp: ratio,
-  done: fixed(100),
-  price: u16,
+  mass: u16,
+  cap: u16,
   out: tenth,
   act: choice(ACTS),
   step: u8,
@@ -45,9 +37,7 @@ export const HERO = record({
   aimX: place,
   aimZ: place,
   marks: u16,
-  spice1: choice(SPICES),
-  spice2: choice(SPICES),
-  spice3: choice(SPICES),
+  prey: u16,
   kills: u8,
   deaths: u8,
   assists: u8,
@@ -66,26 +56,14 @@ export const MOB = record({
 });
 export type MobState = TypeOf<typeof MOB>;
 
-export const SHOT = record({
-  id: u16,
-  side,
-  shot: choice(SHOTS),
-  by: u16,
-  x: place,
-  z: place,
-  face: turn,
-  speed: tenth,
-  homing: flag,
-  born: u32,
-});
-export type ShotState = TypeOf<typeof SHOT>;
-
 export const ZONE = record({
   id: u16,
   side: camp,
   zone: choice(ZONES),
   form: choice(FORMS),
   by: u16,
+  fromX: place,
+  fromZ: place,
   x: place,
   z: place,
   face: turn,
@@ -110,26 +88,22 @@ export const POST = record({
 });
 export type PostState = TypeOf<typeof POST>;
 
+export const SCRAP = record({
+  id: u16,
+  scrap: choice(SCRAPS),
+  x: place,
+  z: place,
+  mass: u16,
+  born: u32,
+});
+export type ScrapState = TypeOf<typeof SCRAP>;
+
 export const FLOW = record({
   phase: choice(PHASES),
   clock: tenth,
   winner: choice(WINNERS),
-  share: ratio,
   killsAka: u8,
-  killsShiro: u8,
-  hashi: choice(HASHI),
-  hashiSince: u16,
-  hashiX: place,
-  hashiZ: place,
-  hashiFace: turn,
-  hashiPrey: u16,
-  hashiIn: u8,
-  ladle: choice(LADLE),
-  ladleSide: side,
-  ladleSince: u16,
-  ladleX: place,
-  ladleZ: place,
-  akuIn: u8,
+  killsAo: u8,
 });
 export type FlowState = TypeOf<typeof FLOW>;
 
@@ -140,34 +114,31 @@ export const OWN = record({
   coolAttack: u16,
   coolA: u16,
   coolB: u16,
-  coolDive: u16,
-  rushX: place,
-  rushZ: place,
+  coolUlt: u16,
+  coolLeap: u16,
+  rushX: fixed(60),
+  rushZ: fixed(60),
   rush: u16,
-  hopSpan: u16,
+  rushSpan: u16,
+  arc: place,
   pace: fixed(1000),
-  tempo: fixed(1000),
   held: u16,
-  rooted: u16,
+  downLeft: u16,
   fired: flag,
   wish: choice(ACTS),
   wishLeft: u8,
   combo: u8,
   comboLeft: u8,
-  offer1: choice(SPICES),
-  offer2: choice(SPICES),
-  offer3: choice(SPICES),
 });
 export type OwnState = TypeOf<typeof OWN>;
 
 export const TALLY = record({
   dealt: u32,
   taken: u32,
-  healed: u32,
+  eaten: u32,
   toPosts: u32,
-  painted: u32,
-  snared: u32,
-  stewed: u32,
+  razed: u16,
+  thrown: u16,
 });
 export type Tally = TypeOf<typeof TALLY>;
 
@@ -176,9 +147,9 @@ export interface Snapshot {
   flow: FlowState;
   heroes: HeroState[];
   mobs: MobState[];
-  shots: ShotState[];
   zones: ZoneState[];
   posts: PostState[];
-  soup: Uint8Array;
+  scraps: ScrapState[];
+  town: Uint8Array;
   cues: Cue[];
 }

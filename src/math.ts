@@ -84,3 +84,9 @@ export function sampled(cells: Float32Array, wide: number, x: number, y: number)
 export function chase(from: number, to: number, rate: number, secs: number): number {
   return to + (from - to) * Math.exp(-rate * secs);
 }
+
+export function cubeRoot(value: number): number {
+  let root = value > 1 ? value / 2 : 1;
+  for (let round = 0; round < 24; round++) root = (2 * root + value / (root * root)) / 3;
+  return root;
+}
