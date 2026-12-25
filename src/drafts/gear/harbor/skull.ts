@@ -154,6 +154,9 @@ function eyes(k: Kit): Piece {
           .turn(0, s * -7, -7)
           .at(4.86, y - 0.12, s * z),
       ),
+      flood(k, 0.56, steel, lamp)
+        .turn(0, s * -68, -5)
+        .at(4.3, 1.62, s * 3.16),
     );
   return joined(socket(1), socket(-1));
 }

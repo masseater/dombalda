@@ -1001,6 +1001,7 @@ class Silverback implements Motion {
         this.#effects.puff({ x, y: 1, z, size: 7 * size, secs: 1.6, tone: "earth" });
         this.#effects.scar({ x, z, size: 6 * size, kind: "crack" });
       }
+    if (this.#scene === "ult" && this.#passed(2)) this.#quakes(stance);
     if (this.#scene === "drum")
       for (let i = 0; i < DRUM.beats; i++)
         if (this.#passed(DRUM.rise + i * DRUM.every)) {
@@ -1012,6 +1013,36 @@ class Silverback implements Motion {
       this.#effects.puff({ x, y: 2, z, size: 18 * size, secs: 2.6, tone: "earth" });
       this.#effects.scar({ x, z, size: 16 * size, kind: "crater" });
       this.#effects.thud(x, z, 4 * size);
+    }
+  }
+
+  #quakes({ x, z, size }: Stance): void {
+    this.#effects.shock(x, 0, z, 36 * size);
+    for (const name of ["fistR", "fistL"]) {
+      const fist = this.#rig.spot(name, new Vector3());
+      const [dirX, dirZ] = [(fist.x - x) / (20 * size), (fist.z - z) / (20 * size)];
+      const at = { x: fist.x, z: fist.z };
+      this.#effects.scar({ ...at, size: 13 * size, kind: "crack" });
+      this.#effects.rubble({
+        ...at,
+        y: 2,
+        dirX,
+        dirY: 1,
+        dirZ,
+        spread: 1,
+        speed: 44,
+        count: 16,
+        size: 1.4 * size,
+      });
+      this.#effects.puff({
+        ...at,
+        y: 5,
+        size: 13 * size,
+        driftX: dirX * 26,
+        driftY: 9,
+        driftZ: dirZ * 26,
+        secs: 2.4,
+      });
     }
   }
 

@@ -2,9 +2,9 @@ import { joined, Piece } from "#/forge/index.ts";
 import type { Kit, P2, V3 } from "#/forge/index.ts";
 
 export const huesOf = (k: Kit) => ({
-  first: k.paint({ color: 0xc4c4c4, rough: 0.55, team: "first" }),
-  faded: k.paint({ color: 0xe8e8e8, rough: 0.68, team: "first" }),
-  deep: k.paint({ color: 0x9a9a9a, rough: 0.5, team: "first" }),
+  first: k.paint({ color: 0xdcdcdc, rough: 0.55, team: "first" }),
+  faded: k.paint({ color: 0xf4f4f4, rough: 0.68, team: "first" }),
+  deep: k.paint({ color: 0xb4b4b4, rough: 0.5, team: "first" }),
   bone: k.paint({ color: 0xc6c4bd, rough: 0.55, team: "second" }),
   gold: k.paint({ color: 0xd79a12, rough: 0.5 }),
   ink: k.paint({ color: 0x1f2124, rough: 0.6 }),
