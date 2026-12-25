@@ -1,6 +1,6 @@
 import { blank, finish, gainOf, lay, midiOf, samples, tone } from "#/studio/index.ts";
 import type { Finish, Pace, Struck, Wave } from "#/studio/index.ts";
-import { seatOf } from "./band.ts";
+import { dismiss, seatOf } from "./band.ts";
 import type { Name } from "./band.ts";
 import { blend, METER, namesOf, perform } from "./perform.ts";
 import type { Cell } from "./perform.ts";
@@ -33,6 +33,7 @@ export function lengthIn(stretch: Stretch): number {
 const LEAD = 0.2;
 
 export function sung(stretches: readonly Stretch[], secs: number, plan: Finish): Wave {
+  dismiss();
   const out = blank(samples(secs));
   for (const stretch of stretches) {
     const { waves } = perform(stretch.cell, stretch.bpm, LEAD, stretch.tail ?? 1.6);

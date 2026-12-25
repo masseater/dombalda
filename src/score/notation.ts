@@ -68,6 +68,10 @@ export function hits(text: string, grid = 4, meter = 4): Beat[] {
     });
 }
 
+export function once(at: number, beats = 0.25, force = 1, pitch = 0): Beat {
+  return { at, beats, pitches: [pitch], force };
+}
+
 export function later(beats: readonly Beat[], by: number): Beat[] {
   return beats.map((beat) => ({ ...beat, at: beat.at + by }));
 }

@@ -541,6 +541,10 @@ export type Name = keyof typeof BAND;
 
 const players = new Map<Name, { player: Player; trim: number }>();
 
+export function dismiss(): void {
+  players.clear();
+}
+
 export function seatOf(name: Name): Seat {
   return BAND[name];
 }

@@ -1,6 +1,6 @@
 import { beats, brawl, pourOurs, pressed, push } from "./match.ts";
 import { again, cell, joined, raised, slice, whole } from "./cell.ts";
-import { hasten, hits, later, moved, swell, within } from "./notation.ts";
+import { hasten, hits, later, moved, once, swell, within } from "./notation.ts";
 import type { Beat } from "./notation.ts";
 import type { Cell, Parts } from "./perform.ts";
 import { marksOf } from "./song.ts";
@@ -15,13 +15,6 @@ const CORE = BRINK + fast(1);
 const TITLE = CORE + fast(4) + 0.4;
 
 export const TRAILER_SECS = 84;
-
-const tap = (at: number, pitch = 0, beats = 0.25, force = 1): Beat => ({
-  at,
-  beats,
-  pitches: [pitch],
-  force,
-});
 
 interface Tube {
   glows: readonly (readonly [on: number, off: number])[];
@@ -49,13 +42,13 @@ const DYING: Tube = {
 
 function humming({ glows, key }: Tube, start: number, bpm: number): Beat[] {
   const beat = (sec: number) => ((sec - start) * bpm) / 60;
-  return glows.map(([on, off]) => tap(beat(on), key, beat(off) - beat(on)));
+  return glows.map(([on, off]) => once(beat(on), beat(off) - beat(on), 1, key));
 }
 
 const litUp = humming(WAKING, 0, 120);
 const wentOut = humming(DYING, TITLE, 160);
 const ends = (beats: readonly Beat[], force: number) =>
-  beats.map(({ at, beats: long }) => tap(at + long, 0, 0.25, force));
+  beats.map(({ at, beats: long }) => once(at + long, 0.25, force));
 
 const siege = eighths(SIEGE.line, 0.85);
 const charge = later(within(siege, 0, 16), 8);
@@ -102,8 +95,8 @@ const war: Cell = {
       8,
     ),
     tubeHum: litUp,
-    tubeTick: litUp.slice(0, -1).map(({ at }) => tap(at)),
-    tubeLit: litUp.slice(-1).map(({ at }) => tap(at)),
+    tubeTick: litUp.slice(0, -1).map(({ at }) => once(at)),
+    tubeLit: litUp.slice(-1).map(({ at }) => once(at)),
     cellosShake: quarters(
       "B2 - - - | B2 - - - | B2 - - - | F#2 - - - | G2 - - - | C#3 - - - | F#2 - - -",
       0.7,
@@ -156,7 +149,7 @@ const shouts = cell(
   giving(slice(joined([push[2]!.top, again(galop, 4, 2)]), 0, 6), CALLS),
   slice(push[2]!.low, 0, 6),
   {
-    call: CALLS.map((at, turn) => tap(at + CALLED, turn, CALL)),
+    call: CALLS.map((at, turn) => once(at + CALLED, CALL, 1, turn)),
     odaiko: hits(
       "X... .... .... .... | X... .... .... .... | X... .... .... .... | X... .... .... .... | X... .... .... .... | X... .... .... ....",
     ),
