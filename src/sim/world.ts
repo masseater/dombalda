@@ -1,7 +1,6 @@
 import { atan2 } from "#/math.ts";
 import {
   BODY,
-  capAt,
   diceOf,
   HOMES,
   LOTS,
@@ -92,6 +91,7 @@ export interface World extends Snapshot {
   posts: Post[];
   scraps: ScrapState[];
   lots: number[];
+  torn: number[];
   fuses: Fuse[];
   ids: number;
   wave: number;
@@ -121,7 +121,7 @@ function heroOf(seat: Seat, id: number, order: number): Hero {
     lift: 0,
     face: atan2(0, -home.x),
     mass: MASS.first,
-    cap: capAt(0),
+    cap: MASS.cap,
     out: 0,
     act: "none",
     step: 0,
@@ -207,6 +207,7 @@ export function createWorld(setup: Setup): World {
     town: new Uint8Array(LOTS.length).fill(255),
     cues: [],
     lots: LOTS.map((lot) => lot.hp),
+    torn: LOTS.map(() => 0),
     fuses: [],
     ids: 0,
     wave: 0,

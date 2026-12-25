@@ -101,7 +101,7 @@ test("壊れた荷物と連打を1席から大量に投げられても、ほか�
   expect(friend.card!.seats[friend.card!.you]!.human).toBe(true);
   beat(3);
   const { x, z } = rogue.frame()!.me!;
-  beat(1);
+  beat(2);
   const { me } = rogue.frame()!;
   expect(Math.hypot(me!.x - x, me!.z - z)).toBeGreaterThan(10);
 });

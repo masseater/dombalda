@@ -13,6 +13,7 @@ import {
   ticks,
 } from "#/rules/index.ts";
 import type {
+  Deed,
   HeroState,
   Intent,
   Lot,
@@ -30,10 +31,18 @@ export interface Ground {
   posts: readonly PostState[];
 }
 
+export interface Found {
+  face: number;
+  far: number;
+  x: number;
+  z: number;
+  meal: boolean;
+}
+
 export interface BodyVerbs extends Verbs {
-  seek(body: Body, face: number, move: Move): { face: number; far: number } | undefined;
-  begun(body: Body, slot: Slot): void;
-  fired(body: Body, slot: Slot): void;
+  seek(body: Body, face: number, move: Move): Found | undefined;
+  begun(body: Body, deed: Deed): void;
+  fired(body: Body, deed: Deed): void;
   during(body: Body): void;
   landed(body: Body): void;
   bump(body: Body, lot: Lot, x: number, z: number): boolean;
@@ -46,6 +55,7 @@ export const COOLS = {
   b: "coolB",
   ult: "coolUlt",
   leap: "coolLeap",
+  eat: "coolAttack",
 } as const;
 
 export function radiusOf(body: { mass: number }): number {
@@ -60,6 +70,7 @@ function free(body: Body, slot: Slot): boolean {
   if (body.act === "none") return true;
   if (body.act === "ult" || body.act === "leap") return false;
   if (slot === "attack") return false;
+  if (body.act === "eat") return true;
   if (!body.fired) return body.act === "attack" || slot === "leap";
   const move = actionOf(body.hero, body.act, body.step);
   return body.since >= ticks(move.windup) + ticks(move.hold ?? 0);
@@ -75,35 +86,38 @@ export function dashed(body: Body, face: number, far: number, secs: number, arc 
 }
 
 function begin(body: Body, slot: Slot, intent: Intent, verbs: BodyVerbs): void {
+  const pushing = Math.abs(intent.moveX) + Math.abs(intent.moveZ) > 0.1;
   const step = slot === "attack" && body.comboLeft > 0 ? body.combo : 0;
-  const move = actionOf(body.hero, slot, step);
-  body.act = slot;
-  body.step = step;
+  const swing = actionOf(body.hero, slot, step);
+  const want =
+    swing.aim === "move" ? (pushing ? atan2(intent.moveZ, intent.moveX) : body.face) : intent.aim;
+  const found = swing.aim === "ahead" ? verbs.seek(body, want, swing) : undefined;
+  const eat = kitOf(body.hero).eat;
+  const bites = slot === "attack" && found?.meal === true && found.far <= (eat.lunge ?? 0);
+  const [deed, move]: [Deed, Move] = bites ? ["eat", eat] : [slot, swing];
+  body.act = deed;
+  body.step = bites ? 0 : step;
   body.since = 0;
   body.fired = false;
   body.wish = "none";
   body.wishLeft = 0;
-  const pushing = Math.abs(intent.moveX) + Math.abs(intent.moveZ) > 0.1;
-  const want =
-    move.aim === "move" ? (pushing ? atan2(intent.moveZ, intent.moveX) : body.face) : intent.aim;
-  const found = move.aim === "ahead" ? verbs.seek(body, want, move) : undefined;
   body.face = found?.face ?? want;
   const reach = move.aim === "spot" ? clamp(intent.reach, 0, move.reach) : move.reach;
-  body.aimX = clamp(body.x + cos(body.face) * reach, -EDGE.x, EDGE.x);
-  body.aimZ = clamp(body.z + sin(body.face) * reach, -EDGE.z, EDGE.z);
+  body.aimX = bites ? found.x : clamp(body.x + cos(body.face) * reach, -EDGE.x, EDGE.x);
+  body.aimZ = bites ? found.z : clamp(body.z + sin(body.face) * reach, -EDGE.z, EDGE.z);
   if (move.lunge) {
     const far = found ? clamp(found.far, 0, move.lunge) : pushing ? move.lunge * 0.6 : 2;
     dashed(body, body.face, far, move.windup);
   }
   if (slot === "attack") {
-    body.combo = step + 1;
-    body.comboLeft = ticks(1.1);
+    body.combo = bites ? 0 : step + 1;
+    body.comboLeft = bites ? 0 : ticks(1.1);
   }
-  verbs.begun(body, slot);
+  verbs.begun(body, deed);
 }
 
 export function interrupt(body: Body): void {
-  if (body.act !== "none" && !body.fired && body.act !== "attack")
+  if (body.act !== "none" && !body.fired && body.act !== "attack" && body.act !== "eat")
     body[COOLS[body.act]] = ticks(1.5);
   body.act = "none";
   body.since = 0;

@@ -3,6 +3,7 @@ import {
   AKA,
   BODY,
   hourAt,
+  GROWTH,
   MARK,
   MASS,
   NOBODY,
@@ -13,6 +14,7 @@ import {
 } from "#/rules/index.ts";
 import type { Act, Blow, Fling } from "#/rules/index.ts";
 import { dashed, interrupt } from "./body.ts";
+import { absorbed, shrunk } from "./growth.ts";
 import { shed, strewn } from "./scraps.ts";
 import { alive, cue } from "./world.ts";
 import type { Hero, Mob, Post, World } from "./world.ts";
@@ -53,14 +55,19 @@ function felled(world: World, hero: Hero, by: Hero | undefined, act: Act, face: 
   hero.shed = 0;
   if (hero.side === AKA) world.flow.killsAo += 1;
   else world.flow.killsAka += 1;
-  if (by) by.kills += 1;
+  if (by) {
+    by.kills += 1;
+    absorbed(hero, by, GROWTH.slain);
+  }
   let aid = 0;
   for (const [id, tick] of hero.wrongs) {
     const helper = world.heroes[id];
     if (!helper || helper === by || tick < world.tick - ticks(9)) continue;
     aid |= 1 << id;
     helper.assists += 1;
+    absorbed(hero, helper, GROWTH.aided);
   }
+  shrunk(hero);
   hero.wrongs = [];
   cue(world, {
     kind: "fall",

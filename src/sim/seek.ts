@@ -10,23 +10,29 @@ import {
   sizeOf,
 } from "#/rules/index.ts";
 import type { Area, HeroState, Move, Side, Snapshot, Spot } from "#/rules/index.ts";
-import type { Body } from "./body.ts";
+import type { Body, Found } from "./body.ts";
 
 export type Sight = Pick<Snapshot, "heroes" | "mobs" | "posts" | "town">;
 
 const PRESS = 2;
+const ALERT = 34;
 const wideOf = ({ mass }: { mass: number }) => BODY.radius * sizeOf(mass);
 
-export function sought(
-  world: Sight,
-  body: Body,
-  face: number,
-  move: Move,
-): { face: number; far: number } | undefined {
+function alone(world: Sight, body: Body): boolean {
+  return !world.heroes.some(
+    (foe) =>
+      foe.side !== body.side &&
+      foe.mass > 0 &&
+      gap(foe.x, foe.z, body.x, body.z) < ALERT + wideOf(foe) + wideOf(body),
+  );
+}
+
+export function sought(world: Sight, body: Body, face: number, move: Move): Found | undefined {
   const own = wideOf(body);
   const far = Math.min(BODY.seek, Math.max(BODY.contact, (move.lunge ?? 0) + move.reach / 2) + 12);
-  let best: { face: number; far: number } | undefined;
+  let best: Found | undefined;
   let least = Infinity;
+  let meal = false;
   const weigh = (x: number, z: number, radius: number, bias: number, id: number, rest = 3) => {
     const out = Math.max(0, gap(x, z, body.x, body.z) - radius - own);
     if (out > far) return;
@@ -36,7 +42,7 @@ export function sought(
     const cost = out * 0.6 + off * 26 + bias;
     if (cost >= least) return;
     least = cost;
-    best = { face: turn, far: Math.max(0, out - rest) };
+    best = { face: turn, far: Math.max(0, out - rest), x, z, meal };
     body.prey = id;
   };
   body.prey = NOBODY;
@@ -51,6 +57,7 @@ export function sought(
   for (const mob of world.mobs)
     if (mob.side !== body.side) weigh(mob.x, mob.z, MOB_BODY[mob.mob].radius, 22, mob.id);
   if (best) return best;
+  meal = alone(world, body);
   for (const lot of lotsNear(body.x + cos(face) * 14, body.z + sin(face) * 14, 26)) {
     if (world.town[lot.id] === 0) continue;
     const near = nearestIn(lot, body.x, body.z);

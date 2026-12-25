@@ -11,7 +11,8 @@ import {
 } from "#/rules/index.ts";
 import type { Area, Lot, Spot } from "#/rules/index.ts";
 import { flingFrom, hurtHero, hurtMob } from "./combat.ts";
-import { dropped } from "./scraps.ts";
+import { fed } from "./growth.ts";
+import { dropped, scattered } from "./scraps.ts";
 import { alive, cue } from "./world.ts";
 import type { Hero, World } from "./world.ts";
 
@@ -41,6 +42,33 @@ function burst(world: World, lot: Lot, by: Hero | undefined): void {
         by: by?.id ?? NOBODY,
         face: atan2(other.z - lot.z, other.x - lot.x),
       });
+}
+
+const TOUCH = 3;
+
+export function lotAt(world: World, x: number, z: number): Lot | undefined {
+  let best: Lot | undefined;
+  let least = TOUCH;
+  for (const lot of lotsNear(x, z, TOUCH)) {
+    if (world.town[lot.id] === 0) continue;
+    const { far } = nearestIn(lot, x, z);
+    if (far >= least) continue;
+    least = far;
+    best = lot;
+  }
+  return best;
+}
+
+export function bitten(world: World, lot: Lot, harm: number, by: Hero, mouth: number): void {
+  const was = world.lots[lot.id]!;
+  if (was <= 0) return;
+  const torn = lot.mass * (Math.min(was, harm) / lot.hp);
+  world.torn[lot.id]! += torn;
+  const at = { x: by.aimX, z: by.aimZ };
+  const face = atan2(at.z - by.z, at.x - by.x);
+  scattered(world, "town", (at.x + by.x) / 2, (at.z + by.z) / 2, torn * (1 - mouth));
+  hurtLot(world, lot, harm, by, face, at);
+  fed(world, by, torn * mouth, { lot: lot.id, ...at });
 }
 
 export function hurtLot(
@@ -73,7 +101,7 @@ export function hurtLot(
   }
   if (by) by.razed += 1;
   cue(world, { kind: "crumble", ago: 0, lot: lot.id, by: by?.id ?? NOBODY, face, power });
-  dropped(world, lot, by, face);
+  dropped(world, lot, lot.mass - world.torn[lot.id]!, by, face);
   if (lot.kind === "gas") burst(world, lot, by);
   return true;
 }

@@ -1,5 +1,5 @@
 import { cos, sin } from "#/math.ts";
-import { BODY, capAt, HOMES, MASS, NOBODY, sizeOf, TICK, ticks } from "#/rules/index.ts";
+import { BODY, HOMES, MASS, NOBODY, sizeOf, TICK, ticks } from "#/rules/index.ts";
 import type { Intent } from "#/rules/index.ts";
 import { radiusOf, settleOut, stepBody } from "./body.ts";
 import type { BodyVerbs } from "./body.ts";
@@ -74,9 +74,7 @@ function mended(hero: Hero): void {
 }
 
 export function stepHeroes(world: World, intents: readonly Intent[], verbs: BodyVerbs): void {
-  const cap = capAt(world.flow.clock);
   for (const hero of world.heroes) {
-    hero.cap = cap;
     const intent = intents[hero.id];
     if (!intent) continue;
     hero.seq = intent.seq;

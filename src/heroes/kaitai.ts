@@ -1,4 +1,5 @@
 import type { Kit } from "#/rules/index.ts";
+import { eating } from "./eating.ts";
 
 export const KAITAI: Kit = {
   hero: "kaitai",
@@ -58,6 +59,7 @@ export const KAITAI: Kit = {
       },
     },
   ],
+  eat: eating("解体食い"),
   a: {
     name: "圧砕",
     cool: 9.5,

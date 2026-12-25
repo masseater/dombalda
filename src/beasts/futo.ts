@@ -533,6 +533,7 @@ class Silverback implements Motion {
     if (marks & MARK.held) return "held";
     if (marks & MARK.stun) return "stun";
     if (act === "attack") return (["attack0", "attack1", "attack2"] as const)[step % 3]!;
+    if (act === "eat") return "attack0";
     if (act !== "none") return act;
     if (this.#scene === "drum" && this.#at < DRUMMED + DRUM.fall && this.#moving < 0.2)
       return "drum";

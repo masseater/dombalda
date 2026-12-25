@@ -2,10 +2,8 @@ import { clamp } from "#/math.ts";
 
 export const MASS = {
   plain: 1000,
-  first: 480,
-  cap: 1000,
-  capUp: 5.6,
-  capMost: 3200,
+  first: 550,
+  cap: 850,
   reborn: 0.55,
   ult: 0.75,
   cost: 0.3,
@@ -14,9 +12,15 @@ export const MASS = {
   burst: 0.42,
 } as const;
 
-export function capAt(clock: number): number {
-  return Math.round(Math.min(MASS.capMost, MASS.cap + MASS.capUp * clock));
-}
+export const GROWTH = {
+  eaten: 0.08,
+  slain: 0.13,
+  aided: 0.06,
+  lost: 0.06,
+  least: 700,
+  most: 4200,
+  catchUp: { low: 0.5, high: 2 },
+} as const;
 
 export function sizeOf(mass: number): number {
   const root = Math.sqrt(Math.sqrt(clamp(mass, 260, 6000) / MASS.plain));

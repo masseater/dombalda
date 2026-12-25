@@ -1,0 +1,35 @@
+import { clamp } from "#/math.ts";
+import { GROWTH } from "#/rules/index.ts";
+import { cue } from "./world.ts";
+import type { Hero, World } from "./world.ts";
+
+function widened(hero: Hero, by: number): void {
+  hero.cap = clamp(hero.cap + by, GROWTH.least, GROWTH.most);
+}
+
+function behind(world: World, hero: Hero): number {
+  const mean = world.heroes.reduce((sum, { cap }) => sum + cap, 0) / world.heroes.length;
+  return clamp(mean / hero.cap, GROWTH.catchUp.low, GROWTH.catchUp.high);
+}
+
+export function fed(
+  world: World,
+  hero: Hero,
+  mass: number,
+  { lot, x, z }: { lot: number; x: number; z: number },
+): void {
+  widened(hero, mass * GROWTH.eaten * behind(world, hero));
+  hero.mass = Math.min(hero.cap, hero.mass + mass);
+  hero.eaten += mass;
+  cue(world, { kind: "eat", ago: 0, by: hero.id, lot, mass, x, z });
+}
+
+export function absorbed(prey: Hero, by: Hero, share: number): void {
+  const gain = prey.cap * share * clamp(prey.cap / by.cap, GROWTH.catchUp.low, GROWTH.catchUp.high);
+  widened(by, gain);
+  by.mass = Math.min(by.cap, by.mass + gain);
+}
+
+export function shrunk(hero: Hero): void {
+  widened(hero, -hero.cap * GROWTH.lost);
+}

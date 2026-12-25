@@ -386,12 +386,16 @@ test("1人の試合は、読み直すと同じ場面で止まって待ち、続�
   const alone = new Player(town, "alone").cook();
   await town.pass(0.2);
   alone.ready();
-  await town.pass(12);
+  const seen: (Scene | undefined)[] = [];
+  for (let left = 120; left > 0; left--) {
+    await town.pass(0.1);
+    seen.push(alone.scene);
+  }
   const { tick } = alone;
-  const was = alone.scene!.now.heroes;
   alone.reload();
   await town.until(() => alone.party.hosting);
   const { tick: stopped } = alone;
+  const was = seen.findLast((scene) => scene && scene.tick <= stopped)!.now.heroes;
   expect(stopped).toBeGreaterThan(tick - 1.5 * TICKS);
   await town.pass(3);
   expect(alone.card.held).toBe(true);
@@ -399,7 +403,7 @@ test("1人の試合は、読み直すと同じ場面で止まって待ち、続�
   expect(alone.scene!.tick).toBe(stopped);
   for (const { id, mass, x, z } of alone.scene!.now.heroes) {
     expect(Math.abs(mass / was[id]!.mass - 1)).toBeLessThan(0.1);
-    expect(Math.hypot(x - was[id]!.x, z - was[id]!.z)).toBeLessThan(60);
+    expect(Math.hypot(x - was[id]!.x, z - was[id]!.z)).toBeLessThan(10);
   }
   alone.party.host.ask({ kind: "hold", on: false });
   await town.pass(2);

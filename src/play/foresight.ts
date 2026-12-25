@@ -2,7 +2,7 @@ import { atan2, chase, gap, mix, mixTurn } from "#/math.ts";
 import { ahead, joined, presses, repeated } from "#/net/index.ts";
 import type { Frame } from "#/net/index.ts";
 import { idle, MARK, TICK, ticks } from "#/rules/index.ts";
-import type { Cue, HeroState, Intent, Lot, Slot } from "#/rules/index.ts";
+import type { Cue, Deed, HeroState, Intent, Lot } from "#/rules/index.ts";
 import { crowded, dashed, nearestFoe, pushed, sought, stepBody } from "#/sim/index.ts";
 import type { Body, BodyVerbs, Sight } from "#/sim/index.ts";
 
@@ -34,16 +34,16 @@ export class Foresight {
   #cues: Cue[] = [];
 
   constructor() {
-    const announce = (kind: "act" | "release", body: Body, slot: Slot) => {
+    const announce = (kind: "act" | "release", body: Body, act: Deed) => {
       const { id: by, step, x, z, face } = body;
-      if (this.#live) this.#cues.push({ kind, ago: 0, by, act: slot, step, x, z, face });
+      if (this.#live) this.#cues.push({ kind, ago: 0, by, act, step, x, z, face });
     };
     this.#verbs = {
-      begun: (body, slot) => {
-        announce("act", body, slot);
+      begun: (body, deed) => {
+        announce("act", body, deed);
       },
-      fired: (body, slot) => {
-        announce("release", body, slot);
+      fired: (body, deed) => {
+        announce("release", body, deed);
       },
       seek: (body, face, move) => sought(this.#sight, body, face, move),
       rush: (_, { face, far, secs }) => {
@@ -65,6 +65,7 @@ export class Foresight {
       },
       bump: (body, lot, x, z) => this.#bump(body, lot, x, z),
       strike: () => 0,
+      bite: nothing,
       lay: nothing,
       hook: nothing,
       steel: nothing,

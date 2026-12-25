@@ -1,4 +1,4 @@
-import type { Form, HeroId, ScrapKind, Side, Slot, ZoneKind } from "./names.ts";
+import type { Deed, Form, HeroId, ScrapKind, Side, ZoneKind } from "./names.ts";
 
 export interface Area {
   form: Form;
@@ -81,8 +81,14 @@ export interface Grab {
   blow: Blow;
 }
 
+export interface Bite {
+  harm: number;
+  mouth: number;
+}
+
 export interface Verbs {
   strike(by: Fighter, area: Area, blow: Blow, at?: Spot): number;
+  bite(by: Fighter, spec: Bite): void;
   lay(by: Fighter, spec: Patch): void;
   rush(by: Fighter, spec: Rush): void;
   hop(by: Fighter, spec: Hop): void;
@@ -118,16 +124,14 @@ export interface Kit {
   scrap: ScrapKind;
   body: { pace: number; high: number; wide: number };
   attack: readonly Move[];
+  eat: Move;
   a: Move;
   b: Move;
   ult: Move;
   brain: { range: number; courage: number };
 }
 
-export function moveOf(kit: Kit, leap: Move, slot: Slot, step: number): Move {
-  return slot === "attack"
-    ? kit.attack[step % kit.attack.length]!
-    : slot === "leap"
-      ? leap
-      : kit[slot];
+export function moveOf(kit: Kit, leap: Move, deed: Deed, step: number): Move {
+  if (deed === "attack") return kit.attack[step % kit.attack.length]!;
+  return deed === "leap" ? leap : kit[deed];
 }

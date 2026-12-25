@@ -24,7 +24,7 @@ export const CUE = union({
   crash: struct({ ago: u8, to: u8, lot: u16, x: place, z: place, face: turn, through: flag }),
   land: struct({ ago: u8, to: u8, x: place, z: place, heavy: flag }),
   catch: struct({ ago: u8, by: u8, to: u8, x: place, z: place }),
-  eat: struct({ ago: u8, by: u8, mass: u16, x: place, z: place }),
+  eat: struct({ ago: u8, by: u8, lot: u16, mass: u16, x: place, z: place }),
   zap: struct({ ago: u8, by: u8, to: u16, x: place, z: place }),
   pop: struct({ ago: u8, to: u16, x: place, z: place, side: camp }),
   fall: struct({

@@ -1,7 +1,8 @@
 import { clamp, cos, gap, sin, TAU } from "#/math.ts";
-import { BODY, EDGE, SCRAP_RULE, sizeOf, ticks } from "#/rules/index.ts";
+import { BODY, EDGE, NOBODY, SCRAP_RULE, sizeOf, ticks } from "#/rules/index.ts";
 import type { Lot, ScrapKind } from "#/rules/index.ts";
-import { alive, cue, freshId } from "./world.ts";
+import { fed } from "./growth.ts";
+import { alive, freshId } from "./world.ts";
 import type { Hero, World } from "./world.ts";
 
 export function scattered(
@@ -23,8 +24,14 @@ export function scattered(
   if (world.scraps.length > SCRAP_RULE.most) world.scraps.shift();
 }
 
-export function dropped(world: World, lot: Lot, by: Hero | undefined, face: number): void {
-  const heaps = lot.mass > 150 ? 4 : lot.mass > 85 ? 3 : lot.mass > 45 ? 2 : 1;
+export function dropped(
+  world: World,
+  lot: Lot,
+  mass: number,
+  by: Hero | undefined,
+  face: number,
+): void {
+  const heaps = mass > 150 ? 4 : mass > 85 ? 3 : mass > 45 ? 2 : 1;
   for (let n = 0; n < heaps; n++) {
     const wide = heaps === 1 ? 0 : 0.32;
     let x = lot.x + lot.w * wide * (world.dice.next() * 2 - 1);
@@ -35,7 +42,7 @@ export function dropped(world: World, lot: Lot, by: Hero | undefined, face: numb
       x -= cos(face) * back;
       z -= sin(face) * back;
     }
-    scattered(world, "town", x, z, lot.mass / heaps);
+    scattered(world, "town", x, z, mass / heaps);
   }
 }
 
@@ -59,7 +66,7 @@ export function stepScraps(world: World): void {
     let best: Hero | undefined;
     let least = Infinity;
     for (const hero of world.heroes) {
-      if (!alive(hero) || hero.held > 0 || hero.mass >= hero.cap) continue;
+      if (!alive(hero) || hero.held > 0) continue;
       const far = gap(hero.x, hero.z, scrap.x, scrap.z) - BODY.radius * sizeOf(hero.mass);
       if (far < SCRAP_RULE.near && far < least) {
         least = far;
@@ -67,10 +74,7 @@ export function stepScraps(world: World): void {
       }
     }
     if (!best) return age < gone;
-    const mass = Math.min(scrap.mass, best.cap - best.mass);
-    best.mass += mass;
-    best.eaten += mass;
-    cue(world, { kind: "eat", ago: 0, by: best.id, mass, x: scrap.x, z: scrap.z });
+    fed(world, best, scrap.mass, { lot: NOBODY, x: scrap.x, z: scrap.z });
     return false;
   });
 }

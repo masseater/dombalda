@@ -13,9 +13,11 @@ export function rival(side: Side): Side {
 export const HEROES = ["futo", "kanjo", "kaitai"] as const;
 export type HeroId = (typeof HEROES)[number];
 
-export const ACTS = ["none", "attack", "a", "b", "ult", "leap"] as const;
+export const SLOTS = ["attack", "a", "b", "ult", "leap"] as const;
+export type Slot = (typeof SLOTS)[number];
+export const ACTS = ["none", ...SLOTS, "eat"] as const;
 export type Act = (typeof ACTS)[number];
-export type Slot = Exclude<Act, "none">;
+export type Deed = Exclude<Act, "none">;
 
 export const TEMPERS = ["easy", "plain", "keen"] as const;
 export type TemperId = (typeof TEMPERS)[number];

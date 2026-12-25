@@ -37,6 +37,7 @@ export {
 } from "./names.ts";
 export type {
   Act,
+  Deed,
   HeroId,
   MobKind,
   Phase,
@@ -64,10 +65,10 @@ export { AVENUE, EDGE, LOTS, lotsNear, nearestIn, PLAZA, RAIL, STREETS, WHEEL } 
 export type { Lot, LotKind } from "./town.ts";
 export {
   BODY,
-  capAt,
   CRUSH,
   FLOW_RULE,
   GAS_RULE,
+  GROWTH,
   MASS,
   mightOf,
   MOB_BODY,

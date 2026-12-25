@@ -14,7 +14,7 @@ import type { Area, Blow, Fighter, Lot, Spot } from "#/rules/index.ts";
 import { dashed, radiusOf } from "./body.ts";
 import type { BodyVerbs } from "./body.ts";
 import { afflict, flingFrom, hurtHero, hurtMob, hurtPost } from "./combat.ts";
-import { hurtLot, razed } from "./lots.ts";
+import { bitten, hurtLot, lotAt, razed } from "./lots.ts";
 import { pushed } from "./push.ts";
 import { strewn } from "./scraps.ts";
 import { nearestFoe, sought } from "./seek.ts";
@@ -73,6 +73,10 @@ export function verbsOf(world: World): BodyVerbs {
   const at = (by: Fighter) => world.heroes[by.id]!;
   const verbs: BodyVerbs = {
     strike: (by, area, blow, spot) => smite(world, at(by), area, spot ?? self(by), blow, by.mass),
+    bite(by, { harm, mouth }) {
+      const lot = lotAt(world, by.aimX, by.aimZ);
+      if (lot) bitten(world, lot, harm * mightOf(by.mass), at(by), mouth);
+    },
     lay(by, spec) {
       const spot = spec.at ?? self(by);
       const every = spec.every ? ticks(spec.every.secs) : 0;

@@ -1,4 +1,5 @@
 import type { Kit, Move } from "#/rules/index.ts";
+import { eating } from "./eating.ts";
 
 const fist = (name: string, recover: number): Move => ({
   name,
@@ -46,6 +47,7 @@ export const FUTO: Kit = {
       },
     },
   ],
+  eat: eating("むしり食い"),
   a: {
     name: "荷投げ",
     cool: 7.5,

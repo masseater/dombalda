@@ -14,6 +14,7 @@ export function pushed(
   z: number,
   hurt: (harm: number, face: number) => boolean,
 ): boolean {
+  if (body.act === "eat") return false;
   const might = mightOf(body.mass);
   if (body.rush > 0) {
     const speed = Math.sqrt(body.rushX * body.rushX + body.rushZ * body.rushZ);

@@ -1,4 +1,5 @@
 import type { Kit } from "#/rules/index.ts";
+import { eating } from "./eating.ts";
 
 export const KANJO: Kit = {
   hero: "kanjo",
@@ -58,6 +59,7 @@ export const KANJO: Kit = {
       },
     },
   ],
+  eat: eating("かみちぎる"),
   a: {
     name: "急行",
     cool: 8.5,

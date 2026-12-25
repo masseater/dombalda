@@ -18,6 +18,7 @@ function sceneOf({ act, step, marks, fallen, out }: Stance): Scene {
   if (out > 0 || fallen > 0) return "dead";
   for (const mark of LOOSE) if (marks & MARK[mark]) return mark;
   if (act === "none") return "calm";
+  if (act === "eat") return "attack0";
   return act === "attack" ? BLOWS[step % BLOWS.length]! : act;
 }
 
