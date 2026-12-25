@@ -1,60 +1,186 @@
+import { SHOUTS } from "#/controls/index.ts";
 import type { Pilot } from "#/controls/index.ts";
+import { clamp } from "#/math.ts";
+import { Faces, label, make, mark, wear, write } from "#/paper/index.ts";
 import type { Lag, Scene } from "#/play/index.ts";
-import { TICKS } from "#/rules/index.ts";
-import { Board } from "./board.ts";
-import { Calls } from "./calls.ts";
+import { AKA, doneOf, TICKS } from "#/rules/index.ts";
+import { Chart } from "./chart.ts";
+import { Fallen } from "./fallen.ts";
+import { Feed } from "./feed.ts";
+import type { Mood } from "./feed.ts";
 import { Hints } from "./hints.ts";
-import { make, mark, write } from "./make.ts";
+import type { Part } from "./hints.ts";
+import { Learned } from "./learned.ts";
+import { Offers } from "./offers.ts";
 import { Overlay } from "./overlay.ts";
-import type { Lens } from "./overlay.ts";
+import { Rail } from "./rail.ts";
+import type { Box, Lens, Shore } from "./shore.ts";
+import { Strips } from "./strips.ts";
+import { Tray } from "./tray.ts";
 import "./hud.css";
 
 export type Helm = Pick<Pilot, "touch" | "device" | "pick">;
 
+type Shape = "wide" | "tall" | "low";
+
+const CHART: Record<Shape, number> = { wide: 172, tall: 106, low: 104 };
+const SLOW = 160;
+
+function shapeOf(width: number, height: number): Shape {
+  return width / height < 0.9 ? "tall" : height < 520 ? "low" : "wide";
+}
+
+function unitOf(shape: Shape, width: number, height: number): number {
+  if (shape === "tall") return clamp(Math.min(width / 390, height / 700), 0.86, 1.6);
+  if (shape === "low") return clamp(height / 390, 0.88, 1.2);
+  return clamp(Math.min(width / 1280, height / 720) ** 0.9, 0.85, 2);
+}
+
 export class Hud {
   readonly root = make("div", "hud");
-  readonly #overlay = new Overlay();
-  readonly #board: Board;
-  readonly #calls = new Calls();
-  readonly #hints = new Hints();
   readonly #helm: Helm;
+  readonly #overlay: Overlay;
+  readonly #rail: Rail;
+  readonly #chart: Chart;
+  readonly #tray: Tray;
+  readonly #feed: Feed;
+  readonly #strips: Strips;
+  readonly #fallen: Fallen;
+  readonly #offers: Offers;
+  readonly #hints: Hints;
+  readonly #brim = make("div", "brim");
   readonly #link = make("div", "link");
+  readonly #spots = new Map<Part, { x: number; y: number }>();
+  #size = { width: 1, height: 1 };
+  #unit = 1;
+  #water: Shore = { left: 0, top: 0, right: 1, bottom: 1, nooks: [] };
+  #laid = "";
 
-  constructor(helm: Helm) {
+  constructor(helm: Helm, faces = new Faces()) {
     this.#helm = helm;
-    this.#board = new Board(helm.touch.buttons, (choice) => {
+    const learned = new Learned();
+    this.#overlay = new Overlay(faces);
+    this.#rail = new Rail(faces);
+    this.#chart = new Chart(faces);
+    this.#tray = new Tray(helm.touch.buttons);
+    this.#feed = new Feed(faces);
+    this.#strips = new Strips(faces, learned);
+    this.#fallen = new Fallen(faces);
+    this.#offers = new Offers((choice) => {
       helm.pick(choice);
     });
+    this.#hints = new Hints(learned, (part) => this.#spots.get(part));
     this.root.append(
-      this.#overlay.canvas,
+      this.#overlay.root,
+      this.#brim,
       helm.touch.root,
-      this.#board.root,
-      this.#calls.root,
-      this.#calls.feed,
+      this.#rail.root,
+      this.#chart.root,
+      this.#tray.root,
+      this.#feed.root,
+      this.#strips.root,
+      this.#fallen.root,
+      this.#offers.root,
       this.#hints.root,
       this.#link,
     );
   }
 
   fit(width: number, height: number, ratio: number): void {
-    this.#overlay.fit(width, height, ratio);
+    const shape = shapeOf(width, height);
+    const unit = unitOf(shape, width, height);
+    this.#size = { width, height };
+    this.#unit = unit;
+    this.#laid = "";
+    label(this.root, "shape", shape);
+    wear(this.root, "--u", unit.toFixed(3) + "px");
+    this.#overlay.fit(width, height, ratio, unit);
+    this.#chart.fit(Math.round(CHART[shape] * unit), ratio);
+  }
+
+  #lay(device: string, own: boolean): void {
+    const laid = device + own.toString();
+    if (laid === this.#laid) return;
+    this.#laid = laid;
+    label(this.root, "device", device);
+    mark(this.root, "watching", !own);
+    const from = this.root.getBoundingClientRect();
+    const boxOf = (element: Element): Box => {
+      const box = element.getBoundingClientRect();
+      return {
+        left: box.left - from.left,
+        top: box.top - from.top,
+        right: box.right - from.left,
+        bottom: box.bottom - from.top,
+      };
+    };
+    const { width, height } = this.#size;
+    const { buttons, stick } = this.#helm.touch;
+    const keep = 30 * this.#unit;
+    const touched = device === "touch";
+    const dishes = [...buttons.values()].map(boxOf);
+    this.#spots.clear();
+    for (const [slot, element] of touched ? buttons : this.#tray.tickets)
+      this.#stand(slot, boxOf(element));
+    if (touched) this.#stand("stick", boxOf(stick));
+    else this.#stand("base", boxOf(this.#tray.root));
+    this.#water = {
+      left: keep,
+      top: boxOf(this.#rail.root).bottom + keep,
+      right: width - keep,
+      bottom: touched && width < height ? boxOf(stick).top : height - keep,
+      nooks: [
+        boxOf(this.#chart.root),
+        touched
+          ? {
+              left: Math.min(...dishes.map((dish) => dish.left)),
+              top: Math.min(...dishes.map((dish) => dish.top)),
+              right: width,
+              bottom: height,
+            }
+          : boxOf(this.#tray.root),
+      ],
+    };
+  }
+
+  #stand(part: Part, box: Box): void {
+    this.#spots.set(part, { x: (box.left + box.right) / 2, y: box.top });
+  }
+
+  tell(mood: Mood, ...inner: (Node | string)[]): void {
+    this.#feed.print(mood, ...inner);
+  }
+
+  link(on: boolean): void {
+    mark(this.#link, "lost", !on);
+    write(this.#link, on ? "" : "つなぎ直し中");
   }
 
   draw(scene: Scene, lens: Lens, now: number, lag?: Lag): void {
     const clock = scene.tick / TICKS;
     const device = this.#helm.device;
-    this.root.dataset["device"] = device;
+    const mine = scene.heroes.find((hero) => hero.id === scene.you)?.side ?? AKA;
     for (const cue of scene.cues) {
-      this.#overlay.hear(cue, scene, clock);
-      this.#calls.hear(cue, scene);
+      this.#overlay.hear(cue, scene, clock, mine);
+      this.#feed.hear(cue, scene, mine);
+      this.#strips.hear(cue, scene, mine);
+      this.#fallen.hear(cue, scene);
+      if (cue.kind === "call") this.#chart.hear(cue, clock, SHOUTS[cue.call].glyph);
     }
-    this.#overlay.draw(scene, lens, clock);
-    this.#board.draw(scene, device);
-    this.#calls.draw(now);
-    this.#hints.draw(scene, device, clock);
-    if (!lag || lag.ping === 0) return;
-    write(this.#link, Math.round(lag.ping).toString() + "ms");
-    mark(this.#link, "link-slow", lag.ping > 140);
+    this.#rail.draw(scene, mine);
+    if (scene.me) this.#tray.draw(scene, device);
+    this.#lay(device, scene.me !== undefined);
+    this.#overlay.draw(scene, lens, this.#water, clock, mine);
+    this.#chart.draw(scene, lens.turn, mine, clock);
+    this.#strips.draw(now);
+    this.#fallen.draw(scene);
+    this.#offers.draw(scene, device);
+    this.#hints.draw(scene, lens, this.#water, device, clock);
+    const { me, flow } = scene;
+    mark(this.root, "down", me !== undefined && me.out > 0);
+    label(this.#brim, "done", me && me.out <= 0 && flow.phase !== "over" ? doneOf(me.done) : "raw");
+    if (!lag || this.#link.classList.contains("lost")) return;
+    write(this.#link, lag.ping > SLOW ? Math.round(lag.ping).toString() + "ms" : "");
   }
 
   close(): void {

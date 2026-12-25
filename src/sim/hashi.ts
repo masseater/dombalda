@@ -75,7 +75,7 @@ function snap(world: World): void {
     }
   for (const post of world.posts)
     if (post.post !== "naruto" && caught(post.x, post.z, 1.5))
-      hurtPost(world, post, HASHI_RULE.bag, undefined, NOBODY);
+      hurtPost(world, post, HASHI_RULE.bag, undefined, NOBODY, "none");
 }
 
 export function stepHashi(world: World): void {

@@ -1,10 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as rest } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { launch, serve } from "#/darkroom/index.ts";
+import { chromeVisitor, safariVisitor, serve } from "#/darkroom/index.ts";
 
 const { values } = parseArgs({
   options: {
+    on: { type: "string", default: "chrome" },
     out: { type: "string", default: "out" },
     size: { type: "string", default: "1280x720" },
     ratio: { type: "string", default: "1" },
@@ -13,68 +15,69 @@ const { values } = parseArgs({
   },
 });
 
-const [browser, served] = await Promise.all([launch(), serve()]);
-const [width = 1280, height = 720] = values.size.split("x").map(Number);
-const page = await browser.newPage({
-  viewport: { width, height },
-  deviceScaleFactor: Number(values.ratio),
-  hasTouch: values.touch,
-  isMobile: values.touch,
-});
-page.on("console", (message) => {
-  if (message.type() === "error" || message.type() === "warning") console.log(message.text());
-});
-page.on("pageerror", (error) => {
-  console.log(error.stack ?? error.message);
-});
-mkdirSync(values.out, { recursive: true });
-await page.goto(served.url);
+function pair(text: string): [number, number] {
+  const [first = 0, second = 0] = text.split("x").map(Number);
+  return [first, second];
+}
 
-const deeds: Record<string, (value: string) => Promise<unknown>> = {
+const [width, height] = pair(values.size);
+const look = { width, height, ratio: Number(values.ratio), touch: values.touch };
+const served = await serve();
+const visitor =
+  values.on === "chrome"
+    ? await chromeVisitor(look)
+    : await safariVisitor(look, values.on === "iphone");
+mkdirSync(values.out, { recursive: true });
+
+const deeds: Record<string, (value: string) => Promise<void>> = {
   wait: async (value) => {
-    await page.waitForTimeout(Number(value));
+    await rest(Number(value));
   },
   shot: async (value) => {
-    await page.screenshot({ path: join(values.out, `${value}.png`) });
+    await visitor.shot(join(values.out, `${value}.png`));
   },
   text: async (value) => {
-    await page.getByText(value, { exact: true }).first().click();
+    await visitor.text(value);
   },
   click: async (value) => {
-    await page.click(value);
+    await visitor.click(value);
   },
   tap: async (value) => {
-    const [x = 0, y = 0] = value.split("x").map(Number);
-    await page.mouse.click(x, y);
+    await visitor.tap(...pair(value));
   },
   move: async (value) => {
-    const [x = 0, y = 0] = value.split("x").map(Number);
-    await page.mouse.move(x, y);
+    await visitor.move(...pair(value));
   },
   key: async (value) => {
-    await page.keyboard.press(value);
+    await visitor.key(value);
   },
   down: async (value) => {
-    await page.keyboard.down(value);
+    await visitor.down(value);
   },
   up: async (value) => {
-    await page.keyboard.up(value);
+    await visitor.up(value);
   },
   press: async () => {
-    await page.mouse.down();
+    await visitor.press();
   },
   release: async () => {
-    await page.mouse.up();
+    await visitor.release();
   },
   eval: async (value) => {
-    console.log(JSON.stringify(await page.evaluate(value)));
+    console.log(JSON.stringify(await visitor.read(value)));
   },
 };
-for (const step of values.do.split(",")) {
-  const [verb = "", ...rest] = step.split(":");
-  const deed = deeds[verb];
-  if (!deed) throw new Error(`知らない動作 ${verb}。使えるのは ${Object.keys(deeds).join(" ")}`);
-  await deed(rest.join(":"));
+
+await visitor.open(served.url);
+try {
+  for (const step of values.do.split(",")) {
+    const [verb = "", ...more] = step.split(":");
+    const deed = deeds[verb];
+    if (!deed) throw new Error(`知らない動作 ${verb}。使えるのは ${Object.keys(deeds).join(" ")}`);
+    await deed(more.join(":"));
+  }
+} finally {
+  for (const fault of (await visitor.read("window.faults ?? []")) as string[]) console.log(fault);
+  await visitor.close();
+  await served.close();
 }
-await browser.close();
-await served.close();

@@ -1,33 +1,30 @@
 import { Brain } from "#/brains/index.ts";
-import { blankOwn, OPCODE, packFrame, SideFeed } from "#/net/index.ts";
-import type { Ask, Ear, Link, Parcel, RoomCard, SeatCard, Stage, Told } from "#/net/index.ts";
-import {
-  AKA,
-  CREW,
-  diceOf,
-  HEROES,
-  idle,
-  INTENT,
-  OWN,
-  rival,
-  SHIRO,
-  SIDES,
-  TEMPERS,
-  TICKS,
-} from "#/rules/index.ts";
-import type { HeroId, Intent, OwnState, Side, Tally, TemperId } from "#/rules/index.ts";
+import { ASK, Feed, goneFor, OPCODE, parcelOf, readOrder, ROOM } from "#/net/index.ts";
+import type { Ask, Ear, Link, Order, Parcel, RoomCard, SeatCard, Stage } from "#/net/index.ts";
+import { AKA, CREW, diceOf, HEROES, idle, rival, SHIRO, SIDES, TICKS } from "#/rules/index.ts";
+import type { HeroId, Intent, TemperId } from "#/rules/index.ts";
 import { Bout } from "#/sim/index.ts";
-import { Reader, Writer } from "#/wire/index.ts";
+import { readable } from "#/wire/index.ts";
+import type { Reader } from "#/wire/index.ts";
+import { Tray } from "./tray.ts";
+
+interface Line {
+  readonly link: Link;
+  since: number;
+  acked: number;
+  stamp: number;
+  stampAt: number;
+  budget: number;
+  counted: number;
+}
 
 interface Chair {
-  card: SeatCard;
+  readonly card: SeatCard;
+  readonly tray: Tray;
   token: string;
-  link: Link | undefined;
   brain: Brain;
-  queue: Intent[];
-  last: Intent;
-  base: OwnState;
-  fresh: boolean;
+  line: Line | undefined;
+  heard: number;
   away: number;
 }
 
@@ -37,61 +34,33 @@ export interface Plan {
   cast?: readonly HeroId[];
 }
 
-const GRACE = 1500;
 const STEP = 1000 / TICKS;
-
-function rounded(own: OwnState): OwnState {
-  const out = new Writer(96);
-  OWN.write(out, own);
-  return OWN.read(new Reader(out.done()));
-}
-
-function framed(code: number, body: Uint8Array): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(body.length + 1);
-  bytes[0] = code;
-  bytes.set(body, 1);
-  return bytes;
-}
-
-function askOf(text: string): Ask | undefined {
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  if (typeof body !== "object" || body === null || !("kind" in body)) return undefined;
-  if (body.kind === "ready" || body.kind === "side" || body.kind === "again")
-    return { kind: body.kind };
-  if (body.kind === "hero" && "hero" in body) {
-    const hero = HEROES.find((each) => each === body.hero);
-    return hero ? { kind: "hero", hero } : undefined;
-  }
-  if (body.kind === "temper" && "temper" in body) {
-    const temper = TEMPERS.find((each) => each === body.temper);
-    return temper ? { kind: "temper", temper } : undefined;
-  }
-  if (body.kind === "hold" && "on" in body) return { kind: "hold", on: body.on === true };
-  if (body.kind === "name" && "name" in body && typeof body.name === "string")
-    return { kind: "name", name: Array.from(body.name.trim()).slice(0, 12).join("") };
-  return undefined;
-}
+const GRACE = 1500;
+const RESERVED = 25_000;
+const BEHIND = 15;
+const LARGEST = 1200;
+const BUDGET = { most: 90, perMs: 0.075, ask: 5 } as const;
+const UNHEARD = 20;
 
 export class Table {
+  readonly #clock: () => number;
   readonly #dice;
   readonly #cast: readonly HeroId[] | undefined;
   readonly #chairs: Chair[];
   #temper: TemperId;
   #stage: Stage = "gather";
   #bout: Bout | undefined;
-  #feeds = [new SideFeed(AKA), new SideFeed(SHIRO)] as const;
+  #feeds = [new Feed(AKA), new Feed(SHIRO)] as const;
+  #round = 0;
   #host = 0;
   #now = 0;
   #began = 0;
   #ticked = 0;
   #held = false;
+  #reminded = 0;
 
-  constructor(plan: Plan) {
+  constructor(plan: Plan, clock: () => number = () => this.#now) {
+    this.#clock = clock;
     this.#dice = diceOf(plan.seed);
     this.#cast = plan.cast;
     this.#temper = plan.temper;
@@ -106,13 +75,11 @@ export class Table {
         ready: false,
         linked: false,
       },
+      tray: new Tray(),
       token: "",
-      link: undefined,
       brain: this.#brain(id),
-      queue: [],
-      last: idle(),
-      base: blankOwn(),
-      fresh: true,
+      line: undefined,
+      heard: 0,
       away: 0,
     }));
   }
@@ -125,20 +92,29 @@ export class Table {
     return new Brain(this.#temper, Math.floor(this.#dice.next() * 1e9) + id);
   }
 
+  #seatFor(token: string): Chair | undefined {
+    const own = this.#chairs.find((each) => each.token === token);
+    if (own) return own;
+    const free = this.#chairs.find((each) => each.token === "" && each.card.id < CREW);
+    if (free) return free;
+    return this.#chairs.find(
+      (each) => each.token !== "" && !each.line && this.#now - each.away > RESERVED,
+    );
+  }
+
   sit(token: string, link: Link): Ear {
-    const chair =
-      this.#chairs.find((each) => each.token === token) ??
-      this.#chairs.find((each) => each.token === "" && each.card.id < CREW);
-    if (!chair || (this.#stage === "over" && chair.token === "")) {
-      const told: Told = { kind: "gone", why: chair ? "終わった試合" : "満席" };
-      link.send(JSON.stringify(told));
+    const chair = this.#seatFor(token);
+    if (!chair || (this.#stage === "over" && chair.token !== token)) {
+      link.send(goneFor(chair ? "over" : "full"));
       link.close();
       return { hear: () => {}, leave: () => {} };
     }
-    if (chair.token === "" && this.#chairs.every((each) => !each.card.human))
-      this.#host = chair.card.id;
+    if (this.#chairs.every((each) => !each.card.human)) this.#host = chair.card.id;
+    if (chair.token !== token) this.#clear(chair);
     chair.token = token;
     chair.card.human = true;
+    const hero = this.#bout?.world.heroes[chair.card.id];
+    if (hero) hero.human = true;
     return this.#linked(chair, link);
   }
 
@@ -147,25 +123,33 @@ export class Table {
   }
 
   #linked(chair: Chair, link: Link): Ear {
-    chair.link?.close();
-    chair.link = link;
+    chair.line?.link.close();
+    const line: Line = {
+      link,
+      since: this.#bout?.world.tick ?? 0,
+      acked: 0,
+      stamp: 0,
+      stampAt: -1000,
+      budget: BUDGET.most,
+      counted: this.#now,
+    };
+    chair.line = line;
     chair.card.linked = true;
-    chair.fresh = true;
-    chair.queue = [];
+    chair.tray.close();
     if (this.#company() > 1) this.#held = false;
     this.#tellAll();
     return {
       hear: (parcel) => {
-        if (chair.link === link) this.#hear(chair, link, parcel);
+        if (chair.line === line) this.#hear(chair, line, parcel);
       },
       leave: () => {
-        if (chair.link === link) this.#leave(chair);
+        if (chair.line === line) this.#leave(chair);
       },
     };
   }
 
   #leave(chair: Chair): void {
-    chair.link = undefined;
+    chair.line = undefined;
     chair.card.linked = false;
     chair.away = this.#now;
     if (this.#stage === "gather") this.#clear(chair);
@@ -180,77 +164,73 @@ export class Table {
   }
 
   #company(): number {
-    return this.#chairs.filter((each) => each.card.human && each.link).length;
+    return this.#chairs.filter((each) => each.card.human && each.line).length;
+  }
+
+  #card(you: number): RoomCard {
+    return {
+      stage: this.#stage,
+      temper: this.#temper,
+      you,
+      host: this.#host,
+      seats: this.#chairs.map((each) => each.card),
+      held: this.#held,
+      bill: this.#stage === "over" ? this.#bout!.world.heroes : [],
+    };
   }
 
   #tellAll(): void {
-    for (const chair of this.#chairs) {
-      if (!chair.link) continue;
-      const card: RoomCard = {
-        kind: "room",
-        stage: this.#stage,
-        temper: this.#temper,
-        you: chair.card.id,
-        host: this.#host,
-        seats: this.#chairs.map((each) => each.card),
-        held: this.#held,
-        bill: this.#stage === "over" ? this.#bill() : [],
+    for (const { card, line } of this.#chairs)
+      line?.link.send(parcelOf(OPCODE.room, ROOM, this.#card(card.id)));
+  }
+
+  #hear(chair: Chair, line: Line, parcel: Parcel): void {
+    this.#now = Math.max(this.#now, this.#clock());
+    const earned = (this.#now - line.counted) * BUDGET.perMs;
+    line.budget = Math.min(BUDGET.most, line.budget + earned);
+    line.counted = this.#now;
+    if (line.budget < 1 || parcel.length > LARGEST) return;
+    line.budget -= 1;
+    readable(parcel, (from) => this.#told(chair, line, from))?.();
+  }
+
+  #told(chair: Chair, line: Line, from: Reader): (() => void) | undefined {
+    const code = from.uint(1);
+    if (code === OPCODE.ask) {
+      const ask = ASK.read(from);
+      return () => {
+        line.budget -= BUDGET.ask;
+        this.#grant(chair, ask);
       };
-      chair.link.send(JSON.stringify(card));
     }
+    if (code !== OPCODE.order) return undefined;
+    const order = readOrder(from);
+    return () => {
+      this.#take(chair, line, order);
+    };
   }
 
-  #bill(): Tally[] {
-    return this.#bout!.world.heroes.map((hero) => ({
-      dealt: Math.round(hero.dealt),
-      taken: Math.round(hero.taken),
-      healed: Math.round(hero.healed),
-      toPosts: Math.round(hero.toPosts),
-      painted: Math.round(hero.painted),
-      snared: Math.round(hero.snared),
-      stewed: Math.round(hero.stewed),
-    }));
-  }
-
-  #hear(chair: Chair, link: Link, parcel: Parcel): void {
-    if (typeof parcel === "string") {
-      const ask = parcel.length < 400 ? askOf(parcel) : undefined;
-      if (ask) this.#grant(chair, ask);
-      return;
-    }
-    if (parcel.length === 0 || parcel.length > 64) return;
-    if (parcel[0] === OPCODE.ping) {
-      const reply = parcel.slice();
-      reply[0] = OPCODE.pong;
-      link.send(reply);
-      return;
-    }
-    if (parcel[0] !== OPCODE.intent || this.#stage !== "play") return;
-    try {
-      chair.queue.push(INTENT.read(new Reader(parcel.subarray(1))));
-    } catch {
-      return;
-    }
-    while (chair.queue.length > 5) {
-      const dropped = chair.queue.shift()!;
-      chair.queue[0]!.keys |= dropped.keys;
-      chair.queue[0]!.pick ||= dropped.pick;
-    }
-  }
-
-  #crewOf(side: Side): Chair[] {
-    return this.#chairs.filter((each) => each.card.side === side);
+  #take(chair: Chair, line: Line, { round, ack, stamp, intents }: Order): void {
+    line.stamp = stamp;
+    line.stampAt = this.#now;
+    if (round !== this.#round || this.#stage === "gather") return;
+    line.acked = ack;
+    if (intents.length === 0 || this.#stage !== "play") return;
+    chair.heard = this.#now;
+    chair.tray.put(intents, this.#now, this.#began + (this.#ticked + 1) * STEP);
   }
 
   #claim(chair: Chair, hero: HeroId): void {
-    const holder = this.#crewOf(chair.card.side).find((each) => each.card.hero === hero);
+    const holder = this.#chairs.find(
+      (each) => each.card.side === chair.card.side && each.card.hero === hero,
+    );
     if (holder?.card.human) return;
     if (holder) holder.card.hero = chair.card.hero;
     chair.card.hero = hero;
   }
 
   #grant(chair: Chair, ask: Ask): void {
-    if (ask.kind === "name") chair.card.name = ask.name;
+    if (ask.kind === "name") chair.card.name = ask.name.trim();
     if (ask.kind === "again" && this.#stage === "over") this.#gather();
     if (ask.kind === "hold" && this.#stage === "play") this.#held = ask.on && this.#company() === 1;
     if (this.#stage === "gather") {
@@ -268,18 +248,18 @@ export class Table {
   #gather(): void {
     this.#stage = "gather";
     this.#bout = undefined;
-    this.#feeds = [new SideFeed(AKA), new SideFeed(SHIRO)];
     const drawn = this.#drawn();
     for (const chair of this.#chairs) {
-      if (chair.card.human && !chair.link) this.#clear(chair);
+      if (chair.card.human && !chair.line) this.#clear(chair);
       if (chair.card.id >= CREW) chair.card.hero = drawn[chair.card.id]!;
       chair.card.ready = false;
-      chair.fresh = true;
     }
   }
 
   start(now: number): void {
     this.#stage = "play";
+    this.#round = (this.#round + 1) & 0xff;
+    this.#feeds = [new Feed(AKA), new Feed(SHIRO)];
     this.#held = false;
     this.#now = now;
     this.#began = now;
@@ -294,8 +274,9 @@ export class Table {
     });
     for (const chair of this.#chairs) {
       chair.brain = this.#brain(chair.card.id);
-      chair.queue = [];
-      chair.last = idle();
+      chair.tray.close();
+      chair.heard = now;
+      if (chair.line) Object.assign(chair.line, { since: 0, acked: 0 });
     }
     this.#tellAll();
   }
@@ -307,12 +288,16 @@ export class Table {
       if (guests.length > 0 && guests.every((chair) => chair.card.ready)) this.start(now);
       return;
     }
+    if (this.#stage === "over") {
+      this.#remind();
+      return;
+    }
     if (this.#held) {
       this.#began = now - this.#ticked * STEP;
       return;
     }
     const due = Math.floor((now - this.#began) / STEP + 1e-6);
-    if (due - this.#ticked > 15) {
+    if (due - this.#ticked > BEHIND) {
       this.#began += (due - this.#ticked - 1) * STEP;
       this.#step();
       return;
@@ -320,47 +305,58 @@ export class Table {
     while (this.#ticked < due && this.#stage === "play") this.#step();
   }
 
-  #intentOf(bout: Bout, chair: Chair): Intent {
+  #intentOf(bout: Bout, chair: Chair, due: number): Intent {
     const { world } = bout;
-    const present = chair.link !== undefined || this.#now - chair.away < GRACE;
-    if (!chair.card.human || !present) {
-      if (world.flow.phase === "ready") return idle(chair.last.seq);
-      const intent = chair.brain.decide(world, world.heroes[chair.card.id]!);
-      return { ...intent, seq: chair.last.seq };
-    }
-    const next = chair.queue.shift();
-    if (!next) return { ...chair.last, keys: chair.last.keys & 1, pick: 0 };
-    chair.last = next;
-    return next;
+    const { tray } = chair;
+    if (chair.card.human && this.#now - chair.heard < GRACE)
+      return tray.open ? tray.take(due) : idle(tray.seq);
+    if (tray.open) tray.close();
+    if (world.flow.phase === "ready") return idle(tray.seq);
+    return { ...chair.brain.decide(world, world.heroes[chair.card.id]!), seq: tray.seq };
   }
 
   #step(): void {
     this.#ticked += 1;
     const bout = this.#bout!;
-    bout.step(this.#chairs.map((chair) => this.#intentOf(bout, chair)));
+    const at = this.#began + this.#ticked * STEP;
+    bout.step(this.#chairs.map((chair) => this.#intentOf(bout, chair, at)));
     for (const side of SIDES) {
-      const crew = this.#crewOf(side).filter((chair) => chair.link);
-      if (crew.length === 0) continue;
-      const feed = this.#feeds[side];
-      for (const chair of crew) {
-        if (!chair.fresh) continue;
-        chair.fresh = false;
-        chair.base = blankOwn();
-        chair.link!.send(framed(OPCODE.whole, packFrame(feed.whole(), chair.base, chair.base)));
-      }
-      const shared = feed.next(bout.world);
-      for (const chair of crew) {
-        const own = bout.world.heroes[chair.card.id]!;
-        chair.link!.send(framed(OPCODE.frame, packFrame(shared, own, chair.base)));
-        chair.base = rounded(own);
-      }
+      if (!this.#chairs.some((chair) => chair.line && chair.card.side === side)) continue;
+      this.#feeds[side].put(bout.world, at);
     }
+    for (const chair of this.#chairs) this.#show(chair, this.#now - at < STEP);
     if (bout.world.flow.phase !== "over") return;
     this.#stage = "over";
     this.#tellAll();
   }
 
+  #show(chair: Chair, punctual: boolean): void {
+    const { card, line, tray } = chair;
+    if (!line) return;
+    const { tick } = this.#bout!.world;
+    const unheard = tick - Math.max(line.since, line.acked);
+    if (unheard > UNHEARD && tick % 5 !== card.id % 5) return;
+    const settled = tray.settled();
+    const note = {
+      round: this.#round,
+      echo: line.stamp,
+      kept: this.#now - line.stampAt,
+      missed: tray.missed,
+      settled: settled && punctual ? (tray.seq - settled.seq) & 0xff : 0xff,
+      early: settled?.early ?? 0,
+    };
+    line.link.toss(this.#feeds[card.side].pack(card.id, note, line.acked, line.since));
+  }
+
+  #remind(): void {
+    if (this.#now - this.#reminded < 100) return;
+    this.#reminded = this.#now;
+    const { tick } = this.#bout!.world;
+    for (const chair of this.#chairs)
+      if (chair.line && chair.line.acked < tick) this.#show(chair, false);
+  }
+
   close(): void {
-    for (const chair of this.#chairs) chair.link?.close();
+    for (const chair of this.#chairs) chair.line?.link.close();
   }
 }

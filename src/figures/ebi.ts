@@ -1,13 +1,15 @@
 import { Group } from "three/webgpu";
-import { chase, clamp, mix, TAU } from "#/math.ts";
+import { clamp, mix, TAU } from "#/math.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
 import type { Paint } from "#/gloss/index.ts";
-import { kitOf } from "#/heroes/index.ts";
 import { ball, joined, placed, skin, tube } from "#/mold/index.ts";
 import type { Cast, Coat, Point } from "#/mold/index.ts";
-import type { HeroState, Side } from "#/rules/index.ts";
-import { Figure, mould } from "./figure.ts";
+import type { Side } from "#/rules/index.ts";
+import { Figure } from "./figure.ts";
+import type { Limb, Moment, Moves, Posed } from "./figure.ts";
 import { headband } from "./headband.ts";
+
+type Joint = "curl" | "bow" | "pitch";
 
 const HALF = 2.4;
 const RAW_SHELL = paintOf(0xa9b3a6);
@@ -111,16 +113,24 @@ function fan(): Cast {
 }
 
 function legs(): Cast {
-  const coat = (): Coat => ({ raw: paintOf(0xaebcb0), done: paintOf(0xf58a55), shine: 0.9 });
+  const coat = (_: number, v = 0): Coat => ({
+    raw: paintOf(0xaebcb0),
+    done: paintOf(0xf58a55),
+    shine: 0.9,
+    loose: v * 0.7,
+  });
   const parts: Cast[] = [];
   for (let at = 0; at < 5; at++)
     for (const side of [-1, 1]) {
       const y = -1.75 + at * PLATE;
       parts.push(
-        placed(petal(0.5, 0.13, coat), {
-          at: [girth(y) * 0.9, y, side * 0.2],
-          turn: [side * -0.3, 0, 1.9],
-        }),
+        placed(
+          petal(0.5, 0.13, (v) => coat(0, v)),
+          {
+            at: [girth(y) * 0.9, y, side * 0.2],
+            turn: [side * -0.3, 0, 1.9],
+          },
+        ),
       );
     }
   for (let at = 0; at < 4; at++)
@@ -144,7 +154,13 @@ function legs(): Cast {
 }
 
 function feelers(): Cast {
-  const coat = (): Coat => ({ raw: paintOf(0x8a5b44), done: paintOf(0xe2380f), shine: 1 });
+  const coat = (_: number, v: number): Coat => ({
+    raw: paintOf(0x8a5b44),
+    done: paintOf(0xe2380f),
+    shine: 1,
+    loose: v * 0.8,
+  });
+  const firm = (): Coat => ({ raw: paintOf(0x8a5b44), done: paintOf(0xe2380f), shine: 1 });
   const parts: Cast[] = [];
   for (const side of [-1, 1]) {
     parts.push(
@@ -173,7 +189,7 @@ function feelers(): Cast {
       tube(
         (v) => [-0.06, 1.6 + v * 0.16, side * (0.3 + v * 0.2)],
         () => 0.07,
-        coat,
+        firm,
         6,
         3,
       ),
@@ -183,7 +199,7 @@ function feelers(): Cast {
     tube(
       (v) => [-0.5 + v * 0.06, 1.4 + v * 1.35, 0],
       (v) => 0.12 * (1 - v) + 0.015,
-      coat,
+      firm,
       6,
       8,
     ),
@@ -204,71 +220,66 @@ function ebiCast(): Cast {
     fan(),
     legs(),
     feelers(),
-    headband(1.24, () => 0.73, Math.PI, { out: 0.42, fall: 1.15 }),
+    headband({ at: 1.24, radius: () => 0.72, out: 0.42, fall: 1.15, high: 0.5 }),
   ]);
 }
 
-const MOULD = mould(ebiCast, { size: 1.06, float: 0.42, depth: 4.6, pivot: 0 });
-
-export class Ebi extends Figure {
+export class Ebi extends Figure<Joint> {
+  protected override readonly moves: Moves<Joint> = {
+    attack: [
+      { wind: { bow: 0.95, yaw: -0.3 }, hit: { bow: -1.25, yaw: 0.7, ahead: 0.5 } },
+      { wind: { bow: -0.95, yaw: 0.3 }, hit: { bow: 1.25, yaw: -0.7, ahead: 0.5 } },
+      {
+        wind: { curl: 1.15, pitch: -0.3, lift: 0.3 },
+        hit: { curl: -0.5, pitch: 0.62, lift: 0.8, ahead: 0.7 },
+      },
+    ],
+    a: [
+      {
+        wind: { curl: 1.35, squash: 0.12 },
+        hit: { curl: -0.95, pitch: 0.55, lift: 0.7 },
+      },
+    ],
+    b: [
+      {
+        wind: { curl: 0.9, squash: 0.2, pitch: 0.2 },
+        hit: (secs) => {
+          const leap = clamp(secs / 0.42, 0, 1);
+          return { curl: Math.sin(leap * Math.PI) * 0.8, pitch: mix(0.75, -0.95, leap) };
+        },
+      },
+    ],
+    ult: [{ wind: { curl: 1.1, lift: 0.5, squash: 0.1 }, hit: { curl: 1.1, lift: 0.35 } }],
+  };
   readonly #lean = new Group();
-  #curl = 0.2;
-  #sway = 0;
-  #roll = 0;
+  readonly #prawn: Limb;
 
   constructor(side: Side) {
-    super(side, MOULD);
-    this.body.rotation.z = -Math.PI / 2;
-    this.#lean.add(this.body);
-    this.root.add(this.#lean);
+    super(side, "ebi", 1.06);
+    this.#prawn = this.part("prawn", ebiCast, this.#lean);
+    this.#prawn.mesh.rotation.z = -Math.PI / 2;
+    this.body.add(this.#lean);
   }
 
-  protected override act(hero: HeroState, since: number, clock: number, secs: number): number {
-    const move = kitOf("ebi");
-    const swim = Math.min(1, this.motion.speed / 8);
-    let curl = 0.1 + this.flesh.done * 0.5;
-    let side = Math.sin(clock * 11) * 0.12 * swim;
-    let pitch = 0;
-    let lift = 0;
-    let rolling = false;
-    if (hero.act === "attack") {
-      const beat = move.attack[hero.step % move.attack.length]!;
-      const wind = clamp(since / beat.windup, 0, 1);
-      const out = clamp((since - beat.windup) / 0.12, 0, 1);
-      const back = clamp((since - beat.windup - 0.12) / beat.recover, 0, 1);
-      if (hero.step % 3 === 2) {
-        curl += wind * 1.1 * (1 - out) - out * (1 - back) * 1.5;
-        pitch = -wind * 0.3 * (1 - out) + out * (1 - back) * 0.5;
-        lift = out * (1 - back) * 0.6;
-      } else {
-        const way = hero.step % 3 === 0 ? 1 : -1;
-        side += way * (wind * 0.85 * (1 - out) - out * (1 - back) * 1.25);
-      }
-    } else if (hero.act === "a") {
-      const wind = clamp(since / move.a.windup, 0, 1);
-      const out = clamp((since - move.a.windup) / 0.25, 0, 1);
-      curl += wind * 1.4 - out * 2.2;
-      pitch = out * (1 - out) * 1.6;
-    } else if (hero.act === "b") {
-      const leap = clamp((since - move.b.windup) / 0.42, 0, 1);
-      curl += Math.sin(leap * Math.PI) * 0.7;
-      pitch = Math.cos(leap * Math.PI) * 0.7 * (leap > 0 && leap < 1 ? 1 : 0);
-      lift = Math.sin(leap * Math.PI) * 3.4;
-    } else if (hero.act === "ult") {
-      const wind = clamp(since / move.ult.windup, 0, 1);
-      curl = mix(curl, 1.28, wind);
-      rolling = wind >= 1;
-      lift = wind * 0.55;
-    }
-    this.#curl = chase(this.#curl, curl, 26, secs);
-    this.#sway = chase(this.#sway, side, 26, secs);
-    this.flesh.bend.set(this.#curl, this.#sway);
-    if (rolling) this.#roll -= secs * 13;
-    else this.#roll = chase(this.#roll, Math.round(this.#roll / TAU) * TAU, 10, secs);
-    const bend = Math.max(0.02, Math.abs(this.#curl));
-    const arch = ((1 - Math.cos(Math.min(Math.PI, bend * HALF))) / bend) * Math.sign(this.#curl);
+  protected override rest({ hero, speed, stride, clock, cooked }: Moment): Posed<Joint> {
+    const swim = clamp(speed / 7, 0, 1);
+    return {
+      curl: 0.1 + cooked * 0.44 + Math.sin(clock * 2.3 + hero.id) * 0.05,
+      bow: Math.sin((stride / 1.7) * Math.PI) * 0.24 * swim,
+      yaw: Math.cos((stride / 1.7) * Math.PI) * 0.1 * swim,
+      lift: 0.42,
+    };
+  }
+
+  protected override shape({ beat }: Moment): void {
+    const curl = this.joint("curl");
+    const { flesh } = this.#prawn;
+    flesh.lean(curl, this.joint("bow"));
+    flesh.flow.set(-flesh.flow.y, flesh.flow.x, flesh.flow.z, 0);
+    const bend = Math.max(0.02, Math.abs(curl));
+    const arch = ((1 - Math.cos(Math.min(Math.PI, bend * HALF))) / bend) * Math.sign(curl);
+    const rolling = beat.slot === "ult" && beat.phase === "hit";
     this.#lean.position.y = Math.max(0, arch * 0.82);
-    this.#lean.rotation.z = pitch + this.#roll;
-    return lift;
+    this.#lean.rotation.z = rolling ? -beat.secs * 13 : this.joint("pitch");
   }
 }

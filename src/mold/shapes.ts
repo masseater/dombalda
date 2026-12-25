@@ -199,3 +199,50 @@ export function tube(
     coat,
   });
 }
+
+export function spline(points: readonly Point[]): (v: number) => Point {
+  const axes = [0, 1, 2].map((axis) => points.map((each) => each[axis]!));
+  return (v) => [curve(axes[0]!, v), curve(axes[1]!, v), curve(axes[2]!, v)];
+}
+
+export function strand(
+  points: readonly Point[],
+  radius: (v: number, angle: number) => number,
+  coat: CoatOf,
+  around = 7,
+  along = points.length * 4,
+): Cast {
+  return tube(spline(points), radius, coat, around, along);
+}
+
+export function sheet(
+  thick: number,
+  shape: (u: number, v: number) => Point,
+  coat: CoatOf,
+  across = 16,
+  along = 16,
+): Cast {
+  const e = 0.01;
+  const side = (way: 1 | -1) =>
+    skin({
+      across,
+      along,
+      shape: (u0, v) => {
+        const u = way > 0 ? u0 : 1 - u0;
+        const at = shape(u, v);
+        const du = shape(Math.min(1, u + e), v).map((x, i) => x - shape(Math.max(0, u - e), v)[i]!);
+        const dv = shape(u, Math.min(1, v + e)).map((x, i) => x - shape(u, Math.max(0, v - e))[i]!);
+        const n = [
+          du[1]! * dv[2]! - du[2]! * dv[1]!,
+          du[2]! * dv[0]! - du[0]! * dv[2]!,
+          du[0]! * dv[1]! - du[1]! * dv[0]!,
+        ];
+        const size = Math.hypot(...n) || 1;
+        const rim = Math.min(1, Math.min(u, 1 - u, v, 1 - v) * 9);
+        const off = (way * thick * 0.5 * Math.sqrt(rim)) / size;
+        return [at[0] + n[0]! * off, at[1] + n[1]! * off, at[2] + n[2]! * off];
+      },
+      coat: (u, v, at) => coat(way > 0 ? u : 1 - u, v, at),
+    });
+  return joined([side(1), side(-1)]);
+}

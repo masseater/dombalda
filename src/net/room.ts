@@ -1,56 +1,108 @@
-import type { HeroId, Side, Tally, TemperId } from "#/rules/index.ts";
+import { CREW, HEROES, SIDES, TALLY, TEMPERS } from "#/rules/index.ts";
+import {
+  choice,
+  flag,
+  list,
+  readable,
+  struct,
+  text,
+  u32,
+  u8,
+  union,
+  Writer,
+} from "#/wire/index.ts";
+import type { Codec, TypeOf } from "#/wire/index.ts";
 
-export const OPCODE = { intent: 1, ping: 2, frame: 3, pong: 4, whole: 5 } as const;
+export const OPCODE = { knock: 1, gone: 2, room: 3, ask: 4, order: 5, frame: 6 } as const;
 
-export interface SeatCard {
-  id: number;
-  side: Side;
-  hero: HeroId;
-  name: string;
-  human: boolean;
-  ready: boolean;
-  linked: boolean;
+export const GONE = [
+  "typo",
+  "unknown",
+  "full",
+  "over",
+  "left",
+  "relay",
+  "blocked",
+  "version",
+] as const;
+export type Gone = (typeof GONE)[number];
+
+const KNOCK = struct({ edition: u32, token: text(36) });
+export type Knock = TypeOf<typeof KNOCK>;
+
+const NAME = text(12);
+
+const SEAT = struct({
+  id: u8,
+  side: choice(SIDES),
+  hero: choice(HEROES),
+  name: NAME,
+  human: flag,
+  ready: flag,
+  linked: flag,
+});
+export type SeatCard = TypeOf<typeof SEAT>;
+
+const STAGES = ["gather", "play", "over"] as const;
+export type Stage = (typeof STAGES)[number];
+
+export const ROOM = struct({
+  stage: choice(STAGES),
+  temper: choice(TEMPERS),
+  you: u8,
+  host: u8,
+  seats: list(SEAT, CREW * 2),
+  held: flag,
+  bill: list(TALLY, CREW * 2),
+});
+export type RoomCard = TypeOf<typeof ROOM>;
+
+export const ASK = union({
+  hero: struct({ hero: choice(HEROES) }),
+  side: struct({}),
+  temper: struct({ temper: choice(TEMPERS) }),
+  ready: struct({}),
+  again: struct({}),
+  hold: struct({ on: flag }),
+  name: struct({ name: NAME }),
+});
+export type Ask = TypeOf<typeof ASK>;
+
+export type Parcel = Uint8Array<ArrayBuffer>;
+
+export function parcelOf<T>(code: number, codec: Codec<T>, value: T): Parcel {
+  const out = new Writer(128);
+  out.uint(1, code);
+  codec.write(out, value);
+  return out.done();
 }
 
-export type Stage = "gather" | "play" | "over";
-
-export interface RoomCard {
-  kind: "room";
-  stage: Stage;
-  temper: TemperId;
-  you: number;
-  host: number;
-  seats: SeatCard[];
-  held: boolean;
-  bill: readonly Tally[];
+export function goneFor(why: Gone): Parcel {
+  return Uint8Array.of(OPCODE.gone, GONE.indexOf(why));
 }
 
-export type Ask =
-  | { kind: "hero"; hero: HeroId }
-  | { kind: "side" }
-  | { kind: "temper"; temper: TemperId }
-  | { kind: "ready" }
-  | { kind: "again" }
-  | { kind: "hold"; on: boolean }
-  | { kind: "name"; name: string };
+export function knockWith(knock: Knock): Parcel {
+  return parcelOf(OPCODE.knock, KNOCK, knock);
+}
 
-export type Told = RoomCard | { kind: "gone"; why: string };
-
-export type Parcel = string | Uint8Array<ArrayBuffer>;
+export function knockIn(parcel: Parcel): Knock | undefined {
+  return readable(parcel, (from) => (from.uint(1) === OPCODE.knock ? KNOCK.read(from) : undefined));
+}
 
 export interface Link {
   send(parcel: Parcel): void;
+  toss(parcel: Parcel): void;
   close(): void;
 }
 
 export interface Ear {
-  hear(parcel: Parcel): void;
-  leave(): void;
+  readonly hear: (parcel: Parcel) => void;
+  readonly leave: () => void;
 }
 
 export interface Visitor {
   join(link: Link): void;
   hear(parcel: Parcel): void;
   lose(): void;
-  leave(why: string): void;
+  leave(why: Gone): void;
 }

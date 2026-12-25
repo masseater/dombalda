@@ -1,20 +1,26 @@
-import { blankOwn, blankSnapshot, OPCODE, readFrame } from "#/net/index.ts";
-import type { Ask, Frame, Link, Parcel, RoomCard, Told, Visitor } from "#/net/index.ts";
-import { INTENT, TICKS } from "#/rules/index.ts";
+import { ahead, ASK, GONE, OPCODE, parcelOf, ROOM, Shelf, writeOrder } from "#/net/index.ts";
+import type { Ask, Frame, Gone, Link, Parcel, RoomCard, Visitor } from "#/net/index.ts";
 import type { Intent } from "#/rules/index.ts";
-import { Reader, Writer } from "#/wire/index.ts";
+import { readable, Writer } from "#/wire/index.ts";
+import type { Reader } from "#/wire/index.ts";
 import type { Host } from "./host.ts";
+
+const QUIET = 90;
+const UNHEARD = 40;
 
 export class Guest implements Host, Visitor {
   readonly #clock: () => number;
+  readonly #shelf = new Shelf();
+  readonly #out = new Writer(512);
   #link: Link | undefined;
   #card: RoomCard | undefined;
-  #frame: Frame = { snapshot: blankSnapshot(), own: blankOwn() };
+  #unheard: Intent[] = [];
+  #spoke = -QUIET;
   #delay = 0;
   #toRoom: (card: RoomCard) => void = () => {};
   #toFrame: (frame: Frame, at: number) => void = () => {};
   #toLink: (linked: boolean) => void = () => {};
-  #toGone: (why: string) => void = () => {};
+  #toGone: (why: Gone) => void = () => {};
 
   constructor(clock: () => number = () => performance.now()) {
     this.#clock = clock;
@@ -33,12 +39,14 @@ export class Guest implements Host, Visitor {
     this.#toLink = hear;
   }
 
-  onGone(hear: (why: string) => void): void {
+  onGone(hear: (why: Gone) => void): void {
     this.#toGone = hear;
   }
 
   join(link: Link): void {
     this.#link = link;
+    this.#shelf.clear();
+    this.#unheard = [];
     this.#toLink(true);
   }
 
@@ -47,49 +55,74 @@ export class Guest implements Host, Visitor {
     this.#toLink(false);
   }
 
-  leave(why: string): void {
+  leave(why: Gone): void {
     this.#link = undefined;
     this.#toGone(why);
   }
 
   hear(parcel: Parcel): void {
-    if (typeof parcel === "string") {
-      const told = JSON.parse(parcel) as Told;
-      if (told.kind === "gone") {
-        this.leave(told.why);
-        return;
-      }
-      this.#card = told;
-      this.#toRoom(told);
-      return;
+    readable(parcel, (from) => this.#told(from))?.();
+  }
+
+  #told(from: Reader): (() => void) | undefined {
+    const code = from.uint(1);
+    if (code === OPCODE.frame) {
+      const frame = this.#shelf.read(from);
+      return () => {
+        if (frame) this.#show(frame);
+      };
     }
-    if (parcel[0] === OPCODE.pong) {
-      const spent = this.#clock() - new Reader(parcel.subarray(1)).u32();
-      this.#delay += (spent - this.#delay) * (this.#delay === 0 ? 1 : 0.3);
-      return;
+    if (code === OPCODE.room) {
+      const card = ROOM.read(from);
+      return () => {
+        if (!card.seats[card.you]) return;
+        this.#card = card;
+        this.#toRoom(card);
+      };
     }
-    if (parcel[0] === OPCODE.whole) this.#frame = { snapshot: blankSnapshot(), own: blankOwn() };
-    this.#frame = readFrame(parcel.subarray(1), this.#frame);
-    if (parcel[0] === OPCODE.frame) this.#toFrame(this.#frame, this.#clock());
+    if (code !== OPCODE.gone) return undefined;
+    const why = GONE[from.uint(1)] ?? "left";
+    return () => {
+      this.leave(why);
+    };
+  }
+
+  #show(frame: Frame): void {
+    const now = this.#clock();
+    if (frame.newest) {
+      this.#measure(frame, now);
+      const seq = frame.sheet.seq(frame.seat);
+      const heard = this.#unheard.findIndex((intent) => ahead(intent.seq, seq) > 0);
+      this.#unheard.splice(0, heard < 0 ? this.#unheard.length : heard);
+    }
+    this.#toFrame(frame, now);
+    if (now - this.#spoke >= QUIET) this.#speak();
+  }
+
+  #measure({ note }: Frame, now: number): void {
+    if (note.kept === 0xff) return;
+    const spent = (Math.round(now) - note.echo - note.kept) & 0xffff;
+    if (spent > 10_000) return;
+    this.#delay += (spent - this.#delay) * (this.#delay === 0 ? 1 : 0.1);
+  }
+
+  #speak(): void {
+    const now = this.#clock();
+    this.#spoke = now;
+    this.#out.uint(1, OPCODE.order);
+    const { round, newest: ack } = this.#shelf;
+    writeOrder(this.#out, { round, ack, stamp: Math.round(now) & 0xffff }, this.#unheard);
+    this.#link?.toss(this.#out.done());
   }
 
   ask(ask: Ask): void {
-    this.#link?.send(JSON.stringify(ask));
+    this.#link?.send(parcelOf(OPCODE.ask, ASK, ask));
   }
 
   send(intent: Intent): void {
-    const out = new Writer(16);
-    out.u8(OPCODE.intent);
-    INTENT.write(out, intent);
-    this.#link?.send(out.done());
-    if (intent.seq % TICKS === 0) this.#ping();
-  }
-
-  #ping(): void {
-    const out = new Writer(8);
-    out.u8(OPCODE.ping);
-    out.u32(Math.round(this.#clock()) >>> 0);
-    this.#link?.send(out.done());
+    this.#unheard.push(intent);
+    if (this.#unheard.length > UNHEARD) this.#unheard.shift();
+    this.#speak();
   }
 
   delay(): number {

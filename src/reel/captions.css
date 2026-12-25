@@ -1,0 +1,47 @@
+.captions {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.note {
+  position: absolute;
+  line-height: 1;
+  filter: drop-shadow(0 0.03em 0 rgb(28 31 26 / 55%));
+}
+
+.note-stamp {
+  filter: none;
+}
+
+.slip {
+  padding: 0.34em 0.7em 0.38em;
+  font: 1em / 1 var(--head);
+  color: var(--ink);
+  white-space: nowrap;
+  background: var(--paper);
+  border: solid var(--aka);
+  border-width: 0.09em 0;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background: #0d0b09;
+  opacity: 0;
+}
+
+#app.tags .hud > :not(.overlay) {
+  display: none;
+}
+
+#app.strips {
+  position: relative;
+  display: flex;
+  gap: 3.2vw;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  background: #241c16;
+}

@@ -1,16 +1,6 @@
 import { float, normalWorld, positionWorld, texture, vec3 } from "three/tsl";
-import { DoubleSide, Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry } from "three/webgpu";
-import {
-  beadMap,
-  f1,
-  f3,
-  grainMap,
-  lit,
-  mixPaint,
-  PALETTE,
-  paintOf,
-  paints,
-} from "#/gloss/index.ts";
+import { DoubleSide, Mesh, MeshBasicNodeMaterial } from "three/webgpu";
+import { beadMap, f1, f3, lit, mixPaint, PALETTE, paintOf, paints } from "#/gloss/index.ts";
 import { geometryOf, joined, lathe, placed, tube } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 
@@ -23,7 +13,7 @@ const metal = (soot: number): Coat => {
 };
 
 function handle(): Cast {
-  const ring = tube(
+  return tube(
     (v) => {
       const a = (v - 0.5) * Math.PI * 1.02;
       return [Math.cos(a) * 6.4, Math.sin(v * Math.PI) * 1.6, Math.sin(a) * 7];
@@ -33,11 +23,9 @@ function handle(): Cast {
     14,
     40,
   );
-  return ring;
 }
 
-export function vessel(radius: number): Group {
-  const root = new Group();
+export function vessel(radius: number): Mesh {
   const wall = lathe(
     [
       [radius - 1.4, -1.2],
@@ -60,30 +48,16 @@ export function vessel(radius: number): Group {
     placed(handle(), { at: [radius + 1.6, 1.4, 0] }),
     placed(handle(), { at: [-radius - 1.6, 1.4, 0], turn: [0, Math.PI, 0] }),
   ]);
-  const dents = beadMap();
   const material = new MeshBasicNodeMaterial();
   const spot = positionWorld;
-  const beat = texture(dents, spot.xz.mul(0.045).add(spot.y.mul(0.03))).rg.sub(0.5);
+  const beat = texture(beadMap(), spot.xz.mul(0.045).add(spot.y.mul(0.03))).rg.sub(0.5);
   const { raw, shine } = paints();
   material.colorNode = lit({
     tint: raw,
-    normal: f3(normalWorld.add(vec3(beat.x, 0, beat.y).mul(0.42)).normalize()),
+    normal: f3(normalWorld.add(vec3(beat.x, 0, beat.y).mul(0.2)).normalize()),
     shine,
+    blur: f1(float(0.8)),
   });
   material.side = DoubleSide;
-  root.add(new Mesh(geometryOf(cast), material));
-
-  const tray = new MeshBasicNodeMaterial();
-  const grain = grainMap();
-  const fibre = texture(grain, spot.xz.mul(0.004).mul(vec3(1, 9, 0).xy)).r;
-  const waver = texture(grain, spot.xz.mul(0.02));
-  tray.colorNode = lit({
-    tint: f3(vec3(...paintOf(0x7c2415)).mul(fibre.mul(0.7).add(0.55))),
-    normal: f3(vec3(waver.r.sub(0.5).mul(0.05), 1, waver.g.sub(0.5).mul(0.05)).normalize()),
-    shine: f1(float(1.2)),
-  });
-  const board = new Mesh(new PlaneGeometry(260, 170).rotateX(-Math.PI / 2), tray);
-  board.position.y = -9;
-  root.add(board);
-  return root;
+  return new Mesh(geometryOf(cast), material);
 }

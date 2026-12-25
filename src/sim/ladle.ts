@@ -44,7 +44,7 @@ function pour(world: World): void {
   const blow = { harm: LADLE_RULE.harm, slow: { share: 0.3, secs: 0.6 } };
   strikeArea(world, undefined, side, POOL, blow, at, 1);
   const post = world.posts.find((each) => each.id === world.ladleTo);
-  if (post) hurtPost(world, post, LADLE_RULE.post, undefined, NOBODY);
+  if (post) hurtPost(world, post, LADLE_RULE.post, undefined, NOBODY, "none");
 }
 
 export function stepLadle(world: World): void {

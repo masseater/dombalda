@@ -1,124 +1,225 @@
-import { heatAt, MARK, tint } from "#/rules/index.ts";
 import type { Device } from "#/controls/index.ts";
+import { gap } from "#/math.ts";
+import { label, make, mark, sign, wear } from "#/paper/index.ts";
+import type { Sign } from "#/paper/index.ts";
 import type { Scene } from "#/play/index.ts";
-import { make, mark, write } from "./make.ts";
+import { AKA, DONENESS, heatAt, MARK, tint } from "#/rules/index.ts";
+import type { Slot } from "#/rules/index.ts";
+import type { Learned } from "./learned.ts";
+import { shore } from "./shore.ts";
+import type { Lens, Shore } from "./shore.ts";
+import { KEYS } from "./tray.ts";
 
-const KEPT = "dombalda.learned";
+interface Place {
+  x: number;
+  z: number;
+  high?: number;
+}
+
+export type Part = Slot | "stick" | "base";
+
+type Anchor = Part | Place;
 
 interface Hint {
   id: string;
-  text(device: Device): string;
-  when(scene: Scene): boolean;
+  at(scene: Scene, device: Device): Anchor | undefined;
   done(scene: Scene, spent: number): boolean;
+  text?: string | ((scene: Scene) => string);
+  signs?: (device: Device) => readonly Sign[];
+  keys?: (device: Device) => readonly string[];
 }
 
-const say = (desk: string, touch: string) => (device: Device) =>
-  device === "touch" ? touch : desk;
+const SEEN = 13;
+const MARGIN = 8;
+const cap = (slot: Slot) => (device: Device) => [KEYS[device][slot]];
+
+function nearest<T extends { x: number; z: number }>(
+  list: readonly T[],
+  from: { x: number; z: number },
+): T | undefined {
+  return list.toSorted((a, b) => gap(a.x, a.z, from.x, from.z) - gap(b.x, b.z, from.x, from.z))[0];
+}
+
+function warmest(scene: Scene): Place | undefined {
+  const me = scene.me!;
+  const cells = Math.sqrt(scene.soup.length);
+  const wide = (scene.arena.radius * 2) / cells;
+  let best: Place | undefined;
+  let least = Infinity;
+  for (let row = 0; row < cells; row += 2)
+    for (let column = 0; column < cells; column += 2) {
+      const own = (scene.soup[row * cells + column]! / 7.5 - 1) * tint(me.side);
+      if (own < 0.4) continue;
+      const x = (column + 0.5) * wide - scene.arena.radius;
+      const z = (row + 0.5) * wide - scene.arena.radius;
+      if (gap(x, z, 0, 0) > scene.arena.radius - 6 || heatAt(scene.arena, x, z) < 0.9) continue;
+      const far = gap(x, z, me.x, me.z);
+      if (far >= least) continue;
+      least = far;
+      best = { x, z, high: 0.4 };
+    }
+  return least < 4 ? undefined : best;
+}
 
 const HINTS: readonly Hint[] = [
   {
-    id: "over",
-    text: () => "煮すぎてもろくなっている。必殺技を使うか、相手の色のだしへ出よう",
-    when: (scene) => scene.me!.done >= 104,
-    done: (scene) => scene.me!.done < 95,
+    id: "dive",
+    text: "もぐる",
+    signs: () => ["hashi"],
+    keys: cap("dive"),
+    at: ({ flow, you }) => (flow.hashiPrey === you && flow.hashi === "seek" ? "dive" : undefined),
+    done: ({ me }) => (me!.marks & MARK.dive) > 0,
   },
   {
     id: "ult",
-    text: say("食べごろ。R で必殺技", "食べごろ。赤い皿で必殺技"),
-    when: (scene) =>
-      scene.me!.done >= 80 &&
-      scene.heroes.some(
+    text: "食べごろ",
+    keys: cap("ult"),
+    at: ({ me, heroes }) =>
+      me!.done >= DONENESS.prime &&
+      heroes.some(
         (hero) =>
-          hero.side !== scene.me!.side &&
-          hero.out <= 0 &&
-          Math.hypot(hero.x - scene.me!.x, hero.z - scene.me!.z) < 14,
-      ),
-    done: (scene) => scene.me!.act === "ult",
-  },
-  {
-    id: "dive",
-    text: say("箸につままれる前に Space でもぐろう", "箸につままれる前に「潜」でもぐろう"),
-    when: (scene) => scene.flow.hashiPrey === scene.you && scene.flow.hashi === "seek",
-    done: (scene) => (scene.me!.marks & MARK.dive) > 0,
+          hero.side !== me!.side && hero.out <= 0 && gap(hero.x, hero.z, me!.x, me!.z) < SEEN,
+      )
+        ? "ult"
+        : undefined,
+    done: ({ me }) => me!.act === "ult",
   },
   {
     id: "move",
-    text: say("WASD で動く。マウスでねらう", "左の指で動く"),
-    when: () => true,
-    done: (scene, spent) => spent > 1.2 && Math.hypot(scene.me!.vx, scene.me!.vz) > 4,
+    signs: (device) => (device === "touch" ? ["ways"] : []),
+    keys: (device) => (device === "desk" ? ["W", "A", "S", "D"] : []),
+    at: (_, device) => (device === "desk" ? "base" : "stick"),
+    done: ({ me }, spent) => spent > 1.2 && Math.hypot(me!.vx, me!.vz) > 4,
   },
   {
     id: "attack",
-    text: say("左クリックでつくねをたたく", "「攻撃の皿」を押すと近い敵をたたく"),
-    when: (scene) =>
-      scene.mobs.some(
-        (mob) =>
-          mob.side !== scene.me!.side && Math.hypot(mob.x - scene.me!.x, mob.z - scene.me!.z) < 13,
-      ),
-    done: (scene) => scene.me!.xp > 0.18 || scene.me!.level > 1,
+    signs: (device) => (device === "desk" ? ["mouse"] : []),
+    text: "たたく",
+    at: ({ me, mobs, heroes }, device) => {
+      const foe = nearest(
+        [...mobs, ...heroes.filter((hero) => hero.out <= 0 && !(hero.marks & MARK.unseen))].filter(
+          (each) => each.side !== me!.side,
+        ),
+        me!,
+      );
+      if (!foe || gap(foe.x, foe.z, me!.x, me!.z) > SEEN) return undefined;
+      return device === "desk" ? { x: foe.x, z: foe.z, high: 2 } : "attack";
+    },
+    done: ({ me }) => me!.xp > 0.18 || me!.level > 1,
   },
   {
     id: "cook",
-    text: () => "自分の色のだしの中にいると煮える。湯の立つ所ほど早い",
-    when: (scene) => {
-      const me = scene.me!;
-      const cells = Math.sqrt(scene.soup.length);
-      const at = (value: number) =>
-        Math.min(
-          cells - 1,
-          Math.max(
-            0,
-            Math.floor(((value + scene.arena.radius) / (scene.arena.radius * 2)) * cells),
-          ),
-        );
-      const own = (scene.soup[at(me.z) * cells + at(me.x)]! / 7.5 - 1) * tint(me.side);
-      return me.done < 40 && (own <= 0 || heatAt(scene.arena, me.x, me.z) < 0.9);
-    },
-    done: (scene) => scene.me!.done >= 40,
-  },
-  {
-    id: "bag",
-    text: () => "つくねと一緒に、相手の巾着を破ろう",
-    when: (scene) => scene.flow.clock > 75,
-    done: (scene) => scene.posts.some((post) => post.side !== scene.me!.side && post.hp <= 0),
+    text: ({ me }) => (me!.side === AKA ? "紅いだしで煮える" : "白いだしで煮える"),
+    at: (scene) => (scene.me!.done < DONENESS.warm ? warmest(scene) : undefined),
+    done: ({ me }) => me!.done >= DONENESS.warm,
   },
   {
     id: "core",
-    text: () => "相手のだしの素を溶かしきれば勝ち",
-    when: (scene) =>
-      scene.posts.some(
-        (post) => post.side !== scene.me!.side && post.post === "core" && !post.shut,
+    text: "だしの素",
+    at: ({ me, posts }) => {
+      const core = posts.find((post) => post.side !== me!.side && post.post === "core");
+      return core && !core.shut ? { x: core.x, z: core.z, high: 5 } : undefined;
+    },
+    done: ({ me, posts }) =>
+      posts.some(
+        (post) => post.side !== me!.side && post.post === "core" && post.hp < post.hpMax * 0.5,
       ),
-    done: () => false,
+  },
+  {
+    id: "bag",
+    text: "もち巾着",
+    at: ({ me, posts, flow }) => {
+      const bag = nearest(
+        posts.filter((post) => post.side !== me!.side && post.post === "bag" && post.hp > 0),
+        me!,
+      );
+      return bag && flow.clock > 50 ? { x: bag.x, z: bag.z, high: 5 } : undefined;
+    },
+    done: ({ me, posts }) =>
+      posts.some(
+        (post) =>
+          post.side !== me!.side &&
+          post.post === "bag" &&
+          post.hp < post.hpMax * 0.7 &&
+          gap(post.x, post.z, me!.x, me!.z) < SEEN,
+      ),
   },
 ];
 
 export class Hints {
   readonly root = make("div", "hint");
-  readonly #learned: Set<string>;
+  readonly #flag = make("div", "flag");
+  readonly #learned: Learned;
+  readonly #placed: (part: Part) => { x: number; y: number } | undefined;
   #now: Hint | undefined;
+  #printed = "";
   #since = 0;
+  #wide = 0;
 
-  constructor() {
-    this.#learned = new Set(JSON.parse(localStorage.getItem(KEPT) ?? "[]") as string[]);
+  constructor(learned: Learned, placed: (part: Part) => { x: number; y: number } | undefined) {
+    this.#learned = learned;
+    this.#placed = placed;
+    this.root.append(this.#flag, make("i", "pick"));
   }
 
-  draw(scene: Scene, device: Device, clock: number): void {
-    if (!scene.me || scene.me.out > 0 || scene.flow.phase === "over") {
+  #print(hint: Hint, scene: Scene, device: Device): void {
+    const text = typeof hint.text === "function" ? hint.text(scene) : (hint.text ?? "");
+    const keys = (hint.keys?.(device) ?? []).filter((key) => key !== "");
+    const printed = [hint.id, text, ...keys].join();
+    if (printed === this.#printed) return;
+    this.#printed = printed;
+    label(this.root, "hint", hint.id);
+    this.#flag.replaceChildren(
+      ...(hint.signs?.(device) ?? []).map((name) => sign(name)),
+      ...(text ? [make("b", "", text)] : []),
+      ...keys.map((key) => make("kbd", "cap", key)),
+    );
+    this.#wide = this.#flag.offsetWidth;
+  }
+
+  draw(scene: Scene, lens: Lens, water: Shore, device: Device, clock: number): void {
+    const { me, flow } = scene;
+    if (!me || me.out > 0 || flow.phase === "over" || flow.phase === "ready") {
       mark(this.root, "shown", false);
       return;
     }
-    if (this.#now && this.#now.done(scene, clock - this.#since)) {
+    if (this.#now?.done(scene, clock - this.#since)) {
       this.#learned.add(this.#now.id);
-      localStorage.setItem(KEPT, JSON.stringify([...this.#learned]));
       this.#now = undefined;
     }
-    const next = HINTS.find((hint) => !this.#learned.has(hint.id) && hint.when(scene));
+    let anchor: Anchor | undefined;
+    const next = HINTS.find((hint) => {
+      if (this.#learned.times(hint.id) > 0) return false;
+      anchor = hint.at(scene, device);
+      return anchor !== undefined;
+    });
     if (next !== this.#now) {
       this.#now = next;
       this.#since = clock;
     }
-    mark(this.root, "shown", this.#now !== undefined);
-    if (this.#now) write(this.root, this.#now.text(device));
+    mark(this.root, "shown", next !== undefined);
+    if (!next || !anchor) return;
+    if (typeof anchor === "string") {
+      label(this.root, "from", anchor === "base" ? "base" : "part");
+      this.#print(next, scene, device);
+      this.#stand(this.#placed(anchor), water);
+      return;
+    }
+    const spot = shore(lens, water, me, anchor.x, anchor.high ?? 1, anchor.z);
+    label(this.root, "from", spot.inside ? "pot" : "edge");
+    if (!spot.inside) wear(this.root, "--turn", spot.turn.toFixed(2) + "rad");
+    this.#print(next, scene, device);
+    this.#stand(spot, water);
+  }
+
+  #stand(spot: { x: number; y: number } | undefined, water: Shore): void {
+    if (!spot) return;
+    const { x, y } = spot;
+    const most = water.left + water.right - MARGIN;
+    mark(this.root, "flipped", x + this.#wide > most);
+    mark(this.root, "below", y < water.top + 1);
+    const shift = Math.max(MARGIN - x, Math.min(most - this.#wide - x, this.#wide / -2));
+    wear(this.root, "--shift", shift.toFixed(0) + "px");
+    wear(this.root, "transform", "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)");
   }
 }

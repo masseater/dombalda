@@ -1,25 +1,41 @@
 import { Group } from "three/webgpu";
 import type { Scene } from "#/play/index.ts";
-import { HERO_BODY } from "#/rules/index.ts";
+import { AKA, HERO_BODY } from "#/rules/index.ts";
 import type { HeroId, HeroState, Side } from "#/rules/index.ts";
 import { Ebi } from "./ebi.ts";
-import type { Figure } from "./figure.ts";
+import type { Bearing, Mood, Puppet } from "./figure.ts";
+import { Gyu } from "./gyu.ts";
+import { Hamaguri } from "./hamaguri.ts";
 import { Hashi } from "./hashi.ts";
+import { Kani } from "./kani.ts";
 import { Ladle } from "./ladle.ts";
 import { Mobs } from "./mobs.ts";
+import { Mochi } from "./mochi.ts";
 import { Negi } from "./negi.ts";
 import { Posts } from "./posts.ts";
-import { StandIn } from "./stand-ins.ts";
+import { Shiitake } from "./shiitake.ts";
+import { Tofu } from "./tofu.ts";
 
-export function figureFor(hero: HeroId, side: Side): Figure {
-  if (hero === "ebi") return new Ebi(side);
-  if (hero === "negi") return new Negi(side);
-  return new StandIn(side, hero);
+const FIGURES: Record<HeroId, new (side: Side) => Puppet> = {
+  ebi: Ebi,
+  negi: Negi,
+  tofu: Tofu,
+  gyu: Gyu,
+  mochi: Mochi,
+  hamaguri: Hamaguri,
+  shiitake: Shiitake,
+  kani: Kani,
+};
+
+const AURAS: ReadonlySet<Bearing["aura"]> = new Set(["kuzushi", "tsuyu", "kasa"]);
+
+export function puppetFor(hero: HeroId, side: Side): Puppet {
+  return new FIGURES[hero](side);
 }
 
 export class Troupe {
   readonly root = new Group();
-  readonly #heroes = new Map<number, { hero: HeroId; figure: Figure }>();
+  readonly #puppets = new Map<number, { hero: HeroId; puppet: Puppet }>();
   readonly #mobs = new Mobs();
   readonly #posts: Posts;
   readonly #hashi: Hashi;
@@ -32,31 +48,41 @@ export class Troupe {
     this.root.add(this.#mobs.root, this.#posts.root, this.#hashi.root, this.#ladle.root);
   }
 
-  #figureOf(hero: HeroState): Figure {
-    const kept = this.#heroes.get(hero.id);
-    if (kept?.hero === hero.hero) return kept.figure;
-    kept?.figure.root.removeFromParent();
-    const made = figureFor(hero.hero, hero.side);
-    this.#heroes.set(hero.id, { hero: hero.hero, figure: made });
-    this.root.add(made.root);
-    return made;
+  #puppetOf(hero: HeroState): Puppet {
+    const kept = this.#puppets.get(hero.id);
+    if (kept?.hero === hero.hero) return kept.puppet;
+    kept?.puppet.root.removeFromParent();
+    const puppet = puppetFor(hero.hero, hero.side);
+    this.#puppets.set(hero.id, { hero: hero.hero, puppet });
+    this.root.add(puppet.root);
+    return puppet;
   }
 
   draw(scene: Scene, clock: number, secs: number): void {
     this.#hashi.draw(scene.flow, clock, secs);
     this.#ladle.draw(scene.flow, clock, secs);
-    const { hashi, hashiX, hashiZ } = scene.flow;
+    const { hashi, hashiX, hashiZ, phase, winner } = scene.flow;
     const lifted = hashi === "snap" || hashi === "lift";
     for (const hero of scene.heroes) {
       const held =
         lifted &&
         hero.out > 0 &&
         Math.hypot(hero.x - hashiX, hero.z - hashiZ) < HERO_BODY.radius + 3.4;
-      const figure = this.#figureOf(hero);
+      const puppet = this.#puppetOf(hero);
       if (held) {
         const tip = this.#hashi.tip;
-        figure.pose({ ...hero, out: 0, x: tip.x, z: tip.z, lift: tip.y, act: "none" }, clock, secs);
-      } else figure.pose(hero, clock, secs);
+        puppet.pose(
+          { ...hero, x: tip.x, z: tip.z, lift: tip.y, act: "none", marks: 0 },
+          clock,
+          secs,
+          { mood: "held", aura: "none" },
+        );
+        continue;
+      }
+      const won = winner === (hero.side === AKA ? "aka" : "shiro");
+      const mood: Mood = phase !== "over" || winner === "draw" ? "play" : won ? "win" : "lose";
+      const aura = scene.zones.find((zone) => zone.by === hero.id && AURAS.has(zone.zone))?.zone;
+      puppet.pose(hero, clock, secs, { mood, aura: aura ?? "none" });
     }
     this.#mobs.draw(scene.mobs, clock, secs);
     this.#posts.draw(scene.posts, clock, secs);

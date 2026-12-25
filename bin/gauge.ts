@@ -54,7 +54,7 @@ const beats = await page.evaluate(
         ["gyu", "kani", "shiitake"],
       ],
       you: 0,
-      hud: true,
+      hud: "whole",
       width,
       height,
       ratio: Number(values.ratio),

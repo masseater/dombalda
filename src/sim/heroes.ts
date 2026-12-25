@@ -83,7 +83,15 @@ function wear(world: World, hero: Hero): void {
     hero.burnLeft -= 1;
     if (hero.burnLeft % 15 === 0) {
       const calm = hero.calm;
-      hurtHero(world, hero, hero.burn * 15, world.heroes[hero.burnBy], hero.burnBy, false);
+      hurtHero(
+        world,
+        hero,
+        hero.burn * 15,
+        world.heroes[hero.burnBy],
+        hero.burnBy,
+        false,
+        hero.burnAct,
+      );
       hero.calm = Math.max(hero.calm, calm);
     }
   }

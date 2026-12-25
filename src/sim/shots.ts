@@ -38,9 +38,9 @@ function chase(world: World, shot: Shot): boolean {
   }
   const by = shot.by < 16 ? world.heroes[shot.by] : undefined;
   const harm = shot.blow.harm * shot.power;
-  if (hero) hurtHero(world, hero, harm, by, shot.by, shot.blow.heavy ?? false);
+  if (hero) hurtHero(world, hero, harm, by, shot.by, shot.blow.heavy ?? false, shot.act);
   else if (mob) hurtMob(world, mob, harm, by);
-  else if (post) hurtPost(world, post, harm, by, shot.by);
+  else if (post) hurtPost(world, post, harm, by, shot.by, shot.act);
   return false;
 }
 
@@ -49,8 +49,8 @@ function strikeAlong(world: World, shot: Shot, by: Hero, toX: number, toZ: numbe
   for (const foe of world.heroes) {
     if (foe.side === shot.side || !reachable(foe) || shot.struck.has(foe.id)) continue;
     if (!crosses(shot, toX, toZ, foe.x, foe.z, HERO_BODY.radius)) continue;
-    hurtHero(world, foe, harm, by, shot.by, shot.blow.heavy ?? false);
-    afflict(foe, shot.blow, by, shot.face);
+    hurtHero(world, foe, harm, by, shot.by, shot.blow.heavy ?? false, shot.act);
+    afflict(foe, shot.blow, by, shot.face, shot.act);
     shot.struck.add(foe.id);
     if (!shot.pierce) return true;
   }
@@ -64,7 +64,7 @@ function strikeAlong(world: World, shot: Shot, by: Hero, toX: number, toZ: numbe
   for (const post of world.posts) {
     if (post.side === shot.side || post.hp <= 0 || shot.struck.has(post.id)) continue;
     if (!crosses(shot, toX, toZ, post.x, post.z, POST_BODY[post.post].radius)) continue;
-    hurtPost(world, post, harm * POST_BODY.hero, by, shot.by);
+    hurtPost(world, post, harm * POST_BODY.hero, by, shot.by, shot.act);
     shot.struck.add(post.id);
     return true;
   }

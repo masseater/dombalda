@@ -13,6 +13,41 @@ export function ease(share: number): number {
   return s * s * (3 - 2 * s);
 }
 
+const QUARTER = Math.PI / 2;
+
+export function sin(angle: number): number {
+  const quarters = Math.round(angle / QUARTER);
+  const rest = angle - quarters * QUARTER;
+  const s = rest * rest;
+  const quadrant = ((quarters % 4) + 4) % 4;
+  const wave =
+    quadrant % 2 === 0
+      ? rest * (1 + s * (-1 / 6 + s * (1 / 120 + s * (-1 / 5040 + s / 362880))))
+      : 1 + s * (-1 / 2 + s * (1 / 24 + s * (-1 / 720 + s * (1 / 40320 - s / 3628800))));
+  return quadrant < 2 ? wave : -wave;
+}
+
+export function cos(angle: number): number {
+  return sin(angle + QUARTER);
+}
+
+function atan(slope: number): number {
+  const steep = slope > Math.SQRT2 - 1;
+  const t = steep ? (slope - 1) / (slope + 1) : slope;
+  const s = t * t;
+  const fine = 1 / 9 + s * (-1 / 11 + s * (1 / 13 + s * (-1 / 15 + s / 17)));
+  const angle = t * (1 + s * (-1 / 3 + s * (1 / 5 + s * (-1 / 7 + s * fine))));
+  return steep ? angle + Math.PI / 4 : angle;
+}
+
+export function atan2(y: number, x: number): number {
+  const [high, wide] = [Math.abs(y), Math.abs(x)];
+  if (high === 0 && wide === 0) return 0;
+  const lean = high > wide ? QUARTER - atan(wide / high) : atan(high / wide);
+  const turned = x < 0 ? Math.PI - lean : lean;
+  return y < 0 ? -turned : turned;
+}
+
 export function wrapTurn(angle: number): number {
   const turned = angle % TAU;
   return turned > Math.PI ? turned - TAU : turned <= -Math.PI ? turned + TAU : turned;

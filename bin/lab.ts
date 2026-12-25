@@ -10,6 +10,7 @@ const { values, positionals } = parseArgs({
     machine: { type: "string", default: "ubuntu-latest" },
     parts: { type: "string", default: "1" },
     commit: { type: "string" },
+    ref: { type: "string", default: "main" },
     out: { type: "string", default: "out/lab" },
   },
 });
@@ -42,7 +43,7 @@ const inputs = { run, machine: values.machine, parts: values.parts, commit: head
 const { workflow_run_id: id } = await read<{ workflow_run_id: number }>(
   "workflows/lab.yml/dispatches",
   "-f",
-  "ref=main",
+  `ref=${values.ref}`,
   ...Object.entries(inputs).flatMap(([key, value]) => ["-f", `inputs[${key}]=${value}`]),
 );
 console.log(`https://github.com/masseater/dombalda/actions/runs/${id}`);

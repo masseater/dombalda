@@ -6,7 +6,7 @@ import { ball, joined, placed, skin } from "#/mold/index.ts";
 import type { Cast, Coat, Point } from "#/mold/index.ts";
 import type { ShotState } from "#/rules/index.ts";
 
-const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: true };
+const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: 1 };
 const solid = (hex: number, shine: number): Coat => {
   const paint = paintOf(hex);
   return { raw: paint, done: paint, shine };

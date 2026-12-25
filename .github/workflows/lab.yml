@@ -8,9 +8,9 @@ on:
         description: 実行する命令。out に置いた物が成果物になる
         required: true
       machine:
-        description: 実行する機械。描画は本物の GPU がある macos-15
+        description: 実行する機械。macOS には本物の GPU、Safari、iPhone のシミュレーターがある
         type: choice
-        options: [ubuntu-latest, macos-15]
+        options: [ubuntu-latest, macos-26, macos-15]
         default: ubuntu-latest
       parts:
         description: 同時に動かす数。命令の中の PART が 0 からの番号になる

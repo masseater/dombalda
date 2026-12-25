@@ -1,38 +1,57 @@
-import { Tableau } from "#/play/index.ts";
-import { AKA, TICKS } from "#/rules/index.ts";
-import type { HeroId } from "#/rules/index.ts";
+import { chase } from "#/math.ts";
+import { SHOWN } from "#/menus/index.ts";
+import { Rehearsal, trialOf } from "#/reel/index.ts";
+import type { HeroId, Slot } from "#/rules/index.ts";
 import type { Stage } from "#/stage/index.ts";
+import { framing } from "./space.ts";
+import type { Space } from "./space.ts";
 
-const SPOT = { x: -26, z: 12 };
+const FROM = 1000;
+const LASTS = 5600;
+const FIELD = { wide: 11, high: 7.4 };
+const FOV = 30;
 
 export class Showcase {
-  readonly #tableau = new Tableau();
-  hero: HeroId = "ebi";
+  #hero: HeroId = "ebi";
+  #slot: Slot = SHOWN[0];
+  #pinned = false;
+  #trial = new Rehearsal(trialOf("ebi", SHOWN[0]));
+  #clock = FROM;
+  #at = 0;
 
-  play(stage: Stage, now: number, secs: number): void {
-    const upright = window.innerHeight > window.innerWidth;
-    const cooked = 62 + Math.sin(now * 0.0006) * 34;
-    stage.play(
-      this.#tableau.at((now * TICKS) / 1000, [
-        {
-          hero: this.hero,
-          side: AKA,
-          ...SPOT,
-          face: 0.75 + Math.sin(now * 0.0005) * 0.35,
-          done: cooked,
-        },
-      ]),
-      secs,
-      {
-        ...SPOT,
-        y: 1.7,
-        far: upright ? 19 : 15,
-        pitch: 0.36,
-        turn: 0,
-        fov: 30,
-        right: upright ? 0 : 0.2,
-        up: upright ? 0.26 : 0,
-      },
-    );
+  #start(slot: Slot): void {
+    this.#slot = slot;
+    this.#trial = new Rehearsal(trialOf(this.#hero, slot));
+    this.#clock = FROM;
+  }
+
+  show(hero: HeroId, slot?: Slot): void {
+    this.#hero = hero;
+    this.#pinned = slot !== undefined;
+    this.#start(slot ?? SHOWN[0]);
+  }
+
+  play(stage: Stage, secs: number, space: Space): Slot {
+    this.#clock += secs * 1000;
+    if (this.#clock > LASTS)
+      this.#start(
+        this.#pinned
+          ? this.#slot
+          : SHOWN[(SHOWN.findIndex((slot) => slot === this.#slot) + 1) % SHOWN.length]!,
+      );
+    this.#trial.beat(this.#clock);
+    const scene = this.#trial.session.frame(this.#clock);
+    if (!scene) return this.#slot;
+    const [mine, foe] = scene.heroes;
+    this.#at = chase(this.#at, ((mine?.x ?? 0) + (foe?.x ?? 0)) / 2, 3, secs);
+    stage.play(scene, secs, {
+      x: this.#at,
+      y: 1.4,
+      z: 0,
+      pitch: 0.46,
+      turn: 0,
+      ...framing(space, FIELD, FOV),
+    });
+    return this.#slot;
   }
 }
