@@ -19,9 +19,9 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { Color, DoubleSide, Mesh, MeshBasicNodeMaterial, Vector4 } from "three/webgpu";
-import type { BufferGeometry, Object3D } from "three/webgpu";
-import { CAMPS, f1, f3, lit, paints, sprayed } from "#/gloss/index.ts";
+import { Color, Mesh, Vector4 } from "three/webgpu";
+import type { BufferGeometry, MeshBasicNodeMaterial, Object3D } from "three/webgpu";
+import { CAMPS, f1, f3, lit, paints, seen, sprayed } from "#/gloss/index.ts";
 import type { Side } from "#/rules/index.ts";
 
 export class Tone {
@@ -87,8 +87,7 @@ function made(): MeshBasicNodeMaterial {
     const flatly = dir.mul(out).add(across.mul(w));
     return vec3(flatly.x, up, flatly.y);
   })();
-  const material = new MeshBasicNodeMaterial();
-  material.positionNode = Fn(() => {
+  const bentPosition = Fn(() => {
     const u = dot(rest.xz, dir);
     const w = dot(rest.xz, across);
     const out = float(1)
@@ -109,19 +108,20 @@ function made(): MeshBasicNodeMaterial {
   const cloud = sprayed(0.26);
   const spread = cloud.g.mul(0.6).add(cloud.r.mul(0.4));
   const cooked = smoothstep(spread.sub(0.3), spread.add(0.3), tone.x.mul(1.6).sub(0.3));
-  const burnt = smoothstep(0, 0.26, tone.y.mul(0.8).sub(spread.mul(0.92))).mul(
-    float(1).sub(coat.dyed.mul(0.6)),
-  );
+  const spoilt = tone.y.mul(0.4).add(0.29);
+  const burnt = smoothstep(spread.sub(0.1), spread.add(0.12), spoilt)
+    .mul(smoothstep(0, 0.1, tone.y))
+    .mul(float(1).sub(coat.dyed.mul(0.6)));
   const meat = mix(mix(coat.raw, coat.done, cooked), band, coat.dyed);
   const gloss = mix(float(0.62), float(1.15), cooked).mul(float(1).sub(burnt.mul(0.75)));
   const light = lit({
-    tint: f3(mix(meat, vec3(0.05, 0.027, 0.015), burnt.mul(0.74))),
+    tint: f3(mix(meat, vec3(0.056, 0.043, 0.032), burnt.mul(0.76))),
     normal,
     shine: f1(coat.shine.mul(mix(gloss, float(1), coat.dyed))),
     blur: f1(mix(3, 0.3, coat.shine.mul(3).clamp(0, 1))),
   });
-  material.colorNode = mix(light, vec3(1, 0.98, 0.9), tone.z.mul(0.8));
-  material.side = DoubleSide;
+  const material = seen(f3(mix(light, vec3(1, 0.98, 0.9), tone.z.mul(0.8))));
+  material.positionNode = bentPosition;
   return material;
 }
 

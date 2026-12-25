@@ -1,12 +1,7 @@
-import {
-  DataTexture,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  RepeatWrapping,
-  RGBAFormat,
-  UnsignedByteType,
-} from "three/webgpu";
+import { RepeatWrapping } from "three/webgpu";
+import type { DataTexture } from "three/webgpu";
 import { diceOf } from "#/rules/index.ts";
+import { mapOf } from "./picture.ts";
 
 const GRAIN = 256;
 const BEADS = 512;
@@ -76,16 +71,11 @@ function stamp(
       }
 }
 
-function mapOf(data: Uint8Array, size: number): DataTexture {
-  const texture = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 4;
-  texture.needsUpdate = true;
-  return texture;
+function woven(data: Uint8Array, size: number): DataTexture {
+  const map = mapOf(data, size);
+  map.wrapS = RepeatWrapping;
+  map.wrapT = RepeatWrapping;
+  return map;
 }
 
 function grainMade(): DataTexture {
@@ -106,7 +96,7 @@ function grainMade(): DataTexture {
   stamp(GRAIN, scatter(GRAIN, 43, 90, 1.5, 1.5), (at, dx, dy) => {
     if (dx * dx + dy * dy < 0.7) data[at * 4 + 3] = 190 + dice.next() * 65;
   });
-  return mapOf(data, GRAIN);
+  return woven(data, GRAIN);
 }
 
 function beadsMade(): DataTexture {
@@ -120,7 +110,7 @@ function beadsMade(): DataTexture {
     data[at * 4 + 2] = Math.min(1, ((1 - out) * bead.r) / 6) * 255;
     data[at * 4 + 3] = bead.tone * 255;
   });
-  return mapOf(data, BEADS);
+  return woven(data, BEADS);
 }
 
 let grain: DataTexture | undefined;

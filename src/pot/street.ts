@@ -14,8 +14,8 @@ import {
   smoothstep,
   vec3,
 } from "three/tsl";
-import { DoubleSide, Mesh, MeshBasicNodeMaterial, PlaneGeometry } from "three/webgpu";
-import { f1, f3, FIXTURE, paintOf, ROOM } from "#/gloss/index.ts";
+import { Mesh, PlaneGeometry } from "three/webgpu";
+import { f1, f3, FIXTURE, lampPower, paintOf, seen, TUBE } from "#/gloss/index.ts";
 import type { F1, F3 } from "#/gloss/index.ts";
 import { block, geometryOf, joined, lathe, placed, plain, strand } from "#/mold/index.ts";
 import type { Cast } from "#/mold/index.ts";
@@ -32,7 +32,7 @@ const ACROSS = 780;
 const THICK = 5;
 
 const GLOWS: readonly Glow[] = [
-  { at: [0, 46, 60], paint: paintOf(0xfff3d8), reach: 330 },
+  { at: [0, 46, 60], paint: paintOf(0xfff3d8), reach: 330, lamp: true },
   { at: [-300, 210, 420], paint: paintOf(0xffe9c0), reach: 560 },
   { at: [268, -10, 690], paint: paintOf(0xe8f2de), reach: 210 },
 ];
@@ -207,17 +207,15 @@ export function pane(): Mesh {
   const gleam = select(
     cameraPosition.z.greaterThan(z),
     bar(98).max(bar(103.4)),
-    tubesInside(spot, back),
+    tubesInside(spot, back).mul(lampPower),
   );
   const graze = pow(float(1).sub(abs(ray.z)), 3)
     .mul(0.5)
     .add(0.13);
-  const material = new MeshBasicNodeMaterial();
-  material.colorNode = ROOM.tube;
-  material.opacityNode = f1(gleam).mul(graze).clamp(0, 1);
+  const material = seen(f3(TUBE));
+  material.opacityNode = f1(gleam).mul(graze).clamp(0, 1).sqrt();
   material.transparent = true;
   material.depthWrite = false;
-  material.side = DoubleSide;
   const mesh = new Mesh(shape, material);
   mesh.renderOrder = 40;
   return mesh;

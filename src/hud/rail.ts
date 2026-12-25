@@ -1,21 +1,8 @@
-import {
-  Faces,
-  label,
-  make,
-  mark,
-  minutes,
-  sign,
-  wear,
-  write,
-  yen,
-  drawing,
-} from "#/paper/index.ts";
+import { Faces, label, make, mark, minutes, sign, wear, write, yen } from "#/paper/index.ts";
 import type { Sign } from "#/paper/index.ts";
 import type { Scene } from "#/play/index.ts";
 import { AKA, doneOf, DONENESS, MARK, PRICE, rival } from "#/rules/index.ts";
 import type { HeroState, Side } from "#/rules/index.ts";
-
-const WAVE = '<path d="M0 0H9C19 9 1 21 11 30H0Z"/>';
 
 class Tag {
   readonly root = make("div", "tag");
@@ -73,7 +60,7 @@ export class Rail {
   readonly #own = make("div", "crew crew-own");
   readonly #foe = make("div", "crew crew-foe");
   readonly #tags = new Map<number, Tag>();
-  readonly #pour = make("i", "pot-pour", drawing("0 0 20 30", "pot-wave", WAVE));
+  readonly #pour = make("i", "pot-pour");
   readonly #ours = make("b", "kills");
   readonly #theirs = make("b", "kills");
   readonly #share = make("span", "pot-share");
@@ -83,8 +70,6 @@ export class Rail {
 
   constructor(faces: Faces) {
     this.#faces = faces;
-    for (const wave of this.#pour.querySelectorAll("svg"))
-      wave.setAttribute("preserveAspectRatio", "none");
     this.#queue.append(...Object.values(this.#next).map(({ root }) => root));
     this.root.append(
       this.#own,

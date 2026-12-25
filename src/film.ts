@@ -6,8 +6,8 @@ import { Hud } from "#/hud/index.ts";
 import { Faces } from "#/paper/index.ts";
 import { Tableau } from "#/play/index.ts";
 import type { Pose, Scene } from "#/play/index.ts";
-import { Broadcast, EyeTrack, Rehearsal, trialOf } from "#/reel/index.ts";
-import type { Caption, Cut, Drama, Match, Shown, Track } from "#/reel/index.ts";
+import { Broadcast, EyeTrack, glowAt, Rehearsal, trialOf } from "#/reel/index.ts";
+import type { Caption, Cut, Drama, Glow, Match, Shown, Track } from "#/reel/index.ts";
 import { Captions } from "#/reel/index.page.ts";
 import { AKA, POT, TICKS } from "#/rules/index.ts";
 import type { HeroId, MobState, Side, Slot } from "#/rules/index.ts";
@@ -34,6 +34,7 @@ interface Still extends Frame {
   shot: Shot;
   poses: readonly Pose[];
   mobs?: MobState[];
+  lamp?: number;
 }
 
 class Screen {
@@ -65,16 +66,22 @@ class Screen {
   }
 }
 
+interface Dressing {
+  captions: Captions;
+  lamp: readonly Glow[];
+  from: number;
+}
+
 class Film {
   readonly #screens: readonly Screen[];
-  readonly #captions: Captions | undefined;
+  readonly #dressing: Dressing | undefined;
   #now = 0;
   #rolled: number;
 
-  constructor(screens: readonly Screen[], captions?: Captions, from = 0) {
+  constructor(screens: readonly Screen[], dressing?: Dressing) {
     this.#screens = screens;
-    this.#captions = captions;
-    this.#rolled = from;
+    this.#dressing = dressing;
+    this.#rolled = dressing?.from ?? 0;
   }
 
   #turn(span: number): void {
@@ -87,8 +94,12 @@ class Film {
   }
 
   #show(): void {
-    for (const { stage } of this.#screens) stage.show();
-    this.#captions?.draw(this.#rolled);
+    const light = glowAt(this.#dressing?.lamp ?? [], this.#rolled);
+    for (const { stage } of this.#screens) {
+      stage.lamp(light);
+      stage.show();
+    }
+    this.#dressing?.captions.draw(this.#rolled, light);
   }
 
   seek(tick: number): void {
@@ -193,6 +204,7 @@ function cleared(): HTMLElement {
 async function openStill(plan: Still): Promise<void> {
   cleared();
   const stage = await dressed(document.createElement("div"), plan, AKA);
+  stage.lamp(plan.lamp ?? 1);
   const tableau = new Tableau();
   for (let tick = 1; tick <= 40; tick++)
     stage.play(tableau.at(tick, plan.poses, plan.mobs), 1 / TICKS, plan.shot);
@@ -225,10 +237,11 @@ async function openTrial(take: Take & { trial: readonly [HeroId, Slot] }): Promi
 interface Cutting {
   takes: readonly (Take & ({ drama: Drama } | { match: Match }))[];
   captions: readonly Caption[];
+  lamp: readonly Glow[];
   from: number;
 }
 
-async function openCut({ takes, captions, from }: Cutting): Promise<void> {
+async function openCut({ takes, captions, lamp, from }: Cutting): Promise<void> {
   const app = cleared();
   const screens = [];
   for (const take of takes)
@@ -239,7 +252,7 @@ async function openCut({ takes, captions, from }: Cutting): Promise<void> {
   app.classList.toggle("tags", takes[0]?.hud === "tags");
   const layer = new Captions(captions);
   app.append(layer.root);
-  window.film = new Film(screens, layer, from);
+  window.film = new Film(screens, { captions: layer, lamp, from });
 }
 
 declare global {

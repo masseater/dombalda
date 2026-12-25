@@ -62,6 +62,9 @@ export class Seat {
     await this.#run(() => {
       location.href = "about:blank";
     }, undefined);
+    await this.#wait("席を立てない", 30, async () =>
+      this.#run(() => location.href === "about:blank", undefined),
+    );
   }
 
   async reload(): Promise<void> {
@@ -79,6 +82,17 @@ export class Seat {
       const names = [...document.querySelectorAll<HTMLElement>("button b, button")];
       names.find((each) => each.textContent.trim() === name)!.click();
     }, words);
+  }
+
+  async write(selector: string, words: string): Promise<void> {
+    await this.#run(
+      ([where, text]) => {
+        const field = document.querySelector<HTMLInputElement>(where)!;
+        field.value = text;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      },
+      [selector, words] as const,
+    );
   }
 
   async sees(selector: string, secs: number): Promise<void> {

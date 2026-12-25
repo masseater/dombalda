@@ -43,9 +43,10 @@ export class Fallen {
       ? undefined
       : (scene.heroes.find((hero) => hero.id === this.#killer) ?? blamed[0]?.hero);
     const thing = caught ? "hashi" : killer ? undefined : blamed[0]?.sign;
-    mark(this.root, "faceless", !killer);
+    mark(this.root, "faceless", thing !== undefined);
     this.#thing.replaceChildren(...(thing ? [sign(thing)] : []));
-    if (killer) this.#faces.show(this.#culprit, killer.hero, killer.side);
+    const shown = killer ?? me;
+    this.#faces.show(this.#culprit, shown.hero, shown.side);
     write(
       this.#title,
       caught ? "箸" : killer ? kitOf(killer.hero).name : (blamed[0]?.what ?? "煮くずれ"),

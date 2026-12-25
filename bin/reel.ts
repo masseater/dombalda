@@ -75,7 +75,12 @@ async function setUp(page: Page, cut: Cut, pace: Pace): Promise<void> {
       await reel.film.settled();
     },
     [
-      { takes: takesOf(cut), captions: cut.captions ?? [], from: cut.from },
+      {
+        takes: takesOf(cut),
+        captions: cut.captions ?? [],
+        lamp: cut.lamp ?? [],
+        from: cut.from,
+      },
       pace.opening(cut.from, cut.land),
     ] as const,
   );

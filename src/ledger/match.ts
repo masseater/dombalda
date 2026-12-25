@@ -39,6 +39,7 @@ export interface SeatRecord extends Gait {
 
 export interface MatchRecord {
   seed: number;
+  crew: Side;
   winner: World["flow"]["winner"];
   secs: number;
   timeUp: boolean;
@@ -121,7 +122,7 @@ class Watch {
     if (cue.kind === "hashi" && cue.stage === "seek") this.deeds[cue.prey]!.hunted += 1;
     if (cue.kind === "hashi" && cue.stage === "snap" && cue.prey < world.heroes.length) {
       this.picks += 1;
-      this.deeds[cue.prey]!.caught += 1;
+      for (const hero of world.heroes) if (hero.grabbed) this.deeds[hero.id]!.caught += 1;
     }
     if (cue.kind === "release" && cue.act === "ult") {
       this.deeds[cue.by]!.ults += 1;
@@ -188,6 +189,7 @@ export function playOut(card: Card): MatchRecord {
   const won = flow.winner === "aka" ? 1 : flow.winner === "shiro" ? -1 : 0;
   return {
     seed: card.seed,
+    crew: card.crew,
     winner: flow.winner,
     secs: Math.round(flow.clock),
     timeUp: world.posts.every((post) => post.post !== "core" || post.hp > 0),

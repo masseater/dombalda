@@ -13,13 +13,15 @@ import {
   pow,
   reflect,
   smoothstep,
+  sRGBTransferOETF,
   texture,
   vec2,
   vec3,
 } from "three/tsl";
 import { DoubleSide, MeshBasicNodeMaterial } from "three/webgpu";
+import type { Side } from "three/webgpu";
 import { grainMap } from "./grain.ts";
-import { lampward, nearby, ROOM } from "./lamps.ts";
+import { lamped, lampward, nearby, ROOM } from "./lamps.ts";
 import { f1, f2, f3, f4 } from "./nodes.ts";
 import type { F1, F3, F4 } from "./nodes.ts";
 import type { Paint } from "./palette.ts";
@@ -85,9 +87,9 @@ export function lit(look: Look): F3 {
     1,
     smoothstep(0.2, 0.9, normal.y),
   );
-  const body = mix(deep, tint, lamp).mul(sunk);
+  const body = lamped(f3(mix(deep, tint, lamp).mul(sunk)), f1(normal.z));
   const under = float(0.5).sub(normal.y.mul(0.5));
-  const bounce = soup
+  const bounce = lamped(soup, f1(float(0)))
     .mul(tint)
     .mul(under)
     .mul(float(1).sub(smoothstep(0, 3.4, high)))
@@ -95,17 +97,30 @@ export function lit(look: Look): F3 {
   const fresnel = pow(float(1).sub(facing), 5).mul(0.9).add(0.06);
   const ray = f3(reflect(eye.negate(), normal));
   const gleam = nearby(f3(positionWorld), ray, look.blur ?? f1(float(0.3)));
-  const room = mix(soup.mul(0.5), ROOM.ceiling, smoothstep(-0.15, 0.25, ray.y));
+  const room = mix(
+    lamped(soup, f1(float(0))).mul(0.5),
+    ROOM.ceiling,
+    smoothstep(-0.15, 0.25, ray.y),
+  );
   const wet = f1(gleam.mul(shine).mul(fresnel.mul(3.2).add(0.42)).clamp(0, 1));
   return f3(mix(body.add(bounce).add(room.mul(fresnel).mul(shine.min(1.2))), ROOM.tube, wet));
 }
 
+export function seen(color: F3, side: Side = DoubleSide): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial();
+  material.colorNode = f3(sRGBTransferOETF(color.max(0)));
+  material.side = side;
+  return material;
+}
+
+const coats = new Map<number, MeshBasicNodeMaterial>();
+
 export function coated(blur = 0.3): MeshBasicNodeMaterial {
   const { raw, shine } = paints();
-  const material = new MeshBasicNodeMaterial();
-  material.colorNode = lit({ tint: raw, shine: f1(abs(shine)), blur: f1(float(blur)) });
-  material.side = DoubleSide;
-  return material;
+  const coat =
+    coats.get(blur) ?? seen(lit({ tint: raw, shine: f1(abs(shine)), blur: f1(float(blur)) }));
+  coats.set(blur, coat);
+  return coat;
 }
 
 export function flat(color: Paint): F3 {

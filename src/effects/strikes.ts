@@ -1,11 +1,11 @@
 import { clamp, TAU } from "#/math.ts";
-import { graded, joined, placed, RESIN, sheet, skin } from "#/mold/index.ts";
+import { cotton, graded, joined, placed, RESIN, sheet, skin } from "#/mold/index.ts";
 import type { Cast } from "#/mold/index.ts";
 import type { HeroState } from "#/rules/index.ts";
 import { held } from "./prop.ts";
 import type { Play, Prop } from "./prop.ts";
 import type { Effect, Workshop } from "./repertoire.ts";
-import { around, cotton, crest, crowns, spray } from "./sculpts.ts";
+import { around, crest, crowns, spray } from "./sculpts.ts";
 
 const shaved = (from: number, to: number, thick: number, rise: number, droop: number): Cast =>
   spray(17, {
@@ -89,26 +89,29 @@ export class Strikes {
     this.#crowns = prop(26, 13, crowns(7));
     this.#surges = prop(8, 13, crowns(11, 17));
     this.#tsuma = prop(16, 15, [
-      shaved(0.05, 0.62, 0.085, 0.42, 0),
-      shaved(0.2, 1, 0.07, 0.4, 0.05),
-      shaved(0.55, 1.18, 0.05, 0.3, 0.3),
+      () => shaved(0.05, 0.62, 0.085, 0.42, 0),
+      () => shaved(0.2, 1, 0.07, 0.4, 0.05),
+      () => shaved(0.55, 1.18, 0.05, 0.3, 0.3),
     ]);
-    this.#leaves = prop(10, 13, [shiso(0.6), shiso(1), shiso(1.05)]);
-    this.#bulge = prop(6, 6, [bulge(0), bulge(1)]);
+    this.#leaves = prop(10, 13, [() => shiso(0.6), () => shiso(1), () => shiso(1.05)]);
+    this.#bulge = prop(6, 6, [() => bulge(0), () => bulge(1)]);
     this.#steam = prop(6, 9, [
-      around(6, (at, turn) =>
-        placed(cotton(0.32, at), { at: [Math.cos(turn) * 0.5, 0.1, Math.sin(turn) * 0.5] }),
-      ),
-      around(8, (at, turn) =>
-        placed(cotton(0.3, at + 9), {
-          at: [Math.cos(turn) * 0.86, 0.3 + (at % 2) * 0.2, Math.sin(turn) * 0.86],
-        }),
-      ),
-      around(8, (at, turn) =>
-        placed(cotton(0.22, at + 9), {
-          at: [Math.cos(turn) * 1.06, 0.7 + (at % 2) * 0.24, Math.sin(turn) * 1.06],
-        }),
-      ),
+      () =>
+        around(6, (at, turn) =>
+          placed(cotton(0.32, at), { at: [Math.cos(turn) * 0.5, 0.1, Math.sin(turn) * 0.5] }),
+        ),
+      () =>
+        around(8, (at, turn) =>
+          placed(cotton(0.3, at + 9), {
+            at: [Math.cos(turn) * 0.86, 0.3 + (at % 2) * 0.2, Math.sin(turn) * 0.86],
+          }),
+        ),
+      () =>
+        around(8, (at, turn) =>
+          placed(cotton(0.22, at + 9), {
+            at: [Math.cos(turn) * 1.06, 0.7 + (at % 2) * 0.24, Math.sin(turn) * 1.06],
+          }),
+        ),
     ]);
     this.crown = {
       secs: this.#crowns.secs,

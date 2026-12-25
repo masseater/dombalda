@@ -14,9 +14,9 @@ import {
   vec2,
   vec3,
 } from "three/tsl";
-import { InstancedMesh, MeshBasicNodeMaterial, SphereGeometry } from "three/webgpu";
+import { FrontSide, InstancedMesh, SphereGeometry } from "three/webgpu";
 import { Stance } from "#/flock/index.ts";
-import { f1, f3, grainMap, overhead, ROOM } from "#/gloss/index.ts";
+import { f1, f3, grainMap, overhead, ROOM, seen } from "#/gloss/index.ts";
 import { kitOf } from "#/heroes/index.ts";
 import { clamp, mix, TAU } from "#/math.ts";
 import { graded, joined, lathe, placed, plain, skin, strand } from "#/mold/index.ts";
@@ -165,7 +165,6 @@ function gusts(): Cast {
 }
 
 function wrap(): InstancedMesh {
-  const material = new MeshBasicNodeMaterial();
   const grain = grainMap();
   const at = positionGeometry.mul(1.7);
   const crease = texture(grain, vec2(at.x.add(at.z.mul(0.6)), at.y.add(at.z.mul(0.3))).mul(0.42));
@@ -176,7 +175,7 @@ function wrap(): InstancedMesh {
   const gleam = overhead(f3(positionWorld), f3(reflect(eye.negate(), normal)), f1(float(0.8)));
   const rim = pow(float(1).sub(dot(f3(normalWorld), eye).abs()), 3);
   const fold = smoothstep(0.035, 0, crease.b.sub(0.5).abs()).mul(0.22);
-  material.colorNode = blend(ROOM.ceiling.mul(2.4), ROOM.tube, gleam.max(fold));
+  const material = seen(f3(blend(ROOM.ceiling.mul(2.4), ROOM.tube, gleam.max(fold))), FrontSide);
   material.opacityNode = gleam.mul(0.85).add(rim.mul(0.5)).add(fold).add(0.05).clamp(0, 0.92);
   material.transparent = true;
   material.depthWrite = false;
@@ -195,12 +194,16 @@ export class Ailments {
 
   constructor({ prop }: Workshop) {
     this.#props = {
-      dizzy: prop(6, 1, [dizzy()]),
-      kelp: prop(6, 1, [kelp()]),
-      chili: prop(6, 7, [chilies(0), chilies(1)]),
-      starch: prop(6, 1, [starch()]),
-      gusts: prop(6, 1, [gusts()]),
+      dizzy: prop(6, 1, [() => dizzy()]),
+      kelp: prop(6, 1, [() => kelp()]),
+      chili: prop(6, 7, [() => chilies(0), () => chilies(1)]),
+      starch: prop(6, 1, [() => starch()]),
+      gusts: prop(6, 1, [() => gusts()]),
     };
+  }
+
+  renew(): void {
+    this.#wrapped.clear();
   }
 
   begin(): void {

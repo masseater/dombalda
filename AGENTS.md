@@ -47,7 +47,7 @@
 | ヒーローと AI | `src/heroes`、`src/sim/verbs.ts`、`src/brains`、`src/ledger`、`bin/bout.ts`、数値（`src/rules/tuning.ts`、`arena.ts`）                                                                                                     |
 | 画            | `src/gloss`、`src/mold`、`src/flock`、`src/broth`、`src/figures`、`src/pot`、`src/effects`、`src/stage`                                                                                                                    |
 | 操作と画面    | `src/controls`、`src/hud`、`src/menus`、`src/paper`、`src/shop`、`src/match`、`src/main.*`、`index.html`、`public`                                                                                                         |
-| 音            | `src/score`、`src/studio`、`src/pressing`、`src/hearing`、`src/sound`、`src/listen.ts`、`listen.html`、`bin/sound.ts`、`bin/listen.ts`                                                                                     |
+| 音            | `src/score`、`src/studio`、`src/foley`、`src/pressing`、`src/hearing`、`src/sound`、`src/listen.ts`、`listen.html`、`bin/sound.ts`、`bin/listen.ts`                                                                        |
 | ディレクター  | 契約、`src/darkroom`、`src/reel`、`src/film.ts`、`film.html`、`bin/shoot.ts`、`bin/visit.ts`、`bin/play.ts`、`bin/gauge.ts`、`bin/reel.ts`、`bin/scout.ts`、`bin/lab.ts`、`AGENTS.md`、`.github`、ルートの設定、トレーラー |
 
 契約は、`src/rules` の `names`・`state`・`cues`・`intent`・`kit`、`src/net/room.ts`、`src/play` の `Host` と `Scene`、`Stage` と `Sound` の公開メソッドを指す。項目を足すのは、必要な領域が自分の PR で行ってよい。名前の変更と削除は、先にディレクターへ伝える。
@@ -73,7 +73,7 @@
 - `node bin/gauge.ts --secs 20` は、試合の続きを画面の更新を待たずに描き、1 枚にかかる時間、描く回数、三角形の数を測る。`--webgl` で WebGL2、`--throttle 4` で遅い端末のまね。
 - `node bin/reel.ts --only hero --size 640x360 --fps 24` は、予告編の場面（`src/reel/storyboard.ts`）を動画に書き出す。`--still 4` で 4 枚おきの静止画だけにし、全場面がそろったら `--song 曲.wav` でつなぐ。
 - `node bin/scout.ts --count 40 --kinds lift,brawl` は、CPU どうしの試合を回し、箸が吊る、必殺技が何体にも当たる、続けて倒れる、といった見どころを、`shoot` にそのまま渡せる形で並べる。
-- `node bin/bout.ts --count 200` は AI 同士の試合を回し、勝率と時間と逆転を数える。
+- `node bin/bout.ts --count 200` は AI 同士の試合を回し、勝率と時間と逆転を数える。`--deals "keen/plain:400 novice,mate,mate/easy:640"` は、段ちがいの対戦と初めての人の台本を、まとめて測る。
 - `node bin/guests.ts --lag 80 --loss 3` は画面なしの客 3 人で、遅延と取りこぼしのある回線の試合を早回しし、予測のずれと切断からの復帰を測る。
 - `node bin/pair.ts` は、本物のブラウザ 2〜3 つを手元の中継でつなぎ、1 人の読み直し、同時の開始と途中参加、主の離脱から決着まで（`--only alone,start,late`）を通す。
 - `node bin/lab.ts --parts 8 -- 命令` は、push 済みの今のコミットを GitHub の機械で動かし、`out` に置いた物を下ろす。`--machine macos-26` には、本物の GPU、Safari、iPhone のシミュレーターがある。命令の中の `$PART` が 0 からの番号になる。

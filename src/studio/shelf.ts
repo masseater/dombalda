@@ -155,14 +155,6 @@ export const JARS = {
     url: "https://cdn.freesound.org/previews/389/389172_7268131-hq.ogg",
     sha256: "4bdd69daa309e6f6ddcfa760730b17002f5b3a354fc8dd925993a636bbf60440",
   },
-  pot: {
-    title: "open close metal pot.wav",
-    by: "toddcircle",
-    terms: "CC0 1.0",
-    page: "https://freesound.org/s/443893/",
-    url: "https://cdn.freesound.org/previews/443/443893_9133009-hq.ogg",
-    sha256: "ae68b5224ef07a995ec72e14975f3450e35032c38af73436c6c382fdefb1c280",
-  },
   plate: {
     title: "place glass object.wav",
     by: "milpower",
@@ -202,14 +194,6 @@ export const JARS = {
     page: "https://freesound.org/s/482704/",
     url: "https://cdn.freesound.org/previews/482/482704_9573783-hq.ogg",
     sha256: "4dba0bd319df7e4978ef2a2b676c51cdb79855960798aa64e678f7bc14f370c5",
-  },
-  iyoo: {
-    title: "kabuki.wav",
-    by: "Kloudkicker1",
-    terms: "CC0 1.0",
-    page: "https://freesound.org/s/234907/",
-    url: "https://cdn.freesound.org/previews/234/234907_4247372-hq.ogg",
-    sha256: "0e2cc6a1f68ae7450744fffbbf4a68f64345aa2cdff07a1763e7567b72a86e11",
   },
   counterBell: {
     title: "Reception Bell",

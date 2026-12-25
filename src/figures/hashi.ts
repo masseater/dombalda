@@ -1,4 +1,5 @@
 import { Group, Mesh, Vector3 } from "three/webgpu";
+import type { BufferGeometry } from "three/webgpu";
 import { chase, clamp, ease, mix } from "#/math.ts";
 import type { Shade } from "#/broth/index.ts";
 import { coated, mixPaint, paintOf } from "#/gloss/index.ts";
@@ -17,7 +18,7 @@ const POISED = 12;
 const SHUT = 0.75;
 const CLICK = 0.62;
 
-function stick(): Mesh {
+function stick(): BufferGeometry {
   const lacquer = paintOf(0xc22c1a);
   const black = paintOf(0x2a1a14);
   const gold = paintOf(0xe8b64c);
@@ -33,7 +34,7 @@ function stick(): Mesh {
     20,
     222,
   );
-  return new Mesh(geometryOf(cast), coated(0.2));
+  return geometryOf(cast);
 }
 
 export function hoisted({ hashi, hashiSince }: FlowState): number {
@@ -62,7 +63,7 @@ function parted({ hashi, hashiSince }: FlowState): number {
 
 export class Hashi {
   readonly root = new Group();
-  readonly #sticks = [stick(), stick()] as const;
+  readonly #sticks: readonly Mesh[];
   readonly #turn: () => number;
   #high = AWAY;
   #open = 3;
@@ -72,6 +73,8 @@ export class Hashi {
 
   constructor(turn: () => number) {
     this.#turn = turn;
+    const shape = stick();
+    this.#sticks = [0, 1].map(() => new Mesh(shape, coated(0.2)));
     this.root.add(...this.#sticks);
     this.root.visible = false;
   }
@@ -98,6 +101,12 @@ export class Hashi {
         dark: low * 0.62,
       };
     });
+  }
+
+  renew(): void {
+    this.#high = AWAY;
+    this.#open = 3;
+    this.root.visible = false;
   }
 
   draw(flow: FlowState, secs: number): void {

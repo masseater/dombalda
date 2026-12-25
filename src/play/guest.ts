@@ -97,6 +97,7 @@ export class Guest implements Host, Visitor {
       return () => {
         if (!card.seats[card.you]) return;
         this.#card = card;
+        if (card.stage === "gather") this.#shown = undefined;
         this.#toRoom(card);
       };
     }

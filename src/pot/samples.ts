@@ -1,8 +1,10 @@
+import { Mesh } from "three/webgpu";
 import { clamp, mix } from "#/math.ts";
-import { mixPaint, paintOf } from "#/gloss/index.ts";
+import { coated, mixPaint, paintOf } from "#/gloss/index.ts";
 import {
   ball,
   block,
+  geometryOf,
   joined,
   kneaded,
   lathe,
@@ -533,11 +535,13 @@ const LAID: readonly Laid[] = [
 const NAMED = "紅白鍋";
 export const TAG_WORDS = NAMED + LAID.flatMap(({ sign }) => sign?.[0] ?? "").join("");
 
-export function samples(shelf: number, side: 1 | -1): Cast {
-  return joined(
-    LAID.filter(({ x }) => x * side > 0).map(({ cast, x, z, turn }) =>
-      placed(cast(), { at: [x, shelf, z], turn: [0, turn, 0], size: SCALE }),
-    ),
+export function samples(shelf: number): Mesh[] {
+  return LAID.map(
+    ({ cast, x, z, turn }) =>
+      new Mesh(
+        geometryOf(placed(cast(), { at: [x, shelf, z], turn: [0, turn, 0], size: SCALE })),
+        coated(),
+      ),
   );
 }
 

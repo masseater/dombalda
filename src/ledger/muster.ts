@@ -11,6 +11,7 @@ export interface Turnout {
   melee: number;
   brawls: Cause[];
   finale: boolean;
+  opening: number;
   routs: number;
   poured: number[];
   broken: number[];
@@ -49,6 +50,7 @@ export class Muster {
     melee: 0,
     brawls: [],
     finale: false,
+    opening: 0,
     routs: 0,
     poured: [],
     broken: [],
@@ -73,7 +75,10 @@ export class Muster {
         const post = world.posts.find((each) => each.id === cue.to)!;
         turnout.broken.push(around(world, post.x, post.z, NEAR).reduce((a, b) => a + b, 0));
       }
-      if (cue.kind === "phase" && cue.phase === "shime") this.#shimeAt = world.flow.clock;
+      if (cue.kind === "phase" && cue.phase === "shime") {
+        this.#shimeAt = world.flow.clock;
+        turnout.opening = around(world, 0, 0, NEAR).reduce((a, b) => a + b, 0);
+      }
     }
     if (world.tick % TICKS === 0 && world.flow.phase !== "ready") this.#count(world);
   }

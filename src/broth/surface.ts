@@ -21,8 +21,8 @@ import {
   vec2,
   vec3,
 } from "three/tsl";
-import { CircleGeometry, Mesh, MeshBasicNodeMaterial } from "three/webgpu";
-import type { DataTexture } from "three/webgpu";
+import { CircleGeometry, FrontSide, Mesh } from "three/webgpu";
+import type { DataTexture, MeshBasicNodeMaterial } from "three/webgpu";
 import {
   beadMap,
   f1,
@@ -31,10 +31,12 @@ import {
   f4,
   flat,
   grainMap,
+  lamped,
   overhead,
   PALETTE,
   paintOf,
   ROOM,
+  seen,
   SHORE,
   SOUP_LAYERS,
   SOUP_SIDE,
@@ -43,7 +45,7 @@ import {
   STEEP,
   sunkMap,
 } from "#/gloss/index.ts";
-import type { F1, F2, F4 } from "#/gloss/index.ts";
+import type { F1, F2, F4, Patch } from "#/gloss/index.ts";
 import type { Arena, Side } from "#/rules/index.ts";
 import { Waves } from "./waves.ts";
 import type { Shade, Stirrer } from "./waves.ts";
@@ -89,6 +91,7 @@ interface Stir {
   stirrers: readonly Stirrer[];
   shades: readonly Shade[];
   shime: boolean;
+  view: Patch | undefined;
 }
 
 export class Broth {
@@ -96,7 +99,6 @@ export class Broth {
   readonly #waves: Waves;
   readonly #clock = uniform(0);
   readonly #boil = uniform(1);
-  #settled = false;
 
   constructor(arena: Arena) {
     this.#waves = new Waves(arena);
@@ -108,8 +110,7 @@ export class Broth {
     const grain = grainMap();
     const beads = beadMap();
     const clock = this.#clock;
-    const material = new MeshBasicNodeMaterial();
-    material.colorNode = Fn(() => {
+    const soupy = Fn(() => {
       const spot = f2(positionWorld.xz);
       const drift = vec2(clock.mul(0.004), clock.mul(-0.003));
       const broad = texture(grain, spot.mul(0.017).add(drift));
@@ -266,12 +267,14 @@ export class Broth {
       const light = f1(tilt.x.mul(0.2).sub(tilt.y.mul(0.85)).mul(0.8).add(1));
       const dusk = mix(vec3(0.34, 0.2, 0.1), vec3(1, 1, 1), shade);
       return mix(
-        soup.mul(light).mul(dusk).add(ROOM.ceiling.mul(fresnel).mul(0.8)),
+        lamped(f3(soup.mul(light).mul(dusk)), f1(float(0.3))).add(
+          ROOM.ceiling.mul(fresnel).mul(0.8),
+        ),
         ROOM.tube,
         gleam.mul(fresnel.mul(2.2).add(0.66)).mul(shade).clamp(0, 1),
       );
     })();
-    return material;
+    return seen(f3(soupy), FrontSide);
   }
 
   splash(x: number, z: number, size: number, power: number): void {
@@ -286,12 +289,15 @@ export class Broth {
     this.#waves.flood(x, z, side);
   }
 
-  update(clock: number, secs: number, { soup, stirrers, shades, shime }: Stir): void {
+  renew(): void {
+    this.#waves.renew();
+  }
+
+  update(clock: number, secs: number, stir: Stir): void {
+    const { soup, stirrers, shades, shime, view } = stir;
     this.#clock.value = clock;
     this.#boil.value = shime ? 1.8 : 1;
     this.#waves.follow(soup);
-    if (!this.#settled) this.#waves.settle();
-    this.#settled = true;
-    this.#waves.update(secs, stirrers, shades, shime ? 4 : 1);
+    this.#waves.update(secs, stirrers, shades, shime ? 4 : 1, view);
   }
 }

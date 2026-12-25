@@ -1,12 +1,13 @@
 import { Stance } from "#/flock/index.ts";
 import { clamp, mix, TAU } from "#/math.ts";
 import { kitOf } from "#/heroes/index.ts";
-import { joined, lathe, placed, strand, toasted, tube } from "#/mold/index.ts";
+import { cotton, joined, lathe, placed, strand, toasted, tube } from "#/mold/index.ts";
 import type { Cast, Coat, Point } from "#/mold/index.ts";
 import { held } from "./prop.ts";
 import { shifted } from "./repertoire.ts";
 import type { Effect, Repertoire, Workshop } from "./repertoire.ts";
-import { arc, around, cotton, crest, drips, knob, rolling } from "./sculpts.ts";
+import { arc, around, crest, drips, knob, rolling } from "./sculpts.ts";
+import type { Recipe } from "./sculpts.ts";
 
 const doughy = (at: Point, brown = 0.1): Coat => {
   const spot: Point = [at[0] * 5, at[1] * 5, at[2] * 5];
@@ -26,23 +27,24 @@ function sling(from: number, to: number, radius: number, thick: number, brown: n
   ]);
 }
 
-function slap(wide: number, way: 1 | -1): Cast[] {
+function slap(wide: number, way: 1 | -1): Recipe[] {
   const [from, to] = [-wide * way, wide * way];
   return [
-    sling(from, from * 0.1, 0.74, 0.18, 0.2),
-    sling(from, to, 0.82, 0.27, 0.3),
-    sling(from * 0.1, to, 0.88, 0.22, 0.3),
-    joined(
-      [0.2, 0.5, 0.8, 1].map((v, at) => {
-        const turn = mix(from, to, v);
-        return knob(
-          [Math.cos(turn) * 0.9, 0.06, Math.sin(turn) * 0.9],
-          0.06 + (at % 2) * 0.03,
-          doughy([v, 0, at], 0.2),
-          12,
-        );
-      }),
-    ),
+    () => sling(from, from * 0.1, 0.74, 0.18, 0.2),
+    () => sling(from, to, 0.82, 0.27, 0.3),
+    () => sling(from * 0.1, to, 0.88, 0.22, 0.3),
+    () =>
+      joined(
+        [0.2, 0.5, 0.8, 1].map((v, at) => {
+          const turn = mix(from, to, v);
+          return knob(
+            [Math.cos(turn) * 0.9, 0.06, Math.sin(turn) * 0.9],
+            0.06 + (at % 2) * 0.03,
+            doughy([v, 0, at], 0.2),
+            12,
+          );
+        }),
+      ),
   ];
 }
 
@@ -187,26 +189,37 @@ export function mochi({ prop, fling, splash, jolt }: Workshop): Repertoire {
     };
   })();
   const splat = prop(6, 13, [
-    joined([puddle(3, 0.16, 0.05), spikes(9, 0.5, 0.8, 0.34, 1)]),
-    joined([puddle(3, 0.1, 0.05), spikes(11, 0.72, 1, 0.6, 2)]),
-    joined([puddle(3, 0.09, 0.05), spikes(11, 0.8, 1.04, 0.36, 2)]),
-    puddle(3, 0.08, 0.05),
-    puddle(3, 0.05, 0.05),
+    () => joined([puddle(3, 0.16, 0.05), spikes(9, 0.5, 0.8, 0.34, 1)]),
+    () => joined([puddle(3, 0.1, 0.05), spikes(11, 0.72, 1, 0.6, 2)]),
+    () => joined([puddle(3, 0.09, 0.05), spikes(11, 0.8, 1.04, 0.36, 2)]),
+    () => puddle(3, 0.08, 0.05),
+    () => puddle(3, 0.05, 0.05),
   ]);
   const pool = prop(4, 5, [
-    joined([puddle(8, 0.1, 0), strings(0)]),
-    joined([puddle(8.3, 0.106, 0), strings(1.3)]),
-    joined([puddle(8.6, 0.1, 0), strings(2.6)]),
+    () => joined([puddle(8, 0.1, 0), strings(0)]),
+    () => joined([puddle(8.3, 0.106, 0), strings(1.3)]),
+    () => joined([puddle(8.6, 0.1, 0), strings(2.6)]),
   ]);
-  const cord = prop(6, 14, [rope(0), rope(2.2)]);
-  const hand = prop(6, 1, [fist()]);
-  const pull = prop(6, 12, [drawn(0.94), drawn(0.76), drawn(0.58), drawn(0.42)]);
-  const cloud = prop(4, 11, [steamed(0.1), steamed(0.55), steamed(0.85), steamed(1), steamed(1)]);
+  const cord = prop(6, 14, [() => rope(0), () => rope(2.2)]);
+  const hand = prop(6, 1, [() => fist()]);
+  const pull = prop(6, 12, [
+    () => drawn(0.94),
+    () => drawn(0.76),
+    () => drawn(0.58),
+    () => drawn(0.42),
+  ]);
+  const cloud = prop(4, 11, [
+    () => steamed(0.1),
+    () => steamed(0.55),
+    () => steamed(0.85),
+    () => steamed(1),
+    () => steamed(1),
+  ]);
   const star = prop(4, 13, [
-    spikes(14, 0.3, 0.7, 0.3, 4),
-    spikes(14, 0.5, 1, 0.42, 4),
-    spikes(14, 0.72, 1.02, 0.2, 4),
-    spikes(14, 0.84, 1.02, 0.06, 4),
+    () => spikes(14, 0.3, 0.7, 0.3, 4),
+    () => spikes(14, 0.5, 1, 0.42, 4),
+    () => spikes(14, 0.72, 1.02, 0.2, 4),
+    () => spikes(14, 0.84, 1.02, 0.06, 4),
   ]);
   const stance = new Stance();
   return {

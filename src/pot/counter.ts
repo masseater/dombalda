@@ -11,10 +11,24 @@ import {
   reflect,
   smoothstep,
 } from "three/tsl";
-import { DoubleSide, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from "three/webgpu";
-import type { Camera } from "three/webgpu";
+import { Group, Mesh, Vector3 } from "three/webgpu";
+import type { Camera, MeshBasicNodeMaterial, Object3D } from "three/webgpu";
 import { mix, TAU } from "#/math.ts";
-import { coated, f1, f3, FIXTURE, overhead, paints, ROOM } from "#/gloss/index.ts";
+import {
+  coated,
+  f1,
+  f3,
+  FIXTURE,
+  lamped,
+  lampPower,
+  overhead,
+  paints,
+  ROOM,
+  seen,
+  sightOf,
+  TUBE,
+} from "#/gloss/index.ts";
+import type { Patch } from "#/gloss/index.ts";
 import { block, geometryOf, joined, lathe, placed, plain, tube } from "#/mold/index.ts";
 import type { Cast, Point } from "#/mold/index.ts";
 import { inked, printed } from "./cards.ts";
@@ -28,7 +42,6 @@ const SHELF = -21;
 
 function polished(): MeshBasicNodeMaterial {
   const { raw } = paints();
-  const material = new MeshBasicNodeMaterial();
   const spot = f3(positionWorld);
   const eye = f3(normalize(cameraPosition.sub(spot)));
   const up = normalize(normalWorld);
@@ -41,13 +54,15 @@ function polished(): MeshBasicNodeMaterial {
     .mul(plank.mul(-0.66).add(1))
     .mul(blend(float(1), float(0.42), far))
     .mul(up.y.mul(0.34).add(0.66));
-  material.colorNode = blend(
-    base.add(ROOM.ceiling.mul(fresnel)),
-    ROOM.tube,
-    gleam.mul(fresnel.mul(2).add(0.34)).clamp(0, 1),
+  return seen(
+    f3(
+      blend(
+        lamped(f3(base), f1(up.z)).add(ROOM.ceiling.mul(fresnel)),
+        ROOM.tube,
+        gleam.mul(fresnel.mul(2).add(0.34)).clamp(0, 1),
+      ),
+    ),
   );
-  material.side = DoubleSide;
-  return material;
 }
 
 function board(hex: number, half: Point, at: Point, soft: number): Cast {
@@ -77,7 +92,7 @@ function stove(radius: number): Cast {
           [radius + 9, 1.2],
           [radius + 10, 0.1],
         ],
-        () => plain(0xa9a89e),
+        () => plain(0x666860),
         72,
         3,
       ),
@@ -173,8 +188,7 @@ function lights(): Group {
       { at: [x * 1.36, ceiling + 33, z] },
     ),
   ]);
-  const glowing = new MeshBasicNodeMaterial();
-  glowing.colorNode = ROOM.tube;
+  const glowing = seen(f3(TUBE.mul(lampPower.mul(0.95).add(0.05))));
   const group = new Group();
   group.add(new Mesh(geometryOf(tubes), glowing), new Mesh(geometryOf(cases), coated()));
   return group;
@@ -184,30 +198,50 @@ export async function written(): Promise<void> {
   await inked(MENU_WORDS + TAG_WORDS);
 }
 
+function indoors({ x, z }: Vector3, { left, right, top, bottom }: Patch): boolean {
+  return (
+    Math.min(x, left) > -PANE.wide &&
+    Math.max(x, right) < PANE.wide &&
+    Math.min(z, top) > -PANE.z &&
+    Math.max(z, bottom) < PANE.z
+  );
+}
+
 export class Counter {
   readonly root = new Group();
   readonly #lights = lights();
-  readonly #camera: Camera;
+  readonly #outside = new Group();
   readonly #ahead = new Vector3();
 
-  constructor(radius: number, camera: Camera) {
-    this.#camera = camera;
-    const material = coated();
-    const still = [joined([grate(radius), frame()]), samples(SHELF, 1), samples(SHELF, -1)];
-    this.root.add(
-      new Mesh(geometryOf(stove(radius)), polished()),
-      ...still.map((cast) => new Mesh(geometryOf(cast), material)),
-      this.#lights,
-      printed([...tags(SHELF), ...menu(), closed()]),
+  constructor(radius: number) {
+    this.#outside.add(
+      new Mesh(geometryOf(frame()), coated()),
+      printed([...menu(), closed()]),
       ...hall(),
       ...street(),
       pane(),
     );
+    this.root.add(
+      new Mesh(geometryOf(stove(radius)), polished()),
+      new Mesh(geometryOf(grate(radius)), coated()),
+      ...samples(SHELF),
+      printed(tags(SHELF)),
+      this.#outside,
+    );
+    this.root.traverse((each: Object3D) => {
+      each.matrixAutoUpdate = false;
+    });
+    this.root.add(this.#lights);
   }
 
-  draw(turn: number): void {
+  draw(camera: Camera, turn: number): void {
+    const { position } = camera;
+    const sight = sightOf(camera, SHELF);
+    this.#outside.visible = !sight || !indoors(position, sight);
     this.#lights.rotation.y = -turn;
-    const over = this.#camera.position.y > FIXTURE.ceiling - 3;
-    this.#lights.visible = !(over && this.#camera.getWorldDirection(this.#ahead).y < -0.3);
+    this.#lights.visible =
+      position.y > FIXTURE.ceiling - 3
+        ? camera.getWorldDirection(this.#ahead).y > -0.3
+        : sight === undefined;
   }
 }

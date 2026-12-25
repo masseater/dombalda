@@ -2,7 +2,7 @@ import type { Area, Kit } from "#/rules/index.ts";
 
 const EDGE: Area = { form: "fan", size: 3.3, wide: 1 };
 const SHOVE: Area = { form: "lane", size: 3.8, wide: 1.4 };
-const CHILL: Area = { form: "disc", size: 4.4, wide: 0 };
+const CHILL: Area = { form: "disc", size: 5, wide: 0 };
 const CORNER: Area = { form: "lane", size: 8.5, wide: 1.5 };
 const CRUMBS: Area = { form: "disc", size: 7, wide: 0 };
 
@@ -11,8 +11,8 @@ export const TOFU: Kit = {
   name: "豆腐",
   reading: "とうふ",
   trait: "味方をかばう",
-  line: "冷たい体で相手の煮えを止め、崩れたかけらで味方を治す",
-  body: { hp: 1420, hpUp: 116, pace: 7.4, high: 4 },
+  line: "味方の傷を代わりに受ける。相手を冷やして食べごろを逃させる",
+  body: { hp: 1450, hpUp: 118, pace: 7.4, high: 4 },
   cook: { secs: 28, keep: 1.2, over: 0.35 },
   attack: [
     {
@@ -28,7 +28,7 @@ export const TOFU: Kit = {
       area: EDGE,
       uses: ["poke"],
       release: (verbs, by) => {
-        verbs.strike(by, EDGE, { harm: 52 });
+        verbs.strike(by, EDGE, { harm: 55 });
       },
     },
     {
@@ -44,22 +44,22 @@ export const TOFU: Kit = {
       area: SHOVE,
       uses: ["poke"],
       release: (verbs, by) => {
-        verbs.strike(by, SHOVE, { harm: 82, heavy: true, push: { far: 1.8, secs: 0.18 } });
+        verbs.strike(by, SHOVE, { harm: 86, heavy: true, push: { far: 1.8, secs: 0.18 } });
       },
     },
   ],
   a: {
     name: "冷ややっこ",
     glyph: "冷",
-    note: "周りを冷やし、相手の煮え具合を下げて遅くする",
+    note: "周りの相手の煮え具合を下げて遅くし、3秒のあいだ味方の傷を4割引き受ける",
     cool: 10,
     windup: 0.3,
     recover: 0.24,
     pace: 0.5,
     aim: "self",
-    reach: 4.4,
+    reach: 5,
     area: CHILL,
-    uses: ["burst", "escape"],
+    uses: ["burst", "help", "escape"],
     release: (verbs, by) => {
       verbs.strike(by, CHILL, {
         harm: 84,
@@ -67,6 +67,7 @@ export const TOFU: Kit = {
         cook: by.prime ? -34 : -22,
         slow: { share: 0.35, secs: 1.6 },
       });
+      verbs.aid(by, CHILL, { ward: { share: 0.4, secs: 3 } });
       verbs.splash(by, by.x, by.z, 3.4);
     },
   },

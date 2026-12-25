@@ -412,42 +412,43 @@ export class Spectacle {
   constructor({ prop, fling, splash, jolt }: Workshop) {
     const arm = AKU_RULE.slam.arm;
     const froths = prop(3, 4 / arm, [
-      froth(3, 9, 0.42, 0.1, 0.06),
-      froth(4, 16, 0.62, 0.13, 0.12),
-      froth(5, 24, 0.8, 0.16, 0.2),
-      froth(6, 30, 0.95, 0.18, 0.32),
+      () => froth(3, 9, 0.42, 0.1, 0.06),
+      () => froth(4, 16, 0.62, 0.13, 0.12),
+      () => froth(5, 24, 0.8, 0.16, 0.2),
+      () => froth(6, 30, 0.95, 0.18, 0.32),
     ]);
     const columns = prop(3, 12, [
-      froth(7, 26, 0.62, 0.22, 0.95),
-      froth(8, 28, 0.58, 0.24, 1.45),
-      froth(9, 28, 0.78, 0.22, 1.2),
-      froth(10, 26, 1.05, 0.17, 0.42),
+      () => froth(7, 26, 0.62, 0.22, 0.95),
+      () => froth(8, 28, 0.58, 0.24, 1.45),
+      () => froth(9, 28, 0.78, 0.22, 1.2),
+      () => froth(10, 26, 1.05, 0.17, 0.42),
     ]);
     const gushes = prop(
       2,
       11,
-      GUSHES.map((pose, at) => gush(pose, 21 + at)),
+      GUSHES.map((pose, at) => () => gush(pose, 21 + at)),
     );
-    const bursts = prop(4, 11, STRETCHES.map(burst));
-    const chunks = CORNERS.map((way, at) => prop(2, 1, [chunk(way, at)]));
+    const bursts = prop(
+      4,
+      11,
+      STRETCHES.map((stretch) => () => burst(stretch)),
+    );
+    const chunks = CORNERS.map((way, at) => prop(2, 1, [() => chunk(way, at)]));
     const swirls = prop(
       3,
       12,
-      SWIRLS.map((round, at) =>
-        around(3, (_, turn) =>
-          crest(arc(turn, turn + 1.7, round * 0.72, round), {
-            high: 1.05 - at * 0.17,
-            deep: 0.55,
-            claws: 4,
-          }),
-        ),
+      SWIRLS.map(
+        (round, at) => () =>
+          around(3, (_, turn) =>
+            crest(arc(turn, turn + 1.7, round * 0.72, round), {
+              high: 1.05 - at * 0.17,
+              deep: 0.55,
+              claws: 4,
+            }),
+          ),
       ),
     );
-    this.#tethers = prop(
-      1,
-      1,
-      TETHERS.map((make) => make()),
-    );
+    this.#tethers = prop(1, 1, TETHERS);
     this.awa = {
       lie: (play) => {
         if (play.age < arm) froths.put(play, { turn: play.seed });
@@ -533,13 +534,12 @@ export class Spectacle {
     const high = Math.max(floor, 0.92 + up * (0.92 + crack) + leap) - sunk;
     const roll = clamp(gone / 0.62, 0, 1) * (up > 0 ? 1.45 : 0.34) * (0.7 + mottle(at, 9) * 0.6);
     const shake = age < late ? Math.sin(age * 90 + at) * 0.04 : 0;
-    const flock = each.at(0)!;
     this.#stance
       .at(play.x + dx * far + shake, high, play.z + dz * far)
       .turn(Math.atan2(-dz, dx))
       .turn(-roll, AXLE)
       .turn(-Math.atan2(-dz, dx));
-    flock.add(this.#stance.size(1).matrix, play.side);
+    each.at(0)?.add(this.#stance.size(1).matrix, play.side);
   }
 
   tether(play: Play, high: number): void {

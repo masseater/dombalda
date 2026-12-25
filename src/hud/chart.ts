@@ -165,8 +165,8 @@ export class Chart {
     ];
     const campTone = (camp: Camp) => tone(camp === AKA ? "aka" : "shiro");
     pen.clearRect(0, 0, this.#size, this.#size);
-    this.#disc(half, half, half, tone("steel-dark"));
-    this.#disc(half, half - 0.5, half - 1, tone("paper"));
+    this.#disc(half, half, half, tone("ink"));
+    this.#disc(half, half, half - 1.5, tone("steel"));
     this.#disc(half, half, well + 1.5, tone("ink"));
     pen.save();
     pen.beginPath();

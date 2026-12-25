@@ -1,12 +1,12 @@
 import { Stance } from "#/flock/index.ts";
 import { cap } from "#/figures/index.ts";
 import { clamp, mix, TAU } from "#/math.ts";
-import { graded, joined, lathe, placed, tube } from "#/mold/index.ts";
+import { cotton, graded, joined, lathe, placed, tube } from "#/mold/index.ts";
 import type { Cast } from "#/mold/index.ts";
 import { held } from "./prop.ts";
 import { pulsed } from "./repertoire.ts";
 import type { Repertoire, Workshop } from "./repertoire.ts";
-import { around, cotton } from "./sculpts.ts";
+import { around } from "./sculpts.ts";
 
 const [SHADE, LIGHT] = [0xc79f69, 0xf8ead0];
 
@@ -85,12 +85,23 @@ function gust(share: number): Cast {
 }
 
 export function shiitake({ prop, fling, splash, jolt }: Workshop): Repertoire {
-  const spore = prop(48, 1, [tuft(0.62, 3)]);
-  const bud = prop(6, 6, [cloud(0, 0), cloud(0.25, 0), cloud(0.5, 0), cloud(0.5, 0)]);
-  const fog = prop(6, 4, [cloud(1, 0), cloud(1, 7)]);
-  const sprouts = prop(48, 1, [sprout()]);
-  const scents = prop(4, 12, [scent(0), scent(1)]);
-  const blow = prop(4, 12, [gust(0), gust(0.45), gust(0.8), gust(1), gust(1)]);
+  const spore = prop(48, 1, [() => tuft(0.62, 3)]);
+  const bud = prop(6, 6, [
+    () => cloud(0, 0),
+    () => cloud(0.25, 0),
+    () => cloud(0.5, 0),
+    () => cloud(0.5, 0),
+  ]);
+  const fog = prop(6, 4, [() => cloud(1, 0), () => cloud(1, 7)]);
+  const sprouts = prop(48, 1, [() => sprout()]);
+  const scents = prop(4, 12, [() => scent(0), () => scent(1)]);
+  const blow = prop(4, 12, [
+    () => gust(0),
+    () => gust(0.45),
+    () => gust(0.8),
+    () => gust(1),
+    () => gust(1),
+  ]);
   const stance = new Stance();
   return {
     struck: {
@@ -203,7 +214,7 @@ export function shiitake({ prop, fling, splash, jolt }: Workshop): Repertoire {
               )
               .turn(-turn + nod)
               .size(size, size * (1 + nod), size);
-            sprouts.flocks[0]!.add(stance.matrix, play.side, play.done);
+            sprouts.at(0)?.add(stance.matrix, play.side, play.done);
           }
         },
       },

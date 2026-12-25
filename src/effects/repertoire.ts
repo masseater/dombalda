@@ -1,7 +1,7 @@
-import type { Cast } from "#/mold/index.ts";
 import type { HeroState, ShotState, Slot, ZoneState } from "#/rules/index.ts";
 import type { Bit, Fling } from "./bits.ts";
 import type { Play, Prop } from "./prop.ts";
+import type { Recipe } from "./sculpts.ts";
 
 export type Show = (play: Play) => void;
 
@@ -12,7 +12,7 @@ export interface Effect {
 }
 
 export interface Workshop {
-  prop: (most: number, rate: number, casts: readonly Cast[]) => Prop;
+  prop: (most: number, rate: number, recipes: readonly Recipe[]) => Prop;
   fling: (bit: Bit, count: number, spec: Fling) => void;
   splash: (play: Play, size: number, drops: number) => void;
   jolt: (x: number, z: number, power: number) => void;

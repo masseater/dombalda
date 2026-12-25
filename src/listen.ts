@@ -79,6 +79,7 @@ async function recite({ from, secs, music, effects, ...match }: Wish): Promise<M
   await sound.stocked();
   const moments: Moment[] = [];
   let tick = -1;
+  let billed = false;
   const step = (now: number) => {
     let over = false;
     for (let next = Math.floor(now * TICKS); tick < next;) {
@@ -99,7 +100,8 @@ async function recite({ from, secs, music, effects, ...match }: Wish): Promise<M
         bites,
       });
       bites = [];
-      if (over) sound.enter("receipt");
+      if (over && !billed) sound.enter("receipt");
+      billed = over;
     }
     sound.step();
   };

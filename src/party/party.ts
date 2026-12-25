@@ -54,6 +54,7 @@ const WAITS: Record<Sight, number> = {
   met: 40_000,
 };
 const LONGEST = 60_000;
+const BLINK = 300;
 const FAILS: Record<Sight, Gone> = {
   calling: "relay",
   alone: "unknown",
@@ -78,6 +79,7 @@ export class Party {
   #warming = false;
   #over = false;
   #beaten = 0;
+  #patience = 0;
   #woke = -Infinity;
   #claimed = 0;
   #heard = 0;
@@ -90,7 +92,7 @@ export class Party {
   private constructor(means: Means) {
     this.#means = means;
     this.host = new Guest(() => means.clock());
-    this.#beaten = this.#sighted = means.clock();
+    this.#beaten = means.clock();
     this.host.onSave((save) => {
       this.#remember(save);
     });
@@ -133,11 +135,11 @@ export class Party {
 
   async invite(): Promise<string> {
     if (!this.#crowd) this.#enter(codeOf());
-    const from = this.#means.clock();
+    const from = this.#patience;
     return await new Promise((resolve, reject) => {
       const rest = this.#means.every(() => {
         const calling = this.#crowd?.sight === "calling";
-        if (calling && this.#means.clock() - from < WAITS.calling) return;
+        if (calling && this.#patience - from < WAITS.calling) return;
         rest();
         if (calling || !this.#code) reject(new Error(FAILS.calling));
         else resolve(this.#code);
@@ -147,7 +149,7 @@ export class Party {
 
   #enter(code: string): void {
     this.#code = code;
-    this.#sighted = this.#sought = this.#means.clock();
+    this.#sighted = this.#sought = this.#patience;
     this.#crowd = this.#means.meet(code, {
       came: (peer) => {
         this.#came(peer);
@@ -333,6 +335,7 @@ export class Party {
 
   #beat(now: number): void {
     this.#waking(now);
+    this.#patience += Math.min(now - this.#beaten, BLINK);
     this.#beaten = now;
     const due = now - this.#claimed >= CLAIM_EVERY;
     if (this.#house) {
@@ -344,12 +347,12 @@ export class Party {
         this.#seat.toss(talkWith({ kind: "nod" }));
       }
     } else if (!this.#warming) {
-      if (this.#lost === undefined) this.#seek(now);
+      if (this.#lost === undefined) this.#seek();
       else this.#inherit(now, this.#lost);
     }
   }
 
-  #seek(now: number): void {
+  #seek(): void {
     if (!this.#crowd) {
       this.#finish("typo");
       return;
@@ -357,11 +360,12 @@ export class Party {
     const { sight } = this.#crowd;
     if (sight !== this.#sight) {
       this.#sight = sight;
-      this.#sighted = now;
+      this.#sighted = this.#patience;
     }
-    const waited = now - this.#sighted;
+    const waited = this.#patience - this.#sighted;
     if (this.#save && waited > Math.min(ALONE_KEPT, WAITS[sight])) void this.#warm(true);
-    else if (waited > WAITS[sight] || now - this.#sought > LONGEST) this.#finish(FAILS[sight]);
+    else if (waited > WAITS[sight] || this.#patience - this.#sought > LONGEST)
+      this.#finish(FAILS[sight]);
   }
 
   #inherit(now: number, lost: number): void {

@@ -3,6 +3,7 @@ import { clamp, mix, TAU } from "#/math.ts";
 import { Flock, Stance } from "#/flock/index.ts";
 import {
   ball,
+  cotton,
   graded,
   joined,
   kneaded,
@@ -18,7 +19,7 @@ import {
 import type { Cast, Coat } from "#/mold/index.ts";
 import { diceOf } from "#/rules/index.ts";
 import type { Camp } from "#/rules/index.ts";
-import { cotton, crumb, flake } from "./sculpts.ts";
+import { crumb, flake } from "./sculpts.ts";
 
 const lump = (rough: number, coat: (share: number) => Coat, fine = 9): Cast =>
   kneaded(
@@ -206,11 +207,19 @@ export class Bits {
 
   constructor(ripple: Stir) {
     this.#ripple = ripple;
+  }
+
+  *furnish(): Generator<void> {
     for (const bit of Object.keys(CASTS) as Bit[]) {
       const flock = new Flock(CASTS[bit](), MOST[bit] ?? FEW);
       this.#flocks.set(bit, flock);
       this.root.add(flock.mesh);
+      yield;
     }
+  }
+
+  renew(): void {
+    this.#flying = [];
   }
 
   fling(bit: Bit, count: number, clock: number, spec: Fling): void {
@@ -269,7 +278,7 @@ export class Bits {
           .turn(bit.turn)
           .turn(bit.spin * air, AXIS)
           .size(size);
-      this.#flocks.get(bit.bit)!.add(this.#stance.matrix, bit.side, bit.done);
+      this.#flocks.get(bit.bit)?.add(this.#stance.matrix, bit.side, bit.done);
       return true;
     });
     for (const flock of this.#flocks.values()) flock.end();

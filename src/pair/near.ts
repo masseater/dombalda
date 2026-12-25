@@ -2,7 +2,10 @@ import { setTimeout as rest } from "node:timers/promises";
 import type { WebSocketRoute } from "playwright-core";
 import { codeOf } from "#/friends/index.ts";
 import { late } from "./late.ts";
+import type { Seat } from "./seat.ts";
 import type { Stand } from "./stand.ts";
+
+const ROUNDS = 8;
 
 export async function alone(stand: Stand): Promise<void> {
   const player = await stand.seat("1人");
@@ -28,8 +31,7 @@ export async function alone(stand: Stand): Promise<void> {
   await stand.ticking(player);
 }
 
-export async function start(stand: Stand): Promise<void> {
-  const [host, friend] = [await stand.seat("主"), await stand.seat("友だち1")];
+async function invited(stand: Stand, host: Seat): Promise<string> {
   await host.go();
   await host.sees(".front", 40);
   await host.press("なべ合戦");
@@ -38,6 +40,29 @@ export async function start(stand: Stand): Promise<void> {
   await host.sees('[data-state="open"] .ticket-code', 20);
   const code = await host.says(".ticket-code");
   stand.log("合言葉", code);
+  return code;
+}
+
+export async function again(stand: Stand): Promise<void> {
+  const [host, friend] = [await stand.seat("主"), await stand.seat("友だち1")];
+  const code = await invited(stand, host);
+  await friend.go();
+  await friend.sees(".front", 40);
+  for (let round = 1; round <= ROUNDS; round++) {
+    await friend.write(".code", code);
+    await friend.press("入る");
+    const heard = await stand.timed(`${round}回目に入る`, friend.refusal(90, ".gather"));
+    if (heard) throw new Error(`${round}回目に「${heard}」`);
+    await rest(700);
+    await friend.press("戻る");
+    await friend.sees(".front", 20);
+    await rest(700);
+  }
+}
+
+export async function start(stand: Stand): Promise<void> {
+  const [host, friend] = [await stand.seat("主"), await stand.seat("友だち1")];
+  const code = await invited(stand, host);
   await friend.go(code);
   await stand.timed("友だちが集まりの画面に着く", friend.sees(".gather", 40));
   for (const player of [host, friend]) await player.press("この具で行く");

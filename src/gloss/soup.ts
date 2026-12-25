@@ -18,7 +18,7 @@ export const STEEP = 0.5;
 const HALVES = Uint16Array.from({ length: 4097 }, (_, at) => DataUtils.toHalfFloat(at / 2048 - 1));
 
 export function halved(value: number): number {
-  return HALVES[value <= -1 ? 0 : value >= 1 ? 4096 : Math.round(value * 2048 + 2048)]!;
+  return HALVES[value <= -1 ? 0 : value >= 1 ? 4096 : (value * 2048 + 2048.5) | 0]!;
 }
 
 function layer<Data extends Uint8Array | Uint16Array>(
