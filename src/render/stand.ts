@@ -1,21 +1,27 @@
 import {
+  abs,
   dot,
   float,
   Fn,
   If,
+  interleavedGradientNoise,
   max,
   mix,
   mrt,
+  normalView,
   perspectiveDepthToViewZ,
+  positionViewDirection,
   reference,
+  screenCoordinate,
   screenUV,
   smoothstep,
+  step,
   uniform,
   vec2,
   vec3,
   vec4,
 } from "three/tsl";
-import type { Camera, TextureNode } from "three/webgpu";
+import type { Camera, Node, TextureNode } from "three/webgpu";
 import { either, either2, either3, f1, f2, f3, type F1, type F2, type F3 } from "./node.ts";
 
 export type Team = "friend" | "foe";
@@ -38,9 +44,21 @@ const RINGS = [
 const APART = { least: 1.1, per: 0.02, limbs: 3.4 };
 const UNDER = 0.45;
 const FAINT = 0.12;
+const DENSE = { face: 0.97, edge: 0.6 };
+const UNVEILED = 0.08;
 
-export const marked = (team: Team) =>
-  mrt({ mark: vec4(team === "foe" ? 1 : 0, team === "friend" ? 1 : 0, 0, 1) });
+export const marked = (team: Team, veil: F1 = f1(float(0))) => {
+  const [foe, friend] = [uniform(team === "foe" ? 1 : 0), uniform(team === "friend" ? 1 : 0)];
+  return mrt({ mark: vec4(vec2(foe, friend).mul(step(veil, UNVEILED)), 0, 1) });
+};
+
+export const thinned = (veil: F1): Node<"bool"> => {
+  const edge = float(1).sub(abs(dot(normalView, positionViewDirection)));
+  const most = mix(DENSE.face, DENSE.edge, smoothstep(0.5, 0.92, edge));
+  return interleavedGradientNoise(screenCoordinate.xy).greaterThanEqual(
+    veil.mul(most),
+  ) as unknown as Node<"bool">;
+};
 
 export interface Standing {
   over(seen: F3): F3;

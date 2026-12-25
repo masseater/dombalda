@@ -6,6 +6,8 @@ import type { Stance } from "./stance.ts";
 export interface Motion {
   pose(stance: Stance, secs: number): void;
   flinch(face: number, power: number, at?: Vector3): void;
+  gulp?(mass: number): void;
+  swell?(by: number): void;
   reset(): void;
 }
 

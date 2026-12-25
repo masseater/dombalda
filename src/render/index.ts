@@ -20,5 +20,5 @@ export {
 } from "./node.ts";
 export { gazeAt, rendererOn, type Gaze } from "./studio.ts";
 export { createPipeline, type Quality, type ViewPipeline } from "./pipeline.ts";
-export { marked, type Team } from "./stand.ts";
+export { marked, thinned, type Team } from "./stand.ts";
 export { tiled } from "./tile.ts";

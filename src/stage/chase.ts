@@ -47,8 +47,8 @@ interface Lens {
 }
 
 const WIDE: Lens = {
-  roam: { back: 2.2, up: 1.0, side: 0.5, ahead: 2.2, aimUp: 0.68, aimSide: 0.28, wide: 54 },
-  fight: { back: 1.8, up: 0.95, side: 0.5, ahead: 0.55, aimUp: 0.52, aimSide: 0.3, wide: 58 },
+  roam: { back: 2.15, up: 0.72, side: 0.5, ahead: 2.2, aimUp: 0.74, aimSide: 0.28, wide: 54 },
+  fight: { back: 1.75, up: 0.5, side: 0.5, ahead: 0.55, aimUp: 0.62, aimSide: 0.3, wide: 58 },
   hand: { back: 1.95, up: 1.15, side: 1.4, ahead: 0.6, aimUp: 0.5, aimSide: 0.8, wide: 56 },
   swing: [1.35, 0.7],
   heed: 0.42,
@@ -64,7 +64,7 @@ const TALL: Lens = {
 
 const TILTS = [-0.5, 0.75] as const;
 const SPIN = { fight: [2.6, 1.7], roam: [1.7, 1.3], starts: 6 } as const;
-const CROWDED = { better: 0.3, patience: 0.5, highest: 0.85 } as const;
+const CROWDED = { better: 0.3, patience: 0.5, highest: 0.3 } as const;
 const LOWEST = 0.22;
 const PLAIN = 27;
 const GROWS = 0.55;

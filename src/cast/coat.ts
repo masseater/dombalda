@@ -67,6 +67,7 @@ const near = (at: number, wide = 0.12) => [at - wide, at + wide] as const;
 
 const WORKLIGHT = vec3(1, 0.83, 0.58);
 const POOL = 4.5;
+const ALL_OVER = 0.34;
 
 function spilled(lamp: F3, bright: F1): F3 {
   const held = floor(
@@ -130,7 +131,7 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
   const painted = smoothstep(0.75, 0.35, metal).mul(smoothstep(0.05, 0.3, rough));
   const crease = smoothstep(0.62, 0.12, ao);
   const streak = smoothstep(0.5, 0.72, run.w).mul(upright);
-  const worn = damage.mul(0.5).add(wear);
+  const worn = damage.mul(0.5).add(uniform(wear));
   const rust = smoothstep(
     0.7,
     0.78,
@@ -193,10 +194,10 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
   );
   m.metalnessNode = clamp(max(metal, scratch.mul(0.4)).sub(rust).sub(settled).sub(soot), 0, 1);
   const facing = clamp(dot(normalView, positionViewDirection), 0, 1);
-  const struck = vec3(1, 0.78, 0.5)
+  const struck = vec3(1, 0.84, 0.62)
     .mul(flash)
     .mul(smoothstep(0.1, 0.9, facing))
-    .mul(smoothstep(13, 2, length(positionWorld.sub(wound))));
+    .mul(mix(ALL_OVER, 1, smoothstep(13, 2, length(positionWorld.sub(wound)))));
   const shone = dyes.backlit ? mix(base, stuck.xyz, stuck.w.mul(labelled)) : base;
   const glowing = f3(shone.mul(lit).mul(glow).mul(2.4).add(struck));
   const given = [

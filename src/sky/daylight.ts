@@ -7,7 +7,7 @@ import { fill, skyDome, Surround, sunLight } from "./sky.ts";
 
 const DOME = 3600;
 const AWAY = 420;
-const RENEW = 5;
+const RENEW = 9;
 
 export class Daylight {
   readonly #renderer: WebGPURenderer;

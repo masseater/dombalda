@@ -8,7 +8,7 @@ import {
   Vector3,
 } from "three/webgpu";
 import type { Material } from "three/webgpu";
-import { propOf } from "#/beasts/index.ts";
+import { propOf, PROPS } from "#/beasts/index.ts";
 import type { Kind, PropName } from "#/beasts/index.ts";
 import { CASTERS } from "#/cast/index.ts";
 import { ease } from "#/math.ts";
@@ -86,6 +86,10 @@ class Pile {
 export class Piles {
   readonly object = new Group();
   readonly #piles = new Map<string, Pile>();
+
+  constructor() {
+    for (const name of PROPS) for (const foe of [false, true]) this.of(name, foe);
+  }
 
   of(name: PropName, foe: boolean): Pile {
     const key = name + (foe ? "!" : "");

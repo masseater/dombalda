@@ -21,7 +21,9 @@ export interface Players {
 
 const CREW_IDS = 16;
 const BLOWS = { full: 260, light: 0.6, last: 1.5 } as const;
-const STOPS = { least: 34, base: 0.03, per: 2200, most: 0.12 } as const;
+const STOPS = { least: 34, base: 0.05, per: 1500, most: 0.17, heavy: 1.4 } as const;
+const JOLT = { snap: 0.1, light: 0.5, heavy: 1.1 } as const;
+const GREW = { ring: 17, crack: 11, thud: 2.2 } as const;
 
 export class Reacts {
   readonly #with: Players;
@@ -48,8 +50,10 @@ export class Reacts {
     else if (cue.kind === "catch") effects.sparks(this.#burst(cue.x, cue.z, 14, 24));
     else if (cue.kind === "eat") {
       const mouth = crowd.spot(cue.by, "jaw", new Vector3());
-      if (mouth) litter.eaten(cue.x, cue.z, mouth);
-    } else if (cue.kind === "zap") this.#zapped(cue);
+      if (mouth && cue.lot === NOBODY) litter.eaten(cue.x, cue.z, mouth);
+      crowd.fed(cue.by, cue.mass);
+    } else if (cue.kind === "grow") this.#grew(cue);
+    else if (cue.kind === "zap") this.#zapped(cue);
     else if (cue.kind === "pop") fixtures.wreck(cue.to, cue.x, cue.z);
     else if (cue.kind === "fall") this.#fell(cue);
     else if (cue.kind === "break") fixtures.topple(cue.to, cue.face);
@@ -70,15 +74,20 @@ export class Reacts {
     effects.thud(x, z, Math.sqrt(w * d * h) / 45);
   }
 
-  #stopped(by: number, to: number, harm: number, heavy: boolean): void {
+  #stopped({ by, to, harm, heavy, face }: Told<"hit">): void {
     if (harm < STOPS.least) return;
-    const secs = Math.min(STOPS.most, STOPS.base + harm / STOPS.per) * (heavy ? 1.5 : 1);
-    for (const id of [by, to]) if (id < CREW_IDS) this.#with.crowd.freeze(id, secs);
+    const { crowd } = this.#with;
+    const { most, base, per } = STOPS;
+    const secs = Math.min(most, base + harm / per) * (heavy ? STOPS.heavy : 1);
+    if (by < CREW_IDS) crowd.freeze(by, secs);
+    if (to < CREW_IDS)
+      crowd.freeze(to, secs, { face, snap: JOLT.snap, shake: heavy ? JOLT.heavy : JOLT.light });
   }
 
-  #hit({ by, to, harm, heavy, x, z, face }: Told<"hit">): void {
+  #hit(cue: Told<"hit">): void {
+    const { by, to, harm, heavy, x, z, face } = cue;
     const { crowd, effects } = this.#with;
-    this.#stopped(by, to, harm, heavy);
+    this.#stopped(cue);
     const hero = this.#hero(to);
     const own = hero ?? this.#hero(by);
     const tall = own ? tallOf(own) : 14;
@@ -126,6 +135,16 @@ export class Reacts {
       hero.z + Math.sin(face) * far,
       act === "ult" ? 5 : 2,
     );
+  }
+
+  #grew({ by, cap, x, z }: Told<"grow">): void {
+    const { crowd, effects } = this.#with;
+    const size = sizeOf(cap);
+    crowd.swell(by);
+    effects.shock(x, 0, z, GREW.ring * size);
+    effects.scar({ x, z, size: GREW.crack * size, kind: "crater" });
+    effects.rubble({ ...this.#burst(x, z, 1, 16), size });
+    effects.thud(x, z, GREW.thud * size);
   }
 
   #zapped({ by, to, x, z }: Told<"zap">): void {

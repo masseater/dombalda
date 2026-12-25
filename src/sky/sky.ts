@@ -39,6 +39,7 @@ const WIDTH = 2 / HORIZON;
 const FINE = { x: 512, z: 1024 };
 const WISP = drift(21, 4, 1641, 0.55);
 const STRETCH = 2.1;
+const MIRROR = 64;
 const wisps = new WeakMap<WebGPURenderer, Texture>();
 
 function clouds(renderer: WebGPURenderer): Texture {
@@ -104,7 +105,7 @@ export class Surround {
   }
 
   #draw(renderTarget: CubeRenderTarget | null): CubeRenderTarget {
-    return this.#maker.fromScene(this.#scene, 0.02, 0.1, 100, { renderTarget });
+    return this.#maker.fromScene(this.#scene, 0.02, 0.1, 100, { renderTarget, size: MIRROR });
   }
 }
 

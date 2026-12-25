@@ -147,6 +147,7 @@ export class Stage {
     const shot = this.chase.orbit ? null : fixtures.shot();
     if (shot) this.chase.watch(shot);
     else this.#follow(all, subject, prey, secs);
+    crowd.veil(all, eye, subject, shot ? null : prey, secs);
     this.chase.jolt(effects.shake, this.#clock);
     city.clear(eye, this.chase.subject, tallOf(all[subject]!) * 0.55);
     fixtures.clear(eye, this.chase.subject, tallOf(all[subject]!) * 0.55);
