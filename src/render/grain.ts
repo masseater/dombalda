@@ -1,12 +1,5 @@
-import {
-  DataTexture,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  RGBAFormat,
-  RepeatWrapping,
-  UnsignedByteType,
-  type Texture,
-} from "three/webgpu";
+import type { Texture } from "three/webgpu";
+import { tiled } from "./tile.ts";
 
 const SIZE = 512;
 
@@ -124,12 +117,5 @@ export function grainTexture(): Texture {
     data[i * 4 + 2] = hair[i]! * 255;
     data[i * 4 + 3] = chip[i]! * 255;
   }
-  const t = new DataTexture(data, SIZE, SIZE, RGBAFormat, UnsignedByteType);
-  t.wrapS = t.wrapT = RepeatWrapping;
-  t.magFilter = LinearFilter;
-  t.minFilter = LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 4;
-  t.needsUpdate = true;
-  return (made = t);
+  return (made = tiled(data, SIZE));
 }

@@ -1,13 +1,6 @@
 import { mix, normalize, smoothstep, step, texture, vec2, vec3 } from "three/tsl";
-import {
-  DataTexture,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  RGBAFormat,
-  RepeatWrapping,
-  UnsignedByteType,
-} from "three/webgpu";
-import { f1, f2, f3, f4 } from "#/render/index.ts";
+import type { DataTexture } from "three/webgpu";
+import { f1, f2, f3, f4, tiled } from "#/render/index.ts";
 import type { F1, F2, F3 } from "#/render/index.ts";
 import { diceOf } from "#/rules/index.ts";
 
@@ -33,17 +26,6 @@ function blurred(from: Float32Array, step: 1 | 512): Float32Array {
   }
   return into;
 }
-
-const sheetOf = (texels: Uint8Array): DataTexture => {
-  const t = new DataTexture(texels, SIZE, SIZE, RGBAFormat, UnsignedByteType);
-  t.wrapS = t.wrapT = RepeatWrapping;
-  t.magFilter = LinearFilter;
-  t.minFilter = LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 4;
-  t.needsUpdate = true;
-  return t;
-};
 
 function strewn(): { paint: DataTexture; relief: DataTexture } {
   const dice = diceOf(90210);
@@ -92,7 +74,7 @@ function strewn(): { paint: DataTexture; relief: DataTexture } {
   const around = blurred(blurred(high, 1), SIZE);
   for (let i = 0; i < SIZE * SIZE; i++)
     relief[i * 4 + 2] = Math.min(255, Math.max(50, 175 + (high[i]! - around[i]!) * 620));
-  return { paint: sheetOf(paint), relief: sheetOf(relief) };
+  return { paint: tiled(paint, SIZE), relief: tiled(relief, SIZE) };
 }
 
 let made: ReturnType<typeof strewn> | undefined;
