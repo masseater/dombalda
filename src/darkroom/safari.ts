@@ -62,7 +62,8 @@ function wanted(phone: Phone | undefined): object {
 
 export async function safariVisitor(look: Look, onPhone: boolean): Promise<Visitor> {
   const phone = onPhone ? await wake() : undefined;
-  const driver = spawn("safaridriver", ["-p", new URL(DRIVER).port], { stdio: "inherit" });
+  const driver = spawn("safaridriver", ["-p", new URL(DRIVER).port], { stdio: "ignore" });
+  process.once("exit", () => driver.kill());
   await answered();
   const { sessionId } = await send<{ sessionId: string }>("POST", "session", wanted(phone));
   const at = `session/${sessionId}/`;
