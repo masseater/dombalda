@@ -83,10 +83,10 @@ export class Hud {
       this.#chart.root,
       this.#tray.root,
       this.#feed.root,
-      this.#strips.root,
       this.#fallen.root,
       this.#offers.root,
       this.#hints.root,
+      this.#strips.root,
       this.#link,
     );
   }
