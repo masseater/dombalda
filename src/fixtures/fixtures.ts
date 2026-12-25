@@ -4,7 +4,9 @@ import { openView } from "#/cast/index.ts";
 import type { Effects } from "#/effects/index.ts";
 import type { MobState, PostState, Side } from "#/rules/index.ts";
 import { Convoy } from "./convoy.ts";
+import type { Shot } from "./finale.ts";
 import { Grid } from "./grid.ts";
+import type { Raze } from "./steelwork.ts";
 
 export class Fixtures {
   readonly object: Object3D = new Group();
@@ -48,8 +50,16 @@ export class Fixtures {
     this.#convoy.tread({ x, z, radius });
   }
 
+  razed(): Raze[] {
+    return this.#grid.razed();
+  }
+
+  shot(): Shot | null {
+    return this.#grid.shot();
+  }
+
   clear(eye: Vector3, subject: Vector3, wide: number): void {
-    openView(eye, subject, wide);
+    openView(eye, subject, this.#grid.shot() ? 1e-3 : wide);
   }
 
   step(secs: number, eye: Vector3): void {

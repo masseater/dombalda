@@ -8,6 +8,9 @@ export interface Build {
   knee: number;
   waist: readonly [low: number, high: number];
   push: number;
+  gap: number;
+  gives: number;
+  parts: number;
 }
 
 export type Wound = { at: number } & (
@@ -37,8 +40,11 @@ export const BUILDS: Record<PostKind, Build> = {
     brace: 1.6,
     pins: 3,
     knee: 20,
-    waist: [100, 110],
-    push: 0.4,
+    waist: [76.5, 90],
+    push: 0.5,
+    gap: 0.45,
+    gives: 0.17,
+    parts: 0.23,
   },
   pylon: {
     loads: [
@@ -52,6 +58,9 @@ export const BUILDS: Record<PostKind, Build> = {
     knee: 9.2,
     waist: [27.4, 36.4],
     push: 0.4,
+    gap: 0.3,
+    gives: 0.24,
+    parts: 9,
   },
 };
 

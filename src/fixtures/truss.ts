@@ -43,6 +43,7 @@ export interface Limb extends Bar {
 export interface Tale {
   snap(x: number, y: number, z: number, force: number): void;
   strike(x: number, z: number, speed: number, heft: number): void;
+  buckle(x: number, z: number): void;
 }
 
 const across = (x: V3, toward: V3): V3 => {

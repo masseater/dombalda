@@ -4,25 +4,22 @@ import { Fleet, loadModel } from "#/cast/index.ts";
 import type { Effects } from "#/effects/index.ts";
 import { diceOf, NOBODY, POST_IDS, POSTS_AT } from "#/rules/index.ts";
 import type { PostState, Side } from "#/rules/index.ts";
+import type { Shot } from "./finale.ts";
 import { Steelwork } from "./steelwork.ts";
+import type { Raze } from "./steelwork.ts";
+import { Live } from "./live.ts";
 import { Wires } from "./wires.ts";
 import type { Span } from "./wires.ts";
 
-interface End {
+interface Hook {
   post: number;
   spot: string | readonly [number, number, number];
 }
 
 interface Link {
   row: number;
-  a: End;
-  b: End;
-}
-
-interface Spit {
-  row: number;
-  end: "a" | "b";
-  left: number;
+  a: Hook;
+  b: Hook;
 }
 
 const LINES = ["arm1.l", "arm0.l", "arm2.l", "arm2.r", "arm0.r", "arm1.r"] as const;
@@ -40,15 +37,13 @@ export class Grid {
   readonly objects: readonly Object3D[];
   readonly #fleets: readonly Fleet[];
   readonly #works: readonly Steelwork[];
-  readonly #wires = new Wires(48);
+  readonly #live: Live;
   readonly #links: Link[] = [];
-  readonly #effects: Effects;
   readonly #dice = diceOf(4177);
   readonly #at = new Vector3();
-  #spits: Spit[] = [];
 
   private constructor(towers: Fleet, pylons: Fleet, effects: Effects, own: Side) {
-    this.#effects = effects;
+    this.#live = new Live(new Wires(48), effects, this.#dice);
     this.#fleets = [towers, pylons];
     const rows = { tower: 0, pylon: 0 };
     this.#works = POSTS_AT.map((spot) => {
@@ -58,7 +53,7 @@ export class Grid {
     });
     for (const work of this.#works) work.step(0);
     for (const side of [1, -1] as const) this.#strung(side);
-    this.objects = [towers.object, pylons.object, this.#wires.mesh];
+    this.objects = [towers.object, pylons.object, this.#live.wires.mesh];
   }
 
   static async open(effects: Effects, own: Side): Promise<Grid> {
@@ -83,12 +78,16 @@ export class Grid {
     this.#link({ post: back, spot: `peak${inward}` }, guard, GUARD);
   }
 
-  #link(a: End, b: End, span: Span): void {
-    const row = this.#wires.hang(this.#spot(a, new Vector3()), this.#spot(b, new Vector3()), span);
+  #link(a: Hook, b: Hook, span: Span): void {
+    const row = this.#live.wires.hang(
+      this.#spot(a, new Vector3()),
+      this.#spot(b, new Vector3()),
+      span,
+    );
     this.#links.push({ row, a, b });
   }
 
-  #spot({ post, spot }: End, into: Vector3): Vector3 {
+  #spot({ post, spot }: Hook, into: Vector3): Vector3 {
     if (typeof spot === "string") return this.#works[post]!.place(spot, into);
     const { x, z } = POSTS_AT[post]!;
     return into.set(x + spot[0], spot[1], z + spot[2]);
@@ -103,10 +102,11 @@ export class Grid {
       if (hp <= 0 && !work.fallen) {
         work.settle();
         for (const { row, a, b } of this.#links)
-          if (a.post === post || b.post === post) this.#wires.lay(row);
+          if (a.post === post || b.post === post) this.#live.wires.lay(row);
       } else if (was && !work.fallen)
         for (const { row, a, b } of this.#links)
-          if (!this.#works[a.post]!.fallen && !this.#works[b.post]!.fallen) this.#wires.mend(row);
+          if (!this.#works[a.post]!.fallen && !this.#works[b.post]!.fallen)
+            this.#live.wires.mend(row);
     }
   }
 
@@ -125,20 +125,15 @@ export class Grid {
   }
 
   tear(x: number, z: number, radius: number, tall: number): void {
-    for (const [row, at] of this.#wires.near(x, z, radius, tall)) {
-      const { a } = this.#links[row]!;
-      const from = this.#spot(a, new Vector3());
-      const near = from.distanceTo(at) < this.#wires.tip(row, "b", this.#at).distanceTo(at);
-      this.#cut(row, near ? "a" : "b", at);
-    }
+    this.#live.tear(x, z, radius, tall);
   }
 
-  #cut(row: number, end: "a" | "b", at: Vector3): void {
-    if (!this.#wires.cut(row, end)) return;
-    const { x, y, z } = at;
-    this.#effects.sparks({ x, y, z, dirY: 0.2, spread: 1.2, speed: 40, count: 26, size: 1.4 });
-    this.#effects.flash(x, y, z, 10);
-    this.#spits.push({ row, end, left: 2.6 });
+  razed(): Raze[] {
+    return this.#works.flatMap((work) => work.razed());
+  }
+
+  shot(): Shot | null {
+    return this.#works.map((work) => work.shot()).find((shot) => shot !== null) ?? null;
   }
 
   step(secs: number, eye: Vector3): void {
@@ -148,22 +143,10 @@ export class Grid {
         const work = this.#works[post]!;
         if (!work.moving) continue;
         const at = this.#spot({ post, spot }, this.#at);
-        this.#wires.move(row, end, at);
-        if (work.torn(row)) this.#cut(row, end, at.clone());
+        this.#live.wires.move(row, end, at);
+        if (work.torn(row)) this.#live.cut(row, end, at.clone());
       }
-    this.#wires.step(secs);
-    this.#spat(secs);
+    this.#live.step(secs);
     for (const fleet of this.#fleets) fleet.view(eye);
-  }
-
-  #spat(secs: number): void {
-    this.#spits = this.#spits.filter((spit) => (spit.left -= secs) > 0);
-    for (const { row, end } of this.#spits) {
-      if (this.#dice.next() > secs * 7) continue;
-      const { x, y, z } = this.#wires.tip(row, end, this.#at);
-      if (y < -1) continue;
-      this.#effects.sparks({ x, y, z, dirY: 0.5, spread: 1, speed: 26, count: 14, size: 1.1 });
-      if (this.#dice.next() < 0.4) this.#effects.flash(x, y, z, 6);
-    }
   }
 }

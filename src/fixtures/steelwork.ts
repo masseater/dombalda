@@ -1,14 +1,19 @@
 import { Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import type { Fleet } from "#/cast/index.ts";
 import type { Effects } from "#/effects/index.ts";
-import { clamp } from "#/math.ts";
+import { clamp, wrapTurn } from "#/math.ts";
 import { lamps } from "#/render/index.ts";
+import { lotsNear, nearestIn } from "#/rules/index.ts";
 import type { Dice, PostSpot } from "#/rules/index.ts";
 import { BUILDS, FRAILTY } from "./builds.ts";
 import type { Build, Frailty, Wound } from "./builds.ts";
-import { Collapse, weigh } from "./collapse.ts";
+import { Collapse, QUIET, weigh } from "./collapse.ts";
+import type { Way } from "./collapse.ts";
+import { finale } from "./finale.ts";
+import type { Shot } from "./finale.ts";
+import { Surge } from "./surge.ts";
 import { HEAVY, SEA, Truss } from "./truss.ts";
-import type { Limb, Tale } from "./truss.ts";
+import type { Limb } from "./truss.ts";
 
 interface Loose {
   limb: Limb;
@@ -19,6 +24,11 @@ interface Loose {
   spin: Vector3;
   out: Vector3;
   still: boolean;
+}
+
+export interface Raze {
+  lot: number;
+  face: number;
 }
 
 interface Hung {
@@ -39,9 +49,15 @@ const RING = [
   [-1, -1],
   [1, -1],
 ] as const;
-const QUIET: Tale = { snap() {}, strike() {} };
+
 const ASLEEP = 13;
-const DUST = { secs: 2.8, every: 0.12, pace: 82 } as const;
+const CRUSHES = { slack: 2, deck: 9, high: 60 } as const;
+const ASLANT = 0.72;
+const BILLOWS = [
+  { up: 13, on: 0, size: 42, rise: 3 },
+  { up: 24, on: 14, size: 40, rise: 7 },
+  { up: 11, on: 34, size: 32, rise: 4 },
+] as const;
 
 export const atSea = (x: number, z: number) => Math.abs(x) > SEA.x || Math.abs(z) > SEA.z;
 
@@ -54,6 +70,7 @@ export class Steelwork {
   readonly #build: Build;
   readonly #frailty: Frailty;
   readonly #out: 1 | -1;
+  readonly #tips: 1 | -1;
   readonly #high: number;
   #truss: Truss;
   #wounds: readonly Wound[];
@@ -69,9 +86,11 @@ export class Steelwork {
   #slow: Wave[] = [];
   #quick: Wave[] = [];
   #fall: Collapse | null = null;
-  #dust = Number.POSITIVE_INFINITY;
-  #due = 0;
-  #along = 1;
+  readonly #surge: Surge;
+  readonly #razed = new Set<number>();
+  #hits: Raze[] = [];
+  #crashed = 0;
+  #way: Way = { x: 1, z: 0 };
   #spare = { snaps: 0, strikes: 0 };
   #clock = 0;
   #busy = 0;
@@ -90,10 +109,12 @@ export class Steelwork {
     this.#spot = spot;
     this.#effects = effects;
     this.#dice = dice;
+    this.#surge = new Surge(effects, dice);
     this.#build = BUILDS[spot.post];
     this.#frailty = FRAILTY[spot.post];
     this.#out = spot.x > 0 ? 1 : -1;
-    this.#wounds = this.#frailty.wounds(this.#out);
+    this.#tips = spot.post === "tower" ? (-this.#out as 1 | -1) : this.#out;
+    this.#wounds = this.#frailty.wounds(this.#tips);
     this.#poses = fleet.head.joints.map(() => new Matrix4().makeTranslation(spot.x, 0, spot.z));
     this.#truss = this.#raised();
     this.#high = Math.max(...this.#truss.rest);
@@ -157,13 +178,14 @@ export class Steelwork {
     this.#hung = [];
     this.#bend.fill(0);
     this.#bent.fill(0);
-    this.#dust = Number.POSITIVE_INFINITY;
+    this.#crashed = 0;
+    this.#razed.clear();
   }
 
   #jolted(by: number): void {
     const { give } = this.#frailty;
     const push = give * Math.min(1, by * 22 + 0.25);
-    const [x, z] = [this.#out, this.#dice.between(-0.7, 0.7)];
+    const [x, z] = [this.#tips, this.#dice.between(-0.7, 0.7)];
     this.#slow[0]!.v += x * push * 0.9;
     this.#slow[1]!.v += z * push * 0.9;
     this.#quick[0]!.v += x * push * 4;
@@ -254,25 +276,38 @@ export class Steelwork {
 
   topple(face: number): void {
     if (this.#fall) return;
+    const turn = this.#spot.post === "tower" ? this.#townward(face) : this.#onward(face);
+    this.#way = { x: Math.cos(turn), z: Math.sin(turn) };
+    this.#deform();
+    this.#truss.yield();
+    this.#fall = new Collapse(this.#truss, this.#build, this.#way);
+    this.#busy = ASLEEP;
+    for (const name of ["lift", "flight"]) this.#drop(name, false);
+  }
+
+  #onward(face: number): number {
     const along = Math.abs(Math.cos(face)) < 0.02 ? this.#out : Math.sign(Math.cos(face));
     const bent = this.#bend.findIndex((by) => by > 0);
     const lead = RING[bent < 0 ? 0 : bent]![1];
     const turn = clamp(Math.sin(face) * 0.12, -0.1, 0.1) || lead * 0.03;
-    this.#along = along;
-    this.#deform();
-    this.#truss.yield();
-    this.#fall = new Collapse(this.#truss, this.#build, {
-      x: along * Math.cos(turn),
-      z: Math.sin(turn),
-    });
-    this.#dust = Number.POSITIVE_INFINITY;
-    this.#busy = ASLEEP;
-    const { x, z } = this.#spot;
-    const wide = this.#high * 0.09;
-    for (const s of [1, -1]) this.#groan(new Vector3(along * wide, this.#build.knee, s * wide), 4);
-    for (const name of ["lift", "flight"]) this.#drop(name, false);
-    this.#effects.shock(x + along * wide, 0, z, wide * 1.6);
-    this.#effects.puff({ x: x + along * wide, y: 4, z, size: wide * 1.4 });
+    return along > 0 ? turn : Math.PI - turn;
+  }
+
+  #townward(face: number): number {
+    const town = this.#out > 0 ? Math.PI : 0;
+    const beaten = wrapTurn(face + Math.PI - town);
+    return town + (beaten > 0 ? -ASLANT : ASLANT);
+  }
+
+  #buckled(u: number, w: number): void {
+    const [x, z] = [this.#spot.x + u, this.#spot.z + w];
+    const wide = this.#high * 0.06;
+    this.#groan(new Vector3(u, this.#build.knee, w), 4);
+    this.#effects.shock(x, 0, z, wide * 1.7);
+    this.#effects.puff({ x, y: 3, z, size: wide * 1.5 });
+    this.#effects.rubble({ x, y: 2, z, dirY: 0.8, spread: 1.2, speed: 30, count: 14, size: 1.3 });
+    this.#effects.sparks({ x, y: 4, z, dirY: 0.7, spread: 1.3, speed: 48, count: 34, size: 1.6 });
+    this.#effects.thud(x, z, 6);
   }
 
   settle(): void {
@@ -378,7 +413,7 @@ export class Steelwork {
     const [qx, qz] = this.#quick as [Wave, Wave];
     const leg = this.#bent.findIndex((by) => by > 0.01);
     const lean = this.#leant;
-    const [tiltX, tiltZ] = [this.#out * lean, (leg < 0 ? 0 : RING[leg]![1]) * lean * 0.5];
+    const [tiltX, tiltZ] = [this.#tips * lean, (leg < 0 ? 0 : RING[leg]![1]) * lean * 0.5];
     for (let k = 0; k < nodes * 3; k += 3) {
       const [x, y, z] = [rest[k]!, rest[k + 1]!, rest[k + 2]!];
       const u = y / high;
@@ -461,14 +496,41 @@ export class Steelwork {
     fall.step(secs, {
       snap: (x, y, z) => this.#snapped(x, y, z),
       strike: (x, z, speed, heft) => this.#struck(x, z, speed, heft),
+      buckle: (x, z) => this.#buckled(x, z),
     });
-    if (this.#dust === Number.POSITIVE_INFINITY && fall.lean > 1.3) this.#crashed();
-    if (this.#dust > DUST.secs) return;
-    this.#dust += secs;
-    this.#due -= secs;
-    if (this.#due > 0) return;
-    this.#due = DUST.every;
-    this.#rolled(this.#dust);
+    this.#fell(fall);
+    if (this.#spot.post === "tower") this.#raze(fall);
+    this.#surge.step(secs);
+  }
+
+  razed(): Raze[] {
+    const hits = this.#hits;
+    this.#hits = [];
+    return hits;
+  }
+
+  shot(): Shot | null {
+    if (!this.#fall || this.#spot.post !== "tower" || this.#busy <= 0) return null;
+    return finale(this.#spot, this.#way, this.#fall.age);
+  }
+
+  #raze({ age }: Collapse): void {
+    if (age < 1) return;
+    const { nodes, at, rest } = this.#truss;
+    const [, neck] = this.#build.waist;
+    const face = Math.atan2(this.#way.z, this.#way.x);
+    for (let n = 0, k = 0; n < nodes; n++, k += 3) {
+      const y = at[k + 1]!;
+      if (y > CRUSHES.high) continue;
+      const [x, z] = [this.#spot.x + at[k]!, this.#spot.z + at[k + 2]!];
+      const slack = Math.abs(rest[k + 1]! - neck) < 14 ? CRUSHES.deck : CRUSHES.slack;
+      for (const lot of lotsNear(x, z, slack)) {
+        if (lot.h < y || this.#razed.has(lot.id)) continue;
+        if (nearestIn(lot, x, z).far > slack) continue;
+        this.#razed.add(lot.id);
+        this.#hits.push({ lot: lot.id, face: face + this.#dice.between(-0.7, 0.7) });
+      }
+    }
   }
 
   #snapped(x: number, y: number, z: number): void {
@@ -483,7 +545,9 @@ export class Steelwork {
     const [x, z] = [this.#spot.x + u, this.#spot.z + w];
     const size = clamp(4 + speed * 0.13 + heft * 0.9, 5, 20);
     const dice = this.#dice;
-    const [driftX, driftZ] = [this.#along * speed * 0.16, dice.between(-12, 12)];
+    const [driftX, driftZ] = [this.#way.x, this.#way.z].map(
+      (by) => by * speed * 0.16 + dice.between(-8, 8),
+    ) as [number, number];
     if (atSea(x, z)) {
       this.#splash(x, z, size, speed);
       return;
@@ -503,41 +567,39 @@ export class Steelwork {
         z,
         size: size * (1.3 - up * 0.3),
         driftY: speed * 0.55 * up,
-        driftX: this.#along * speed * 0.1,
+        driftX: this.#way.x * speed * 0.1,
         secs: 2.6,
         tone: "steam",
       });
     this.#effects.thud(x, z, 2);
   }
 
-  #crashed(): void {
-    this.#dust = 0;
+  #fell(fall: Collapse): void {
+    if (this.#crashed > 1) return;
     const { x, z } = this.#spot;
-    const reach = this.#high * 0.4;
-    this.#effects.thud(x + this.#along * reach, z, 10);
-    this.#effects.shock(x + this.#along * reach * 0.5, 0, z, this.#high * 0.16);
-  }
-
-  #rolled(age: number): void {
-    const dice = this.#dice;
     const share = this.#high / 210;
-    const far = age * DUST.pace;
-    const size = (12 + 9 * share) * (1 - age / (DUST.secs * 2.2));
-    for (const way of [1, -1]) {
-      const run = way > 0 ? far + this.#high * 0.3 : far * 0.7;
-      const x = this.#spot.x + this.#along * way * run * (0.4 + share * 0.6);
-      const z = this.#spot.z + dice.between(-15, 15);
-      const sea = atSea(x, z);
+    const first = this.#crashed === 0;
+    const reach = this.#high * 0.2;
+    const spent = { x: this.#way.x * reach, z: this.#way.z * reach };
+    const hit = first ? fall.landed : fall.lean > 1.3 ? spent : null;
+    if (!hit) return;
+    this.#crashed++;
+    const [u, w] = [x + hit.x, z + hit.z];
+    this.#effects.thud(u, w, 10);
+    this.#effects.shock(u, 0, w, this.#high * 0.16);
+    for (const { up, on, size, rise } of first ? BILLOWS : BILLOWS.slice(0, 1))
       this.#effects.puff({
-        x,
-        y: size * 0.62,
-        z,
-        size: sea ? size * 0.7 : size,
-        driftX: this.#along * way * 24,
-        driftZ: dice.between(-14, 14),
-        tone: sea ? "steam" : "concrete",
+        x: u + this.#way.x * on * share,
+        y: up * share,
+        z: w + this.#way.z * on * share,
+        size: size * share,
+        driftX: this.#way.x * 8,
+        driftY: rise,
+        driftZ: this.#way.z * 8,
+        secs: 5.5,
       });
-    }
+    if (first && share === 1) this.#surge.streets(u, w, 24, 80);
+    this.#surge.avenue(u, 12 + 10 * share, 125 * Math.sqrt(share));
   }
 
   #poseAll(): void {

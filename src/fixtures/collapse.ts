@@ -7,7 +7,9 @@ export interface Way {
   z: number;
 }
 
-const QUIET: Tale = { snap() {}, strike() {} };
+export const QUIET: Tale = { snap() {}, strike() {}, buckle() {} };
+
+const LOW = 9;
 
 const nodesOf = (truss: Truss) => [...Array(truss.nodes).keys()];
 
@@ -50,6 +52,7 @@ export class Collapse {
   readonly #build: Build;
   readonly #way: Way;
   readonly #feet: readonly number[];
+  readonly #folds: number;
   readonly #high: number;
   age = 0;
   #done = 0;
@@ -64,6 +67,7 @@ export class Collapse {
     this.#feet = nodesOf(truss)
       .filter((n) => light[n] === 0)
       .toSorted((a, b) => lead(b) - lead(a));
+    this.#folds = this.#feet.filter((n) => lead(n) > lead(this.#feet[0]!) * -0.4).length;
     this.#high = Math.max(...nodesOf(truss).map((n) => rest[n * 3 + 1]!));
   }
 
@@ -82,17 +86,30 @@ export class Collapse {
     return all ? Math.atan2(out, Math.max(0.1, up)) : 0;
   }
 
+  get landed(): Way | null {
+    const { at, rest } = this.truss;
+    const [, neck] = this.#build.waist;
+    const level = nodesOf(this.truss).filter((n) => Math.abs(rest[n * 3 + 1]! - neck) < 0.5);
+    if (Math.min(...level.map((n) => at[n * 3 + 1]!)) > LOW) return null;
+    const mean = (k: number) => level.reduce((sum, n) => sum + at[n * 3 + k]!, 0) / level.length;
+    return { x: mean(0), z: mean(2) };
+  }
+
   step(secs: number, tale: Tale): void {
     this.age += secs;
     const { field } = this.truss;
     const { knee, push } = this.#build;
     const { lean } = this;
+    const { gap, folds } = { gap: this.#build.gap, folds: this.#folds };
     const deeds: readonly (readonly [due: boolean, deed: () => void])[] = [
-      [true, () => this.#buckle(this.#feet[0]!, 7)],
-      [this.age > 0.45, () => this.#buckle(this.#feet[1]!, 7)],
-      [lean > 0.24, () => this.#crack()],
-      [lean > 0.35, () => this.#lift(this.#feet[2]!)],
-      [lean > 0.42, () => this.#lift(this.#feet[3]!)],
+      ...this.#feet
+        .slice(0, folds)
+        .map((foot, n) => [this.age > n * gap, () => this.#buckle(foot, 7, tale)] as const),
+      [lean > this.#build.gives, () => this.#crack(0.5)],
+      [lean > this.#build.parts, () => this.#crack(Number.NEGATIVE_INFINITY)],
+      ...this.#feet
+        .slice(folds)
+        .map((foot, n) => [lean > 0.35 + n * 0.07, () => this.#lift(foot)] as const),
       [lean > 0.75, () => (this.truss.grace = 1.6)],
       [lean > 1.25, () => Object.assign(this.truss, { grace: 7, calm: 1.6 })],
     ];
@@ -114,8 +131,9 @@ export class Collapse {
       .toSorted((a, b) => out(a) - out(b))[0]!;
   }
 
-  #buckle(foot: number, kick: number): void {
+  #buckle(foot: number, kick: number, tale: Tale): void {
     const { truss } = this;
+    tale.buckle(truss.rest[foot * 3]!, truss.rest[foot * 3 + 2]!);
     const knee = this.#knee(foot);
     const tall = (link: Link) => link.tall;
     truss.loosen(knee, tall);
@@ -130,7 +148,7 @@ export class Collapse {
     this.truss.light[foot] = 0.4;
   }
 
-  #crack(): void {
+  #crack(behind: number): void {
     const { truss } = this;
     const { links, rest } = truss;
     const { x, z } = this.#way;
@@ -139,7 +157,7 @@ export class Collapse {
       const [p, q] = [link.a, link.b].toSorted((a, b) => rest[a * 3 + 1]! - rest[b * 3 + 1]!);
       if (!link.live || rest[p! * 3 + 1]! > low + 1 || rest[q! * 3 + 1]! < high - 1) return;
       const ahead = [p!, q!].map((k) => rest[k * 3]! * x + rest[k * 3 + 2]! * z);
-      if (Math.max(...ahead) > 0.5) truss.split(n, link.a === p ? "a" : "b");
+      if (Math.max(...ahead) > behind) truss.split(n, link.a === p ? "a" : "b");
     });
   }
 }

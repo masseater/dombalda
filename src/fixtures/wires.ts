@@ -31,6 +31,8 @@ const BITS = 14;
 const FINE = 0.00062;
 const LASTS = 7;
 
+export type End = "a" | "b";
+
 export interface Span {
   sag: number;
   thick: number;
@@ -124,14 +126,14 @@ export class Wires {
     this.#slack(wire);
   }
 
-  move(row: number, end: "a" | "b", to: Vector3): void {
+  move(row: number, end: End, to: Vector3): void {
     const wire = this.#wires[row]!;
     if (wire[end].distanceToSquared(to) < 1e-6) return;
     wire[end].copy(to);
     if (!wire.loose) this.#slack(wire);
   }
 
-  cut(row: number, end: "a" | "b"): boolean {
+  cut(row: number, end: End): boolean {
     const wire = this.#wires[row]!;
     if (wire.loose?.[end]) return false;
     wire.loose ??= { a: false, b: false };
@@ -164,9 +166,12 @@ export class Wires {
     return found;
   }
 
-  tip(row: number, end: "a" | "b", into: Vector3): Vector3 {
-    const { at } = this.#wires[row]!;
-    return into.fromArray(at, end === "a" ? 0 : BITS * 3);
+  tip(row: number, end: End, into: Vector3): Vector3 {
+    return this.along(row, end === "a" ? 0 : 1, into);
+  }
+
+  along(row: number, share: number, into: Vector3): Vector3 {
+    return into.fromArray(this.#wires[row]!.at, Math.round(share * BITS) * 3);
   }
 
   #slack(wire: Wire): void {
