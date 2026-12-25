@@ -116,7 +116,16 @@ export class Troupe {
     return puppet;
   }
 
+  #dismiss({ heroes }: Scene): void {
+    for (const [id, cast] of this.#puppets) {
+      if (heroes.some((hero) => hero.id === id)) continue;
+      this.#rest(cast);
+      this.#puppets.delete(id);
+    }
+  }
+
   draw(scene: Scene, clock: number, secs: number): void {
+    this.#dismiss(scene);
     const { hashiX, hashiZ, phase, winner } = scene.flow;
     const over = phase === "over";
     const flow = over ? ({ ...scene.flow, hashi: "away", ladle: "away" } as const) : scene.flow;
