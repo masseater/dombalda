@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
-import { CLERK, LINES } from "./lines.ts";
+import { CLERK, LINES, mannerOf } from "./lines.ts";
 import type { LineId } from "./lines.ts";
 
 const PORT = 50121;
@@ -50,12 +50,15 @@ async function ask(path: string, words: Record<string, string>, body = ""): Prom
   return answer;
 }
 
-async function said(text: string): Promise<Uint8Array> {
-  const { speed, tone, open, hold, pause: gap, lead, rest } = CLERK.delivery;
+async function said(id: LineId): Promise<Uint8Array> {
+  const text = LINES[id];
+  const { speed, tone, bite = 1, open, hold, pause: gap, lead, rest } = mannerOf(id);
   const speaker = CLERK.speaker.toString();
   const answer = await ask("accent_phrases", { text, speaker, is_kana: "true" });
   const phrases = (await answer.json()) as Phrase[];
   const first = phrases[0]!.moras[0]!;
+  const start = (first.consonant_length ?? 0) * bite;
+  if (first.consonant_length !== null) first.consonant_length = start;
   first.vowel_length *= open;
   phrases.at(-1)!.moras.at(-1)!.vowel_length *= hold;
   const query = {
@@ -64,7 +67,7 @@ async function said(text: string): Promise<Uint8Array> {
     pitchScale: 0,
     intonationScale: tone,
     volumeScale: 1,
-    prePhonemeLength: lead * speed - (first.consonant_length ?? 0),
+    prePhonemeLength: lead * speed - start,
     postPhonemeLength: rest,
     pauseLength: null,
     pauseLengthScale: gap,
@@ -89,7 +92,7 @@ async function awake(): Promise<void> {
 }
 
 export function linePath(root: string, id: LineId): string {
-  const manner = JSON.stringify([CLERK.sha256, CLERK.speaker, CLERK.delivery, LINES[id]]);
+  const manner = JSON.stringify([CLERK.sha256, CLERK.speaker, mannerOf(id), LINES[id]]);
   const seal = createHash("sha256").update(manner).digest("hex").slice(0, 10);
   return join(root, "lines", [id, seal, "wav"].join("."));
 }
@@ -103,7 +106,7 @@ export async function record(root: string): Promise<void> {
   const engine = spawn(join(home, "opt/voicevox_engine/run"), words, { stdio: "ignore" });
   try {
     await awake();
-    for (const id of missing) writeFileSync(linePath(root, id), await said(LINES[id]));
+    for (const id of missing) writeFileSync(linePath(root, id), await said(id));
   } finally {
     engine.kill();
   }

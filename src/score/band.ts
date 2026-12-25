@@ -1,5 +1,5 @@
-import { blank, gainOf, loudness, Sampled, samples, Stack } from "#/studio/index.ts";
-import type { Player, Strip, Voicing } from "#/studio/index.ts";
+import { blank, Choice, gainOf, loudness, Sampled, samples, Stack } from "#/studio/index.ts";
+import type { LineId, Player, Strip, Voicing } from "#/studio/index.ts";
 
 const BARS = "Idiophones/Struck Idiophones";
 const SKINS = "Membranophones/Struck Membranophones";
@@ -23,6 +23,9 @@ const vcsl = (folder: string, more: Partial<Voicing> = {}) =>
 
 const skin = (shift: number, ring: number) =>
   vsco(`${GIANT}/hand`, { like: /hit_ff?_/, shift, ring, out: ring, width: 0.3 });
+
+const shouted = (jar: LineId) =>
+  new Sampled({ jar, at: [0.22], ring: 1, out: 0.1, punch: 0.06, width: 0 });
 
 const cutLow = (hz: number) => ({ kind: "high", hz }) as const;
 const lift = (hz: number, db: number, q = 0.9) => ({ kind: "bell", hz, db, q }) as const;
@@ -489,6 +492,48 @@ export const BAND = {
     strip: { db: -10, bands: [cutLow(1200)] },
     room: "kitchen",
     send: -16,
+  },
+  call: {
+    voice: () => new Choice([shouted("sayDye"), shouted("sayBoil"), shouted("sayHunted")]),
+    strip: {
+      db: 17,
+      bands: [cutLow(110)],
+      squeeze: { over: -34, ratio: 4, attack: 0.003, release: 0.07, knee: 8 },
+      drive: 1.2,
+    },
+    room: "kitchen",
+    send: -30,
+  },
+  tubeTick: {
+    voice: () =>
+      new Stack([
+        { player: new Sampled({ jar: "tubeTick", at: [2.91, 2.44, 3.5], ring: 0.05, out: 0.05 }) },
+        {
+          player: new Sampled({ jar: "tubeStart", at: [0.25, 0.32, 0.4], ring: 0.03, out: 0.04 }),
+          db: -4,
+        },
+      ]),
+    strip: { db: -4, pan: 0.12, bands: [cutLow(400)] },
+    room: "kitchen",
+    send: -12,
+  },
+  tubeLit: {
+    voice: () => new Sampled({ jar: "tubeStart", at: [0.915], ring: 0.35, out: 0.4 }),
+    strip: { db: -2, bands: [cutLow(90)] },
+    room: "kitchen",
+    send: -12,
+  },
+  tubeHum: {
+    voice: () => new Sampled({ jar: "tubeHum", at: [3.4], shift: -0.4, out: 0.012 }),
+    strip: { db: -21, bands: [cutLow(90)] },
+    room: "kitchen",
+    send: -16,
+  },
+  lightSwitch: {
+    voice: () => new Sampled({ jar: "lightSwitch", at: [0.135], ring: 0.08, out: 0.1 }),
+    strip: { db: -11, bands: [cutLow(200)] },
+    room: "kitchen",
+    send: -10,
   },
 } satisfies Record<string, Seat>;
 

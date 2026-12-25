@@ -262,3 +262,15 @@ export class Stack implements Player {
       );
   }
 }
+
+export class Choice implements Player {
+  readonly #players: readonly Player[];
+
+  constructor(players: readonly Player[]) {
+    this.#players = players;
+  }
+
+  play(onto: Wave, note: Note, gain: number): void {
+    this.#players[note.pitch]?.play(onto, { ...note, pitch: 0 }, gain);
+  }
+}

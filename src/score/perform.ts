@@ -1,4 +1,14 @@
-import { blank, dress, echo, gainOf, hall, lay, lengthOf, samples } from "#/studio/index.ts";
+import {
+  blank,
+  dress,
+  echo,
+  gainOf,
+  hall,
+  lay,
+  lengthOf,
+  samples,
+  squeeze,
+} from "#/studio/index.ts";
 import type { Wave } from "#/studio/index.ts";
 import { called, seatOf } from "./band.ts";
 import type { Name, Room } from "./band.ts";
@@ -72,11 +82,9 @@ export function perform(cell: Cell, bpm: number, lead = 0, tail = 1): Session {
   return { waves, secs };
 }
 
-export function blend(
-  waves: ReadonlyMap<Name, Wave>,
-  balance: Partial<Record<Name, number>> = {},
-): Wave {
-  const length = Math.max(...[...waves.values()].map(lengthOf));
+type Balance = Partial<Record<Name, number>>;
+
+function gathered(waves: ReadonlyMap<Name, Wave>, balance: Balance, length: number): Wave {
   const out = blank(length);
   const sends: Partial<Record<Room, Wave>> = {};
   for (const [name, wave] of waves) {
@@ -88,5 +96,26 @@ export function blend(
   }
   for (const [room, bus] of Object.entries(sends) as [Room, Wave][])
     lay(out, echo(bus, ROOMS[room]), 0);
+  return out;
+}
+
+const YIELD = { over: -26, ratio: 2, attack: 0.02, release: 0.14, knee: 8 };
+const AHEAD = 0.2;
+
+function apart(waves: ReadonlyMap<Name, Wave>, names: readonly Name[]): Map<Name, Wave>[] {
+  const [inside, outside] = [new Map<Name, Wave>(), new Map<Name, Wave>()];
+  for (const [name, wave] of waves) (names.includes(name) ? inside : outside).set(name, wave);
+  return [inside, outside];
+}
+
+export function blend(waves: ReadonlyMap<Name, Wave>, balance: Balance = {}): Wave {
+  const length = Math.max(...[...waves.values()].map(lengthOf));
+  const call = waves.get("call");
+  if (!call) return gathered(waves, balance, length);
+  const [fore, back] = apart(waves, ["call", "odaiko"]) as [Map<Name, Wave>, Map<Name, Wave>];
+  const key = blank(length);
+  lay(key, call, -samples(AHEAD));
+  const out = squeeze(gathered(back, balance, length), YIELD, key);
+  lay(out, gathered(fore, balance, length), 0);
   return out;
 }

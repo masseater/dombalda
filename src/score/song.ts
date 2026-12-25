@@ -30,7 +30,7 @@ export function lengthIn(stretch: Stretch): number {
   return (stretch.cell.bars * METER * 60) / stretch.bpm;
 }
 
-const LEAD = 0.1;
+const LEAD = 0.2;
 
 export function sung(stretches: readonly Stretch[], secs: number, plan: Finish): Wave {
   const out = blank(samples(secs));

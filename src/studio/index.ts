@@ -1,6 +1,6 @@
 export { dress, finish } from "./desk.ts";
 export type { Finish, Strip } from "./desk.ts";
-export { crestOf, drive, limit } from "./dynamics.ts";
+export { crestOf, drive, limit, squeeze } from "./dynamics.ts";
 export { tone } from "./filter.ts";
 export type { Band } from "./filter.ts";
 export { stock } from "./larder.ts";
@@ -11,7 +11,7 @@ export { midiOf } from "./midi.ts";
 export type { Pace, Struck } from "./midi.ts";
 export { saveMp3, saveWav, saveWebm } from "./press.ts";
 export { echo, hall } from "./room.ts";
-export { read, recorded, Sampled, Stack } from "./sampler.ts";
+export { Choice, read, recorded, Sampled, Stack } from "./sampler.ts";
 export type { Player, Voicing } from "./sampler.ts";
 export type { JarId } from "./shelf.ts";
 export { takeFrom } from "./takes.ts";

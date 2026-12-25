@@ -699,5 +699,37 @@ export const JARS = {
     url: "https://cdn.freesound.org/previews/497/497093_942821-hq.ogg",
     sha256: "818b32b230b6b67058cd72ce3cee5d250eea422314f6b9d8650c17970e5ec0fd",
   },
+  tubeStart: {
+    title: "Fluorescent lamp start 9.wav",
+    by: "gilligan_itm",
+    terms: "CC0 1.0",
+    page: "https://freesound.org/s/145119/",
+    url: "https://cdn.freesound.org/previews/145/145119_1803710-hq.ogg",
+    sha256: "7a6075e0f8270a619599254824bce4e7e9a9e44de460ece10101b88cea223e67",
+  },
+  tubeTick: {
+    title: "fluorescent light flickering 1.wav",
+    by: "TemperMode",
+    terms: "CC0 1.0",
+    page: "https://freesound.org/s/484157/",
+    url: "https://cdn.freesound.org/previews/484/484157_1655334-hq.ogg",
+    sha256: "f8519ec8322ac87d0ba9026e3a68a97c49a6a00a09aaa5829a00e363483040f8",
+  },
+  tubeHum: {
+    title: "Fluorescent lights turning on and off",
+    by: "ThabzMalik",
+    terms: "CC0 1.0",
+    page: "https://freesound.org/s/767055/",
+    url: "https://cdn.freesound.org/previews/767/767055_15764451-hq.ogg",
+    sha256: "5b84b63fc1822ddda4aa23b48069ae8f24310c39112770b40aaa33d2886f5006",
+  },
+  lightSwitch: {
+    title: "Light Switch Turn Off Sound",
+    by: "ChrisTutorials",
+    terms: "CC0 1.0",
+    page: "https://freesound.org/s/440499/",
+    url: "https://cdn.freesound.org/previews/440/440499_4629347-hq.ogg",
+    sha256: "4c00f1a9b1ea23410bf63ac414e59f6b38cd3deceb1fea0eb6747a0c24579317",
+  },
 } satisfies Record<string, Jar>;
 export type JarId = keyof typeof JARS;

@@ -1,11 +1,61 @@
 import { beats, brawl, pourOurs, pressed, push } from "./match.ts";
-import { again, cell, raised, slice, whole } from "./cell.ts";
+import { again, cell, joined, raised, slice, whole } from "./cell.ts";
 import { hasten, hits, later, moved, swell, within } from "./notation.ts";
 import type { Beat } from "./notation.ts";
-import type { Cell } from "./perform.ts";
+import type { Cell, Parts } from "./perform.ts";
 import { marksOf } from "./song.ts";
 import type { Marks, Stretch } from "./song.ts";
 import { eighths, quarters, SIEGE, sixteenths } from "./themes.ts";
+
+const fast = (bars: number) => (bars * 4 * 60) / 180;
+const SHIME = 55.5;
+const CRISIS = SHIME + fast(8);
+const BRINK = CRISIS + fast(4);
+const CORE = BRINK + fast(1);
+const TITLE = CORE + fast(4) + 0.4;
+
+export const TRAILER_SECS = 84;
+
+const tap = (at: number, pitch = 0, beats = 0.25, force = 1): Beat => ({
+  at,
+  beats,
+  pitches: [pitch],
+  force,
+});
+
+interface Tube {
+  glows: readonly (readonly [on: number, off: number])[];
+  key: number;
+}
+
+const WAKING: Tube = {
+  key: 4,
+  glows: [
+    [0, 0.07],
+    [0.5, 0.57],
+    [0.66, 0.73],
+    [1, 4],
+  ],
+};
+const DYING: Tube = {
+  key: -3,
+  glows: [
+    [TITLE + 2.25, 82],
+    [82.08, 82.3],
+    [82.38, 82.7],
+    [82.78, 82.86],
+  ],
+};
+
+function humming({ glows, key }: Tube, start: number, bpm: number): Beat[] {
+  const beat = (sec: number) => ((sec - start) * bpm) / 60;
+  return glows.map(([on, off]) => tap(beat(on), key, beat(off) - beat(on)));
+}
+
+const litUp = humming(WAKING, 0, 120);
+const wentOut = humming(DYING, TITLE, 160);
+const ends = (beats: readonly Beat[], force: number) =>
+  beats.map(({ at, beats: long }) => tap(at + long, 0, 0.25, force));
 
 const siege = eighths(SIEGE.line, 0.85);
 const charge = later(within(siege, 0, 16), 8);
@@ -28,7 +78,7 @@ const war: Cell = {
       .... .... .... .... | .... .... .... .... | x.x. x.x. x.x. x.x. | x.x. x.x. x.x. x.x. |
       xoxo xoxo xoxo xoxo | xoxo xoxo xoxo xoxo | xxxx xxxx xxxx xxxx`),
     gong: hits(`
-      X... .... .... .... | .... .... .... .... | X... .... .... .... | .... .... .... .... |
+      .... .... .... .... | .... .... .... .... | X... .... .... .... | .... .... .... .... |
       .... .... .... .... | .... .... .... .... | .... .... .... ....`),
     crash: hits(`
       .... .... .... .... | .... .... .... .... | X... .... .... .... | .... .... .... .... |
@@ -51,6 +101,9 @@ const war: Cell = {
       ),
       8,
     ),
+    tubeHum: litUp,
+    tubeTick: litUp.slice(0, -1).map(({ at }) => tap(at)),
+    tubeLit: litUp.slice(-1).map(({ at }) => tap(at)),
     cellosShake: quarters(
       "B2 - - - | B2 - - - | B2 - - - | F#2 - - - | G2 - - - | C#3 - - - | F#2 - - -",
       0.7,
@@ -80,18 +133,35 @@ const pickup: Cell = {
   },
 };
 
-const parade = cell(8, whole(push[0]!).parts, again(beats.galop.parts, 4, 2));
+const CALLS = [0, 8, 16];
+const CALL = 2;
+const CALLED = 0.5;
+const BREATH = 0.5;
 
+function giving(parts: Parts, calls: readonly number[]): Parts {
+  const free = ({ at }: Beat) => !calls.some((call) => at >= call - BREATH && at < call + CALL);
+  return Object.fromEntries(
+    Object.entries(parts).map(([name, played]) => [name, played.filter(free)]),
+  );
+}
+
+const parade = cell(
+  8,
+  giving(joined([whole(push[0]!).parts, again(beats.galop.parts, 4, 2)]), [32]),
+);
+
+const { crash: _, ...galop } = beats.galopFull.parts;
 const shouts = cell(
   6,
-  slice(whole(push[2]!).parts, 0, 6),
-  slice(again(beats.galopFull.parts, 4, 2), 0, 6),
+  giving(slice(joined([push[2]!.top, again(galop, 4, 2)]), 0, 6), CALLS),
+  slice(push[2]!.low, 0, 6),
   {
+    call: CALLS.map((at, turn) => tap(at + CALLED, turn, CALL)),
     odaiko: hits(
-      "X... .... .... .... | .... .... .... .... | X... .... .... .... | .... .... .... .... | X... .... .... .... | .... .... .... ....",
+      "X... .... .... .... | X... .... .... .... | X... .... .... .... | X... .... .... .... | X... .... .... .... | X... .... .... ....",
     ),
     crash: hits(
-      ".... .... .... .... | .... .... .... .... | X... .... .... .... | .... .... .... .... | X... .... .... .... | .... .... .... ....",
+      ".... .... .... .... | X... .... .... .... | .... .... .... .... | X... .... .... .... | .... .... .... .... | X... .... .... ....",
     ),
   },
 );
@@ -180,23 +250,17 @@ const title: Cell = {
       0.7,
     ),
     counterBell: hits(".... .... .... .... | .... .... X... .... | .... .... .... ...."),
+    tubeHum: wentOut,
+    tubeTick: ends(wentOut, 0.5),
+    lightSwitch: ends(wentOut.slice(-1), 0.8),
   },
 };
-
-const fast = (bars: number) => (bars * 4 * 60) / 180;
-const SHIME = 55.5;
-const CRISIS = SHIME + fast(8);
-const BRINK = CRISIS + fast(4);
-const CORE = BRINK + fast(1);
-const TITLE = CORE + fast(4) + 0.4;
-
-export const TRAILER_SECS = 84;
 
 export const trailer: Stretch[] = [
   { name: "合戦", at: 0, bpm: 120, cell: war, until: 14, db: -1 },
   { name: "箸がつまむ", at: 14, bpm: 60, cell: hush, tail: 2 },
   { name: "看板", at: 16.5, bpm: 160, cell: pickup },
-  { name: "具の行進", at: 18, bpm: 160, cell: parade, db: 2.5 },
+  { name: "具の行進", at: 18, bpm: 160, cell: parade, until: 30, db: 2.5 },
   { name: "三つの掛け声", at: 30, bpm: 160, cell: shouts, until: 39, db: 2 },
   { name: "箸にねらわれる", at: 39, bpm: 160, cell: chopsticks },
   { name: "乱戦", at: 42, bpm: 160, cell: scrum, db: 1 },
@@ -225,6 +289,8 @@ function hitsOf(): Hit[] {
     power,
   });
   return [
+    ...WAKING.glows.map(([on]) => hit(on, "lamp", 1)),
+    ...DYING.glows.map(([, off]) => hit(off, "dark", 1)),
     hit(0, "taiko", 1),
     hit(4, "charge", 1),
     hit(8, "charge", 0.8),
