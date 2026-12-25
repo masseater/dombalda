@@ -74,6 +74,7 @@ export class Foresight {
       vanish: (_, secs) => {
         this.#dive = ticks(secs);
       },
+      carry: nothing,
       steel: nothing,
       haste: nothing,
       heal: nothing,

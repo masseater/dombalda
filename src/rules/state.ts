@@ -166,6 +166,8 @@ export interface Tally {
   healed: number;
   toPosts: number;
   painted: number;
+  snared: number;
+  stewed: number;
 }
 
 export interface Snapshot {

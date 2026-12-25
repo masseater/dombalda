@@ -3,6 +3,7 @@ import {
   AKA,
   CREW,
   diceOf,
+  DONENESS,
   LEVELS,
   NOBODY,
   POST_BODY,
@@ -43,6 +44,9 @@ export interface Hero extends HeroState, OwnState, Tally {
   burn: number;
   burnLeft: number;
   burnBy: number;
+  ward: number;
+  wardLeft: number;
+  wardBy: number;
   dive: number;
   guardLeft: number;
   grabbed: boolean;
@@ -88,6 +92,7 @@ export interface Zone extends ZoneState {
   spec: Patch;
   power: number;
   prime: boolean;
+  penned?: number[];
 }
 
 export interface Post extends PostState {
@@ -149,7 +154,7 @@ function heroOf(seat: Seat, id: number, arena: Arena, order: number): Hero {
     guard: 0,
     level: 1,
     xp: 0,
-    done: 0,
+    done: DONENESS.fresh,
     price: priceOf(kit),
     out: 0,
     act: "none",
@@ -199,6 +204,9 @@ function heroOf(seat: Seat, id: number, arena: Arena, order: number): Hero {
     burn: 0,
     burnLeft: 0,
     burnBy: NOBODY,
+    ward: 0,
+    wardLeft: 0,
+    wardBy: NOBODY,
     dive: 0,
     guardLeft: 0,
     grabbed: false,
@@ -216,6 +224,8 @@ function heroOf(seat: Seat, id: number, arena: Arena, order: number): Hero {
     taken: 0,
     healed: 0,
     painted: 0,
+    snared: 0,
+    stewed: 0,
     callLeft: 0,
   };
 }

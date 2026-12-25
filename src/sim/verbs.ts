@@ -47,8 +47,17 @@ export function aidArea(world: World, by: Hero, area: Area, help: Help, at: Spot
       friend.haste = help.haste.share;
       friend.hasteLeft = ticks(help.haste.secs);
     }
-    if (help.cook && friend !== by)
-      friend.done = clamp(friend.done + help.cook, 0, Math.max(friend.done, DONENESS.over - 1));
+    if (friend === by) continue;
+    if (help.ward) {
+      friend.ward = help.ward.share;
+      friend.wardLeft = ticks(help.ward.secs);
+      friend.wardBy = by.id;
+    }
+    if (help.cook) {
+      const before = friend.done;
+      friend.done = clamp(before + help.cook, 0, Math.max(before, DONENESS.over - 1));
+      by.stewed += friend.done - before;
+    }
   }
   return aided;
 }
@@ -199,6 +208,17 @@ export function verbsOf(world: World): BodyVerbs {
       hero.hopSpan = span;
       hero.rushX = Math.cos(face) * speed;
       hero.rushZ = Math.sin(face) * speed;
+    },
+    carry: (by, area, to) => {
+      for (const foe of world.heroes) {
+        if (foe.side === by.side || !reachable(foe) || foe.steelLeft > 0) continue;
+        if (!inside(area, by, foe.x, foe.z, HERO_BODY.radius)) continue;
+        foe.held = Math.max(foe.held, 3);
+        foe.rush = 2;
+        foe.hopSpan = 0;
+        foe.rushX = (to.x - foe.x) * 8;
+        foe.rushZ = (to.z - foe.z) * 8;
+      }
     },
     vanish: (by, secs) => {
       own(by).dive = ticks(secs);

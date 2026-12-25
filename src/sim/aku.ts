@@ -78,7 +78,8 @@ export function stepAku(world: World): void {
     rage(world, beast);
     return;
   }
-  world.nextAku = world.tick + ticks(world.arena.times.akuEvery);
+  const { akuEvery, akuShime } = world.arena.times;
+  world.nextAku = world.tick + ticks(flow.phase === "shime" ? akuShime : akuEvery);
   reward(world, beast.last, x, z, LEVELS.aku);
   cue(world, { kind: "aku", ago: 0, risen: false, side: beast.last, x, z });
   pourFor(world, beast.last);
