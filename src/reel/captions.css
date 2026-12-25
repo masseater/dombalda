@@ -24,7 +24,8 @@
   border-width: 0.09em 0;
 }
 
-#app.tags .hud > :not(.overlay) {
+#app.tags .hud > :not(.overlay),
+#app .hud > .hint {
   display: none;
 }
 

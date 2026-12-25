@@ -6,17 +6,6 @@ import type { Score } from "./score.ts";
 
 const CREW_NAMES = ["あなた", "友だち", "友だち"];
 
-const ANGLES = [
-  { far: 15, pitch: 0.3, turn: 0.5 },
-  { far: 18, pitch: 0.5, turn: -0.5 },
-  { far: 13, pitch: 0.2, turn: 0.9 },
-  { far: 20, pitch: 0.62, turn: 0.1 },
-  { far: 14, pitch: 0.24, turn: -0.9 },
-  { far: 17, pitch: 0.4, turn: 0.35 },
-  { far: 12.5, pitch: 0.18, turn: -0.3 },
-  { far: 19, pitch: 0.55, turn: 0.7 },
-];
-
 function brawl(score: Score): Cut[] {
   const { match, tick } = MOMENTS.brawl;
   const [desk, phones, ladle] = [
@@ -59,9 +48,9 @@ function ladle(score: Score): Cut {
     track: {
       on: "ladle",
       keys: [
-        { ...key, at: from, y: 6, far: 30, pitch: 0.16, turn: 0.7 },
-        { ...key, at: pour, y: 7, far: 34, pitch: 0.2, turn: 0.35 },
-        { ...key, at: to, y: 2, far: 25, pitch: 0.34, turn: 0 },
+        { ...key, at: from, y: 5, far: 30, pitch: 0.17, turn: -0.85 },
+        { ...key, at: pour, y: 6.5, far: 33, pitch: 0.2, turn: -0.66 },
+        { ...key, at: to, y: 3, far: 26, pitch: 0.3, turn: -0.45 },
       ],
     },
   };
@@ -89,9 +78,9 @@ function bell(score: Score): Cut {
 function fights(score: Score): Cut[] {
   const [from, to] = [onset(score, "drop"), onset(score, "crisis")];
   const each = (to - from) / MOMENTS.fights.length;
-  return MOMENTS.fights.map(({ match, tick, x, z }, at): Cut => {
+  return MOMENTS.fights.map(({ match, tick, x, z, turn, pitch, far }, at): Cut => {
     const began = from + at * each;
-    const angle = { x, y: 1.6, z, fov: 34, ...ANGLES[at]! };
+    const key = { x, y: 1.6, z, fov: 34, pitch };
     return {
       name: `fight-${at.toString()}`,
       from: began,
@@ -105,8 +94,8 @@ function fights(score: Score): Cut[] {
       ],
       track: {
         keys: [
-          { ...angle, at: began },
-          { ...angle, at: began + each, far: angle.far * 0.82, turn: angle.turn * 0.7 },
+          { ...key, at: began, far: far * 1.08, turn: turn + 0.1 },
+          { ...key, at: began + each, far: far * 0.92, turn: turn - 0.1 },
         ],
       },
     };

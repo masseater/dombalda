@@ -10,6 +10,7 @@ import { onset } from "./score.ts";
 import type { Score } from "./score.ts";
 
 const FACTS = ["3 対 3 のなべ合戦", "友だちと 3 人まで", "ブラウザですぐ開店"];
+const VOICE = "VOICEVOX:玄野武宏";
 
 function curtain(score: Score): Cut {
   const from = onset(score, "title", 1);
@@ -46,6 +47,7 @@ function curtain(score: Score): Cut {
         y: 0.86,
         size: 0.05,
       },
+      { kind: "slip", words: VOICE, at: onset(score, "bell", 1), x: 0.9, y: 0.955, size: 0.022 },
     ],
   };
 }

@@ -9,8 +9,8 @@ import type { Score } from "./score.ts";
 
 const LAPSE = 26;
 
-function shout(words: string, at: number): Caption {
-  return { kind: "strip", words, at, x: 0.13, y: 0.42, size: 0.15, tilt: -2 };
+function shout(words: string, at: number, tag: { price?: number; until?: number } = {}): Caption {
+  return { kind: "strip", words, at, x: 0.13, y: 0.42, size: 0.15, tilt: -2, ...tag };
 }
 
 function dye(from: number, to: number): Cut {
@@ -88,6 +88,8 @@ function cook(from: number, to: number): Cut {
 
 function hunted(from: number, chase: number, snap: number, to: number): Cut[] {
   const { match, tick } = MOMENTS.lift;
+  const { was, now } = MOMENTS.price;
+  const rise = from + 1;
   const prey = { hero: match.you };
   const key = { x: 0, y: 2.4, z: 0, fov: 34 };
   return [
@@ -95,17 +97,20 @@ function hunted(from: number, chase: number, snap: number, to: number): Cut[] {
       name: "price",
       from,
       to: chase,
-      land: { tick: MOMENTS.price.tick, at: from + 1 },
+      land: { tick: MOMENTS.price.tick, at: rise },
       match,
       hud: "tags",
       track: {
         on: prey,
         keys: [
-          { ...key, at: from, far: 17, pitch: 0.42, turn: 0.4, right: 0.06 },
-          { ...key, at: chase, far: 13, pitch: 0.36, turn: 0.1, right: 0.06 },
+          { ...key, at: from, far: 19, pitch: 0.4, turn: 0.75, right: 0.06 },
+          { ...key, at: chase, far: 13, pitch: 0.3, turn: 0.45, right: 0.06 },
         ],
       },
-      captions: [shout("ねらわれろ", from)],
+      captions: [
+        shout("ねらわれろ", from, { price: was, until: rise }),
+        shout("ねらわれろ", rise, { price: now }),
+      ],
     },
     {
       name: "chase",
@@ -122,9 +127,9 @@ function hunted(from: number, chase: number, snap: number, to: number): Cut[] {
       track: {
         on: prey,
         keys: [
-          { ...key, at: chase, far: 30, pitch: 0.6, turn: -0.2 },
-          { ...key, at: snap, far: 17, pitch: 0.24, turn: -0.35 },
-          { ...key, at: to, y: 7, far: 19, pitch: 0.05, turn: -0.4 },
+          { ...key, at: chase, far: 26, pitch: 0.62, turn: 0.7 },
+          { ...key, at: snap, far: 17, pitch: 0.3, turn: 0.95 },
+          { ...key, at: to, y: 7, far: 19, pitch: 0.08, turn: 1.1 },
         ],
       },
     },

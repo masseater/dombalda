@@ -1,29 +1,41 @@
 import { moment } from "./cut.ts";
+import type { Moment } from "./cut.ts";
 
-const LONG = "gyu,mochi,shiitake,ebi,hamaguri,negi";
+interface Sighting extends Moment {
+  turn: number;
+  pitch: number;
+  far: number;
+}
+
+function sighting(
+  seed: number,
+  cast: string,
+  tick: number,
+  at: readonly [number, number],
+  [turn, pitch, far]: readonly [number, number, number],
+): Sighting {
+  return { ...moment(seed, cast, tick, at), turn, pitch, far };
+}
+
+const HUNTED = "kani,mochi,ebi,negi,gyu,tofu";
+const STORMY = "mochi,shiitake,tofu,gyu,negi,ebi";
 
 export const MOMENTS = {
-  clashes: [
-    moment(5017, "negi,mochi,gyu,kani,shiitake,ebi", 3537, [12, 26]),
-    moment(5010, LONG, 3039, [-25, 9]),
-    moment(5000, "shiitake,hamaguri,gyu,negi,kani,ebi", 11368, [-9, -33]),
-    moment(5004, "shiitake,mochi,hamaguri,gyu,ebi,negi", 5228, [-19, 7]),
-  ],
-  dye: moment(5010, LONG, 1500, [0, 0]),
-  price: moment(5017, "negi,mochi,gyu,kani,shiitake,ebi", 13500, [30, 23], 2),
-  lift: moment(5017, "negi,mochi,gyu,kani,shiitake,ebi", 13898, [30, 23], 2),
-  brawl: moment(5010, LONG, 14430, [-6, 15]),
-  ladle: moment(5012, "shiitake,ebi,gyu,negi,tofu,kani", 13708, [-46, 0]),
-  shime: moment(5010, LONG, 14492, [0, 0]),
+  dye: moment(6008, "shiitake,gyu,hamaguri,mochi,ebi,negi", 6390, [0, 0]),
+  price: { ...moment(6061, HUNTED, 8196, [-5, 26], 5), was: 1187, now: 2013 },
+  lift: moment(6061, HUNTED, 13633, [-26, 0], 5),
+  brawl: moment(6053, STORMY, 12900, [-6, 3], 2),
+  ladle: moment(6064, "mochi,kani,hamaguri,negi,gyu,ebi", 6609, [-19, 25]),
+  shime: moment(6028, "kani,ebi,mochi,shiitake,gyu,hamaguri", 12692, [0, 0]),
   fights: [
-    moment(5018, "gyu,hamaguri,shiitake,ebi,mochi,tofu", 1293, [37, 12]),
-    moment(5013, "negi,mochi,kani,shiitake,tofu,gyu", 6657, [19, -25]),
-    moment(5000, "shiitake,hamaguri,gyu,negi,kani,ebi", 14574, [-30, 26]),
-    moment(5014, "tofu,mochi,kani,hamaguri,ebi,gyu", 11190, [-37, 15]),
-    moment(5020, "shiitake,ebi,gyu,kani,hamaguri,mochi", 10470, [-30, 20]),
-    moment(5014, "tofu,mochi,kani,hamaguri,ebi,gyu", 11715, [46, 4]),
-    moment(5013, "negi,mochi,kani,shiitake,tofu,gyu", 6690, [20, -23]),
-    moment(5001, "shiitake,mochi,hamaguri,tofu,ebi,kani", 6457, [-19, 25]),
+    sighting(6050, "negi,gyu,hamaguri,kani,ebi,mochi", 12878, [5.5, -9.3], [-0.7, 0.56, 15]),
+    sighting(6060, "kani,mochi,gyu,negi,shiitake,ebi", 5750, [-4.2, 3.4], [0.7, 0.5, 17]),
+    sighting(6045, "negi,gyu,hamaguri,shiitake,mochi,ebi", 3879, [-7.3, 19.8], [-0.4, 0.5, 17]),
+    sighting(6037, "kani,ebi,mochi,negi,gyu,tofu", 12894, [-0.5, -1.6], [0.1, 0.56, 18]),
+    sighting(6055, "gyu,tofu,shiitake,mochi,hamaguri,kani", 6327, [4.9, 1.2], [-0.6, 0.46, 15]),
+    sighting(6053, STORMY, 12889, [-5.2, 2.1], [1.3, 0.3, 17]),
+    sighting(6070, "kani,gyu,shiitake,tofu,ebi,hamaguri", 9449, [-2.9, -1.8], [1, 0.56, 18]),
+    sighting(6065, "gyu,tofu,hamaguri,ebi,shiitake,kani", 3308, [5.5, -5.7], [-0.5, 0.56, 15]),
   ],
-  melt: moment(5022, "negi,tofu,hamaguri,gyu,mochi,shiitake", 12518, [-46, 0]),
+  melt: moment(6047, "shiitake,kani,hamaguri,tofu,ebi,mochi", 11144, [46, 0]),
 } as const;

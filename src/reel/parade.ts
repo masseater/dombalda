@@ -8,9 +8,17 @@ import type { Drama } from "./rehearsal.ts";
 import { onset } from "./score.ts";
 import type { Score } from "./score.ts";
 
-const NEAR = -1.7;
-const AWAY = 2.8;
+const NEAR = { x: -1.6, z: 0.9 };
+const AWAY = { x: 2.7, z: -1.5 };
 const PRESS = 24;
+const BROAD: Partial<Record<HeroId, number>> = { kani: 1.75 };
+
+function roll(way: number): { at: number; until: number; move: readonly [number, number] }[] {
+  return [
+    { at: PRESS, until: PRESS + 18, move: [way * 0.87, -0.49] },
+    { at: PRESS + 19, until: PRESS + 90, move: [way * -0.6, 0.8] },
+  ];
+}
 
 function duel(hero: HeroId, foe: HeroId, side: Side): Drama {
   const way = wayOf(side);
@@ -21,17 +29,24 @@ function duel(hero: HeroId, foe: HeroId, side: Side): Drama {
       {
         hero,
         side,
-        x: way * NEAR,
-        z: 0,
+        x: way * NEAR.x,
+        z: NEAR.z,
         face: faceOf(side),
         done: 82,
         level: 8,
         lines: [
-          { at: PRESS, until: PRESS + 24, toward: [way * AWAY, 0], press: ["ult"] },
-          ...(hero === "ebi" ? [{ at: PRESS, until: PRESS + 90, move: [way, 0] as const }] : []),
+          { at: PRESS, until: PRESS + 24, toward: [way * AWAY.x, AWAY.z], press: ["ult"] },
+          ...(hero === "ebi" ? roll(way) : []),
         ],
       },
-      { hero: foe, side: rival(side), x: way * AWAY, z: 0, face: faceOf(rival(side)), done: 60 },
+      {
+        hero: foe,
+        side: rival(side),
+        x: way * AWAY.x,
+        z: AWAY.z,
+        face: faceOf(rival(side)),
+        done: 60,
+      },
     ],
   };
 }
@@ -44,7 +59,8 @@ export function parade(score: Score): Cut[] {
     const to = at + 1 < HEROES.length ? onset(score, "hero", at + 1) : onset(score, "shout");
     const beat = 60 / score.bpm;
     const drama = duel(hero, HEROES[(at + 1) % HEROES.length]!, side);
-    const key = { x: way * 0.4, y: 1.7, z: 0, pitch: 0.16, fov: 32 };
+    const key = { x: way * 0.4, y: 1.7, z: 0, pitch: 0.16, fov: 32, right: way * 0.09 };
+    const broad = BROAD[hero] ?? 1;
     return {
       name: `hero-${hero}`,
       from,
@@ -59,8 +75,9 @@ export function parade(score: Score): Cut[] {
       ],
       track: {
         keys: [
-          { ...key, at: from, far: 9.5, turn: way * -0.6 },
-          { ...key, at: to, far: 12, turn: way * -0.3 },
+          { ...key, at: from, far: 9.5, turn: way * -0.45 },
+          { ...key, at: from + beat * 2, far: 10 * broad, turn: way * -0.35 },
+          { ...key, at: to, far: 12 * broad, turn: way * -0.2 },
         ],
       },
       captions: [
