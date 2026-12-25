@@ -41,9 +41,9 @@ interface Lens {
 }
 
 const WIDE: Lens = {
-  roam: { back: 2.3, up: 1.18, side: 0.5, ahead: 2.2, aimUp: 0.62, aimSide: 0.28, wide: 54 },
-  fight: { back: 2.25, up: 1.12, side: 0.2, ahead: 0.5, aimUp: 0.5, aimSide: 0.1, wide: 52 },
-  swing: [0.72, 0.3],
+  roam: { back: 2.2, up: 1.0, side: 0.5, ahead: 2.2, aimUp: 0.68, aimSide: 0.28, wide: 54 },
+  fight: { back: 2.15, up: 0.94, side: 0.2, ahead: 0.5, aimUp: 0.52, aimSide: 0.1, wide: 52 },
+  swing: [0.9, 0.36],
   heed: 0.42,
 };
 

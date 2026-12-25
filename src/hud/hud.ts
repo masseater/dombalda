@@ -48,7 +48,7 @@ export class Hud {
     this.#scale.show(me);
     this.#signs.show(me);
     this.#guide.show(now, me, turn);
-    this.#plates.show(now.heroes, me.id, above);
+    this.#plates.show(now.heroes, me.id, above, secs);
     this.#board.step(secs);
     mark(this.root, "fallen", me.out > 0);
   }

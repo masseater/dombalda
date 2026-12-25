@@ -266,12 +266,10 @@
 
 .hud .deck {
   position: absolute;
-  bottom: calc(18 * var(--u));
-  left: 50%;
+  inset: auto calc(20 * var(--u)) calc(18 * var(--u));
   display: flex;
-  gap: calc(26 * var(--u));
   align-items: end;
-  translate: -50% 0;
+  justify-content: space-between;
 }
 
 .hud .scale {
@@ -574,7 +572,6 @@
 .hud.thumbs .deck {
   inset: 0;
   display: block;
-  translate: none;
 }
 
 .hud.thumbs .scale {

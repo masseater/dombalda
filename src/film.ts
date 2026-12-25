@@ -31,6 +31,7 @@ interface Beat {
 }
 
 const WARM = 60;
+const stopwatch = performance.now.bind(performance);
 
 async function drained({ backend }: WebGPURenderer): Promise<void> {
   if ("device" in backend) await (backend.device as GPUDevice).queue.onSubmittedWorkDone();
@@ -46,6 +47,7 @@ class Film {
   readonly #you: number;
   readonly #hud: Hud | undefined;
   #share = 0;
+  #clock = 0;
 
   constructor(stage: Stage, match: Match, you: number, hud: Hud | undefined) {
     this.stage = stage;
@@ -53,6 +55,7 @@ class Film {
     this.#match = match;
     this.#you = you;
     stage.reset(match.now);
+    performance.now = () => this.#clock;
   }
 
   #turn(seen: boolean): void {
@@ -63,6 +66,7 @@ class Film {
   }
 
   #draw(secs: number): void {
+    this.#clock += secs * 1000;
     const { was, now } = this.#match;
     const { prey } = now.heroes[this.#you]!;
     this.stage.show({ was, now, share: this.#share }, secs, this.#you, prey < 16 ? prey : null);
@@ -97,6 +101,10 @@ class Film {
     this.#draw(secs);
   }
 
+  skip(frames: number, secs: number): void {
+    for (let frame = 0; frame < frames; frame++) this.#run(secs);
+  }
+
   async roll(secs: number): Promise<object> {
     this.#run(secs);
     return await this.#shown();
@@ -107,15 +115,15 @@ class Film {
     renderer.info.autoReset = false;
     const beats: Beat[] = [];
     for (let frame = 0; frame < count; frame++) {
+      await new Promise(requestAnimationFrame);
       renderer.info.reset();
-      const from = performance.now();
+      const from = stopwatch();
       this.#run(1 / 60);
       this.stage.render();
-      const own = performance.now() - from;
+      const own = stopwatch() - from;
       const { drawCalls: calls, triangles } = renderer.info.render;
       await drained(renderer);
-      beats.push({ own, whole: performance.now() - from, calls, triangles });
-      if (frame % 30 === 29) await new Promise(requestAnimationFrame);
+      beats.push({ own, whole: stopwatch() - from, calls, triangles });
     }
     return beats;
   }

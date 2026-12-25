@@ -25,6 +25,7 @@ const { values } = parseArgs({
     step: { type: "string", default: "0" },
     clip: { type: "string" },
     fps: { type: "string", default: "30" },
+    part: { type: "string", default: "0/1" },
     sheet: { type: "string" },
     view: { type: "string" },
     hud: { type: "boolean", default: false },
@@ -89,15 +90,17 @@ async function open(plan: object): Promise<void> {
   );
 }
 
-async function moved(verb: "seek" | "roll", by: number): Promise<object> {
+type Verb = "seek" | "skip" | "roll";
+
+async function moved(verb: Verb, ...given: number[]): Promise<object> {
   return await page.evaluate(
-    async ([name, value]) => {
+    async ([name, values]) => {
       const { film } = window as unknown as {
-        film: Record<"seek" | "roll", (value: number) => Promise<object>>;
+        film: Record<Verb, (...values: number[]) => Promise<object>>;
       };
-      return await film[name](value);
+      return await film[name](...values);
     },
-    [verb, by] as const,
+    [verb, given] as const,
   );
 }
 
@@ -122,12 +125,16 @@ async function film(folder: string, clip: string): Promise<void> {
   fresh(folder);
   const [from = 0, secs = 4] = clip.split("+").map(Number);
   const fps = Number(values.fps);
+  const [part = 0, parts = 1] = values.part.split("/").map(Number);
+  const [first = 0, last = 0] = [part, part + 1].map((n) => Math.floor((secs * fps * n) / parts));
   await moved("seek", from);
-  for (let frame = 0; frame < secs * fps; frame++) {
+  await moved("skip", first, 1 / fps);
+  for (let frame = first; frame < last; frame++) {
     await moved("roll", 1 / fps);
     const path = join(folder, `${String(frame).padStart(5, "0")}.jpg`);
     await page.screenshot({ path, type: "jpeg", quality: 94 });
   }
+  if (parts > 1) return;
   const shots = ["-framerate", values.fps, "-i", join(folder, "%05d.jpg")];
   const coded = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "medium"];
   execFileSync("ffmpeg", ["-v", "error", "-y", ...shots, ...coded, `${folder}.mp4`]);

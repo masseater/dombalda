@@ -135,7 +135,7 @@ export function createPipeline(
   const v = smoothstep(0.32, 0.86, dot(d, d).mul(2).sqrt());
   const edge = smoothstep(0.62, 1.05, dot(d, d).mul(2).sqrt()).mul(clamp(hurt, 0, 1));
   const framed = (f: F3): F3 =>
-    f3(mix(f.mul(float(1).sub(v.mul(0.2))), vec3(0.62, 0.1, 0.16), edge.mul(0.6)));
+    f3(mix(f.mul(float(1).sub(v.mul(0.2))), vec3(0.5, 0.03, 0.01), edge.mul(0.7)));
   const lost = uniform(0);
   const size = new Vector2();
   const paint = (of: Node<"vec4">): RenderPipeline => {

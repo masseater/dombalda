@@ -29,6 +29,7 @@ export interface Shown {
 
 const REACH = 230;
 const FOOT = 9;
+const STING = { per: 170, fades: 3.2 } as const;
 
 export class Stage {
   readonly renderer: WebGPURenderer;
@@ -42,6 +43,7 @@ export class Stage {
   readonly #view: ViewPipeline;
   readonly #daylight: Daylight;
   #clock = 0;
+  #subject = 0;
 
   private constructor(
     renderer: WebGPURenderer,
@@ -109,10 +111,16 @@ export class Stage {
 
   play(cues: readonly Cue[], now: Snapshot): void {
     this.#reacts.play(cues, now);
+    const { hurt } = this.#view;
+    for (const cue of cues)
+      if (cue.kind === "hit" && cue.to === this.#subject)
+        hurt.value = Math.min(1, hurt.value + cue.harm / STING.per);
   }
 
   show({ was, now, share, me }: Shown, secs: number, subject: number, prey: number | null): void {
     this.#clock += secs;
+    this.#subject = subject;
+    this.#view.hurt.value *= Math.exp(-STING.fades * secs);
     const { city, crowd, effects, fixtures, litter } = this.#players;
     const eye = this.chase.camera.position;
     const tick = was.tick + (now.tick - was.tick) * share;
