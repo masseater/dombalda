@@ -93,7 +93,7 @@ function goalOf(world: World, id: number, from: number): Goal | undefined {
       z: hero.z,
       radius: HERO_BODY.radius,
       hit: (harm) => {
-        hurtHero(world, hero, harm, undefined, from, false);
+        hurtHero(world, hero, harm, undefined, from, false, "none");
       },
     };
   }
@@ -105,7 +105,7 @@ function goalOf(world: World, id: number, from: number): Goal | undefined {
       z: post.z,
       radius: POST_BODY[post.post].radius,
       hit: (_, harm) => {
-        hurtPost(world, post, harm, undefined, from);
+        hurtPost(world, post, harm, undefined, from, "none");
       },
     };
   }
@@ -131,6 +131,7 @@ function lob(world: World, mob: Trooper, harm: number): void {
     side: mob.side,
     shot: "yolk",
     by: mob.id,
+    act: "none",
     x: mob.x,
     z: mob.z,
     atX: mob.x,

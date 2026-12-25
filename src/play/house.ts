@@ -1,4 +1,4 @@
-import type { Ear, Link } from "#/net/index.ts";
+import type { Ear, Link, Parcel } from "#/net/index.ts";
 import { Table } from "#/table/index.ts";
 import type { Plan } from "#/table/index.ts";
 import { Guest } from "./guest.ts";
@@ -7,16 +7,17 @@ import type { Host } from "./host.ts";
 const OWNER = "owner";
 
 function looped(seat: (link: Link) => Ear, guest: Guest): Guest {
+  const hear = (parcel: Parcel) => {
+    guest.hear(parcel);
+  };
   const ear = seat({
-    send: (parcel) => {
-      guest.hear(parcel);
-    },
+    send: hear,
+    toss: hear,
     close: () => {},
   });
   guest.join({
-    send: (parcel) => {
-      ear.hear(parcel);
-    },
+    send: ear.hear,
+    toss: ear.hear,
     close: () => {
       ear.leave();
     },
@@ -30,7 +31,7 @@ export class House {
   readonly #timer: number;
 
   constructor(plan: Plan) {
-    this.#table = new Table(plan);
+    this.#table = new Table(plan, () => performance.now());
     const guest = looped((link) => this.#table.sit(OWNER, link), new Guest());
     this.host = guest;
     this.#timer = window.setInterval(() => {

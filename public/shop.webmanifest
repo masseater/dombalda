@@ -1,0 +1,20 @@
+{
+  "name": "DOMBALDA",
+  "short_name": "DOMBALDA",
+  "description": "煮えたら食べごろ。食品サンプルの具になって、鴛鴦鍋を自分の色に染める 3 対 3。",
+  "lang": "ja",
+  "id": "/dombalda/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#cf2016",
+  "theme_color": "#cf2016",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

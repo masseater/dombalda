@@ -11,6 +11,7 @@ import {
   normalize,
   positionGeometry,
   sin,
+  smoothstep,
   sqrt,
   uniform,
   varying,
@@ -18,42 +19,66 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { Color, DoubleSide, Mesh, MeshBasicNodeMaterial, Vector2 } from "three/webgpu";
+import { Color, DoubleSide, Mesh, MeshBasicNodeMaterial, Vector4 } from "three/webgpu";
 import type { BufferGeometry, Object3D } from "three/webgpu";
-import { CAMPS, f1, f3, lit, paints } from "#/gloss/index.ts";
-import { geometryOf } from "#/mold/index.ts";
-import type { Cast } from "#/mold/index.ts";
+import { CAMPS, f1, f3, lit, paints, sprayed } from "#/gloss/index.ts";
 import type { Side } from "#/rules/index.ts";
 
-export interface Flesh {
-  bend: Vector2;
-  pivot: number;
-  done: number;
-  char: number;
-  flash: number;
-  band: Color;
+export class Tone {
+  readonly mix = new Vector4();
+  readonly band: Color;
+
+  constructor(side: Side) {
+    this.band = new Color(...CAMPS[side]);
+  }
+
+  set(done: number, char: number, flash: number): void {
+    this.mix.set(done, char, flash, 0);
+  }
 }
 
-export const BANDS: readonly [Color, Color] = [new Color(...CAMPS[0]), new Color(...CAMPS[1])];
+export class Flesh {
+  readonly tone: Tone;
+  readonly bend: Vector4;
+  readonly flow = new Vector4();
 
-export function fleshFor(side: Side, pivot = 0): Flesh {
-  return { bend: new Vector2(), pivot, done: 0, char: 0, flash: 0, band: BANDS[side].clone() };
+  constructor(tone: Tone, pivot = 0) {
+    this.tone = tone;
+    this.bend = new Vector4(0, 0, pivot, 0);
+  }
+
+  lean(x: number, z: number): void {
+    this.bend.x = x;
+    this.bend.y = z;
+  }
 }
 
 const of = (object: Object3D | null | undefined) => object!.userData.flesh as Flesh;
 
 function made(): MeshBasicNodeMaterial {
-  const bend = uniform(new Vector2()).onObjectUpdate(({ object }) => of(object).bend);
-  const pivot = uniform(0).onObjectUpdate(({ object }) => of(object).pivot);
-  const done = uniform(0).onObjectUpdate(({ object }) => of(object).done);
-  const char = uniform(0).onObjectUpdate(({ object }) => of(object).char);
-  const flash = uniform(0).onObjectUpdate(({ object }) => of(object).flash);
-  const band = uniform(new Color()).onObjectUpdate(({ object }) => of(object).band);
-  const bent = bend.add(vec2(0.002, 0));
-  const k = f1(max(sqrt(dot(bent, bent)), 0.0005));
-  const dir = bent.div(k);
+  const bend = uniform(new Vector4()).onObjectUpdate(({ object }) => of(object).bend);
+  const flow = uniform(new Vector4()).onObjectUpdate(({ object }) => of(object).flow);
+  const tone = uniform(new Vector4()).onObjectUpdate(({ object }) => of(object).tone.mix);
+  const band = uniform(new Color()).onObjectUpdate(({ object }) => of(object).tone.band);
+  const coat = paints();
+
+  const free = coat.loose.mul(coat.loose);
+  const flutter = sin(
+    bend.w.mul(2.1).add(positionGeometry.y.mul(2.3)).add(positionGeometry.x.mul(3.1)),
+  );
+  const rest = f3(
+    positionGeometry
+      .add(flow.xyz.mul(free))
+      .add(vec3(0, flutter.mul(0.07), flutter.mul(0.16)).mul(free))
+      .add(normalGeometry.mul(coat.beat).mul(flow.w)),
+  );
+
+  const lean = bend.xy.add(vec2(0.002, 0));
+  const k = f1(max(sqrt(dot(lean, lean)), 0.0005));
+  const dir = lean.div(k);
   const across = vec2(dir.y.negate(), dir.x);
-  const angle = f1(positionGeometry.y.sub(pivot).mul(k));
+  const pivot = bend.z;
+  const angle = f1(rest.y.sub(pivot).mul(k));
   const bentNormal = Fn(() => {
     const u = dot(normalGeometry.xz, dir);
     const w = dot(normalGeometry.xz, across);
@@ -64,8 +89,8 @@ function made(): MeshBasicNodeMaterial {
   })();
   const material = new MeshBasicNodeMaterial();
   material.positionNode = Fn(() => {
-    const u = dot(positionGeometry.xz, dir);
-    const w = dot(positionGeometry.xz, across);
+    const u = dot(rest.xz, dir);
+    const w = dot(rest.xz, across);
     const out = float(1)
       .sub(cos(angle))
       .div(k)
@@ -77,27 +102,34 @@ function made(): MeshBasicNodeMaterial {
     const flatly = dir.mul(out).add(across.mul(w));
     return vec3(flatly.x, up, flatly.y);
   })();
+
   const normal = f3(
     normalize(modelWorldMatrix.mul(vec4(varying(bentNormal), 0)).xyz).mul(faceDirection),
   );
-  const coat = paints();
-  const meat = mix(mix(coat.raw, coat.done, done), vec3(0.09, 0.045, 0.02), char.mul(0.62));
+  const cloud = sprayed(0.26);
+  const spread = cloud.g.mul(0.6).add(cloud.r.mul(0.4));
+  const cooked = smoothstep(spread.sub(0.3), spread.add(0.3), tone.x.mul(1.6).sub(0.3));
+  const burnt = smoothstep(0, 0.26, tone.y.mul(0.8).sub(spread.mul(0.92))).mul(
+    float(1).sub(coat.dyed.mul(0.6)),
+  );
+  const meat = mix(mix(coat.raw, coat.done, cooked), band, coat.dyed);
+  const gloss = mix(float(0.62), float(1.15), cooked).mul(float(1).sub(burnt.mul(0.75)));
   const light = lit({
-    tint: f3(mix(meat, band, coat.dyed)),
+    tint: f3(mix(meat, vec3(0.022, 0.012, 0.007), burnt.mul(0.84))),
     normal,
-    shine: f1(coat.shine.mul(mix(done.mul(0.5).add(0.62), 1, coat.dyed))),
+    shine: f1(coat.shine.mul(mix(gloss, float(1), coat.dyed))),
     blur: f1(mix(3, 0.3, coat.shine.mul(3).clamp(0, 1))),
   });
-  material.colorNode = mix(light, vec3(1, 0.98, 0.9), flash.mul(0.75));
+  material.colorNode = mix(light, vec3(1, 0.98, 0.9), tone.z.mul(0.8));
   material.side = DoubleSide;
   return material;
 }
 
 let shared: MeshBasicNodeMaterial | undefined;
 
-export function fleshed(shape: Cast | BufferGeometry, flesh: Flesh): Mesh {
+export function fleshed(shape: BufferGeometry, flesh: Flesh): Mesh {
   shared ??= made();
-  const mesh = new Mesh("points" in shape ? geometryOf(shape) : shape, shared);
+  const mesh = new Mesh(shape, shared);
   mesh.userData.flesh = flesh;
   mesh.frustumCulled = false;
   return mesh;

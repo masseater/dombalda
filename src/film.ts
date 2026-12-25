@@ -3,10 +3,12 @@ import "@fontsource/yusei-magic/400.css";
 import type { WebGPURenderer } from "three/webgpu";
 import { Touch } from "#/controls/index.ts";
 import { Hud } from "#/hud/index.ts";
+import { Faces } from "#/paper/index.ts";
 import { Tableau } from "#/play/index.ts";
 import type { Pose, Scene } from "#/play/index.ts";
 import { Broadcast, EyeTrack, Rehearsal, trialOf } from "#/reel/index.ts";
-import type { Drama, Match, Shown, Track } from "#/reel/index.ts";
+import type { Caption, Cut, Drama, Match, Shown, Track } from "#/reel/index.ts";
+import { Captions } from "#/reel/index.page.ts";
 import { AKA, POT, TICKS } from "#/rules/index.ts";
 import type { HeroId, MobState, Side, Slot } from "#/rules/index.ts";
 import { Stage } from "#/stage/index.ts";
@@ -19,10 +21,11 @@ interface Frame {
   width: number;
   height: number;
   ratio: number;
+  zoom?: number;
 }
 
 interface Take extends Frame {
-  hud: boolean;
+  hud?: Cut["hud"];
   shot?: Shot;
   track?: Track;
 }
@@ -33,36 +36,59 @@ interface Still extends Frame {
   mobs?: MobState[];
 }
 
-class Film {
+class Screen {
+  readonly stage: Stage;
   readonly #shown: Shown;
-  readonly #stage: Stage;
   readonly #hud: Hud | undefined;
   readonly #eye: EyeTrack | undefined;
-  #now = 0;
-  #rolled = 0;
   #scene: Scene | undefined;
 
   constructor(stage: Stage, shown: Shown, hud: Hud | undefined, track: Track | undefined) {
-    this.#stage = stage;
+    this.stage = stage;
     this.#shown = shown;
     this.#hud = hud;
     this.#eye = track && new EyeTrack(track);
   }
 
-  #turn(span: number): void {
-    this.#now += span;
-    this.#shown.beat(this.#now);
-    this.#scene = this.#shown.session.frame(this.#now) ?? this.#scene;
+  turn(now: number): void {
+    this.#shown.beat(now);
+    this.#scene = this.#shown.session.frame(now) ?? this.#scene;
   }
 
-  #play(span: number): void {
+  play(now: number, span: number, rolled: number): void {
     const scene = this.#scene;
     if (!scene) return;
     const secs = span / 1000;
     const you = scene.heroes.find((hero) => hero.id === scene.you) ?? { x: 0, z: 0 };
-    const focus = this.#eye?.at(this.#rolled, secs, scene) ?? you;
-    this.#stage.play(scene, secs, focus);
-    this.#hud?.draw(scene, this.#stage.eye, this.#now);
+    this.stage.play(scene, secs, this.#eye?.at(rolled, secs, scene) ?? you);
+    this.#hud?.draw(scene, this.stage.eye, now);
+  }
+}
+
+class Film {
+  readonly #screens: readonly Screen[];
+  readonly #captions: Captions | undefined;
+  #now = 0;
+  #rolled: number;
+
+  constructor(screens: readonly Screen[], captions?: Captions, from = 0) {
+    this.#screens = screens;
+    this.#captions = captions;
+    this.#rolled = from;
+  }
+
+  #turn(span: number): void {
+    this.#now += span;
+    for (const screen of this.#screens) screen.turn(this.#now);
+  }
+
+  #play(span: number): void {
+    for (const screen of this.#screens) screen.play(this.#now, span, this.#rolled);
+  }
+
+  #show(): void {
+    for (const { stage } of this.#screens) stage.show();
+    this.#captions?.draw(this.#rolled);
   }
 
   seek(tick: number): void {
@@ -72,19 +98,29 @@ class Film {
       this.#turn(STEP);
       this.#play(STEP);
     }
-    this.#stage.show();
+    this.#show();
   }
 
   roll(span: number, speed = 1): void {
     this.#rolled += span / 1000;
-    this.#turn(span * speed);
-    this.#play(span * speed);
-    this.#stage.show();
+    const turns = Math.max(1, Math.ceil((span * speed) / STEP));
+    for (let turn = 0; turn < turns; turn++) {
+      this.#turn((span * speed) / turns);
+      this.#play((span * speed) / turns);
+    }
+    this.#show();
+  }
+
+  async settled(): Promise<void> {
+    await Promise.all(portraits);
+    const shown = Array.from(document.images).filter((image) => image.src !== "");
+    await Promise.all(shown.map(async (image) => await image.decode()));
   }
 
   async gauge(grade: Grade, from: number, count: number): Promise<object[]> {
-    const { renderer } = this.#stage;
-    this.#stage.grade(grade);
+    const [{ stage }] = this.#screens as [Screen];
+    const { renderer } = stage;
+    stage.grade(grade);
     this.seek(from);
     renderer.info.autoReset = false;
     const beats = [];
@@ -111,56 +147,99 @@ async function drained({ backend }: WebGPURenderer): Promise<void> {
   }
 }
 
-function hudFor(take: Take): Hud | undefined {
-  if (!take.hud) return undefined;
-  const device = take.width < 1000 ? "touch" : "desk";
-  return new Hud({ touch: new Touch(), device, pick: () => {} });
+const portraits: Promise<string>[] = [];
+
+function hudOn(stage: Stage, { width, height, ratio, zoom = 1 }: Frame): Hud {
+  const faces = new Faces((hero, side) => {
+    const portrait = stage.portrait(hero, side);
+    portraits.push(portrait);
+    return portrait;
+  });
+  const device = width < 1000 ? "touch" : "desk";
+  const hud = new Hud({ touch: new Touch(), device, pick: () => {} }, faces);
+  hud.fit(width, height, ratio * zoom);
+  return hud;
 }
 
-async function dressed(frame: Frame, side: Side, hud?: Hud): Promise<Stage> {
-  const canvas = document.createElement("canvas");
-  canvas.style.cssText = "display:block;width:100%;height:100%";
-  const app = document.querySelector<HTMLElement>("#app")!;
-  app.style.cssText = `position:relative;width:${frame.width}px;height:${frame.height}px`;
-  document.body.style.margin = "0";
-  app.replaceChildren(canvas, ...(hud ? [hud.root] : []));
-  const stage = new Stage(canvas);
-  await stage.open();
+async function lettered(): Promise<void> {
   await Promise.all([
     document.fonts.load('16px "Yusei Magic"', "生煮食¥0123456789"),
     document.fonts.load('16px "Dela Gothic One"', "0123456789生煮食"),
   ]);
-  stage.fit(frame.width, frame.height, frame.ratio);
+}
+
+async function dressed(pane: HTMLElement, frame: Frame, side: Side): Promise<Stage> {
+  const { width, height, ratio, zoom = 1 } = frame;
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "display:block;width:100%;height:100%";
+  pane.style.cssText = `position:relative;overflow:hidden;width:${width}px;height:${height}px;zoom:${zoom}`;
+  pane.append(canvas);
+  document.querySelector("#app")!.append(pane);
+  const stage = new Stage(canvas);
+  await stage.open();
+  await lettered();
+  stage.fit(width, height, ratio * zoom);
   await stage.dress(POT, side);
-  hud?.fit(frame.width, frame.height, frame.ratio);
   return stage;
 }
 
+function cleared(): HTMLElement {
+  document.body.style.margin = "0";
+  const app = document.querySelector<HTMLElement>("#app")!;
+  app.replaceChildren();
+  return app;
+}
+
 async function openStill(plan: Still): Promise<void> {
-  const stage = await dressed(plan, AKA);
+  cleared();
+  const stage = await dressed(document.createElement("div"), plan, AKA);
   const tableau = new Tableau();
   for (let tick = 1; tick <= 40; tick++)
     stage.play(tableau.at(tick, plan.poses, plan.mobs), 1 / TICKS, plan.shot);
   stage.show();
 }
 
-async function open(shown: Shown, take: Take): Promise<void> {
-  const hud = hudFor(take);
-  const stage = await dressed(take, shown.side, hud);
+async function screened(shown: Shown, take: Take): Promise<Screen> {
+  const pane = document.createElement("div");
+  const stage = await dressed(pane, take, shown.side);
+  const hud = take.hud ? hudOn(stage, take) : undefined;
+  if (hud) pane.append(hud.root);
   const track = take.track ?? (take.shot && { keys: [{ ...take.shot, at: 0 }] });
-  window.film = new Film(stage, shown, hud, track);
+  return new Screen(stage, shown, hud, track);
 }
 
 async function openFilm(take: Take & Match): Promise<void> {
-  await open(new Broadcast(take), take);
+  cleared();
+  window.film = new Film([await screened(new Broadcast(take), take)]);
 }
 
 async function openDrama(take: Take & { drama: Drama }): Promise<void> {
-  await open(new Rehearsal(take.drama), take);
+  cleared();
+  window.film = new Film([await screened(new Rehearsal(take.drama), take)]);
 }
 
 async function openTrial(take: Take & { trial: readonly [HeroId, Slot] }): Promise<void> {
-  await open(new Rehearsal(trialOf(...take.trial)), take);
+  await openDrama({ ...take, drama: trialOf(...take.trial) });
+}
+
+interface Cutting {
+  takes: readonly (Take & ({ drama: Drama } | { match: Match }))[];
+  captions: readonly Caption[];
+  from: number;
+}
+
+async function openCut({ takes, captions, from }: Cutting): Promise<void> {
+  const app = cleared();
+  const screens = [];
+  for (const take of takes)
+    screens.push(
+      await screened("drama" in take ? new Rehearsal(take.drama) : new Broadcast(take.match), take),
+    );
+  app.classList.toggle("strips", takes.length > 1);
+  app.classList.toggle("tags", takes[0]?.hud === "tags");
+  const layer = new Captions(captions);
+  app.append(layer.root);
+  window.film = new Film(screens, layer, from);
 }
 
 declare global {
@@ -170,6 +249,7 @@ declare global {
     openDrama: typeof openDrama;
     openTrial: typeof openTrial;
     openStill: typeof openStill;
+    openCut: typeof openCut;
   }
 }
 
@@ -177,3 +257,4 @@ window.openFilm = openFilm;
 window.openDrama = openDrama;
 window.openTrial = openTrial;
 window.openStill = openStill;
+window.openCut = openCut;

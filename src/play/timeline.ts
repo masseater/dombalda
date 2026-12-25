@@ -1,125 +1,89 @@
-import { mix, mixTurn } from "#/math.ts";
-import type { Frame } from "#/net/index.ts";
+import { clamp, mix } from "#/math.ts";
+import type { Frame, Sheet } from "#/net/index.ts";
 import { TICKS } from "#/rules/index.ts";
-import type { Cue, HeroState, MobState, ShotState, Snapshot } from "#/rules/index.ts";
+import type { Cue } from "#/rules/index.ts";
 
 const STEP = 1000 / TICKS;
-
-interface Kept {
-  frame: Frame;
-  at: number;
-  heard: boolean;
-}
+const HEARD = 90;
+const KEPT = 40;
+const SPARE = 4;
+const BEYOND = 3;
+const LOST = 250;
 
 export interface Moment {
-  tick: number;
-  now: Snapshot;
-  heroes: HeroState[];
-  mobs: MobState[];
-  shots: ShotState[];
-  cues: Cue[];
-}
-
-function between<T extends { id: number; x: number; z: number }>(
-  from: readonly T[],
-  to: readonly T[],
-  share: number,
-  blend: (a: T, b: T, share: number) => T,
-): T[] {
-  const old = new Map(from.map((each) => [each.id, each]));
-  return to.map((next) => {
-    const before = old.get(next.id);
-    return before ? blend(before, next, share) : next;
-  });
-}
-
-function blendHero(a: HeroState, b: HeroState, share: number): HeroState {
-  if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 9) return share < 0.5 ? a : b;
-  return {
-    ...b,
-    x: mix(a.x, b.x, share),
-    z: mix(a.z, b.z, share),
-    lift: mix(a.lift, b.lift, share),
-    face: mixTurn(a.face, b.face, share),
-  };
-}
-
-function blendMob(a: MobState, b: MobState, share: number): MobState {
-  return { ...b, x: mix(a.x, b.x, share), z: mix(a.z, b.z, share) };
+  readonly from: Sheet;
+  readonly to: Sheet;
+  readonly share: number;
+  readonly tick: number;
+  readonly cues: Cue[];
 }
 
 export class Timeline {
-  #kept: Kept[] = [];
-  #offs: number[] = [];
-  #play = -1;
+  #sheets: Sheet[] = [];
+  #cues: { at: number; cue: Cue }[] = [];
+  readonly #offs = new Float64Array(HEARD);
+  readonly #sorted = new Float64Array(HEARD);
+  #count = 0;
+  #ground = 0;
+  #late = 0;
+  #play = Number.NaN;
   #last = 0;
-  #delay = STEP * 2;
-
-  push(frame: Frame, at: number): void {
-    this.#kept.push({ frame, at, heard: false });
-    this.#offs.push(at - frame.snapshot.tick * STEP);
-    if (this.#offs.length > 90) this.#offs.shift();
-    while (this.#kept.length > 40) this.#kept.shift();
-  }
+  #delay = 0;
 
   get delay(): number {
     return this.#delay;
   }
 
-  at(now: number): Moment | undefined {
-    const newest = this.#kept.at(-1);
-    if (!newest) return undefined;
-    const base = Math.min(...this.#offs);
-    const late = this.#offs.map((off) => off - base).sort((a, b) => a - b);
-    const jitter = late[Math.floor(late.length * 0.94)] ?? 0;
-    const wanted = Math.min(260, STEP * 1.25 + jitter);
-    const spent = Math.min(100, now - this.#last);
-    this.#last = now;
-    this.#delay += (wanted - this.#delay) * Math.min(1, spent * 0.002);
-    const goal = (now - base - this.#delay) / STEP;
-    if (this.#play < 0 || Math.abs(goal - this.#play) > 10) this.#play = goal;
-    else {
-      this.#play += spent / STEP;
-      this.#play += (goal - this.#play) * Math.min(1, spent * 0.006);
+  push({ sheet, newest }: Frame, at: number): void {
+    const last = this.#sheets.at(-1);
+    if (newest) {
+      const lost = last ? Math.min(3, sheet.tick - last.tick - 1) : 0;
+      for (let missing = lost; missing >= 0; missing--) this.#note(at - sheet.at + missing * STEP);
+      for (const cue of sheet.cues) this.#cues.push({ at: sheet.at - cue.ago * STEP, cue });
+      this.#sheets.push(sheet);
+    } else {
+      const after = this.#sheets.findIndex((each) => each.tick > sheet.tick);
+      if (after > 0) this.#sheets.splice(after, 0, sheet);
     }
+    if (this.#sheets.length > KEPT) this.#sheets.shift();
+  }
+
+  #note(off: number): void {
+    this.#offs[this.#count % HEARD] = off;
+    this.#count += 1;
+    const known = Math.min(HEARD, this.#count);
+    const sorted = this.#sorted.subarray(0, known);
+    sorted.set(this.#offs.subarray(0, known));
+    sorted.sort();
+    this.#ground = sorted[0]!;
+    this.#late = sorted[Math.floor(known * 0.9)]! - this.#ground;
+  }
+
+  at(now: number): Moment | undefined {
+    if (this.#sheets.length === 0) return undefined;
+    const goal = now - this.#ground - (STEP + this.#late + SPARE);
+    const spent = now - this.#last;
+    this.#last = now;
+    const off = goal - this.#play - spent;
+    if (Math.abs(off) < LOST)
+      this.#play += spent + clamp(off * Math.min(1, spent * 0.006), -spent * 0.3, spent * 0.3);
+    else this.#play = goal;
+    this.#delay = now - this.#ground - this.#play;
     return this.#moment(this.#play);
   }
 
   #moment(play: number): Moment {
-    const kept = this.#kept;
-    let at = kept.length - 1;
-    while (at > 0 && kept[at]!.frame.snapshot.tick > play) at--;
-    const a = kept[at]!.frame.snapshot;
-    const b = kept[Math.min(at + 1, kept.length - 1)]!.frame.snapshot;
-    const share =
-      b.tick > a.tick ? Math.min(1, Math.max(0, (play - a.tick) / (b.tick - a.tick))) : 0;
+    const sheets = this.#sheets;
+    let at = sheets.length - 1;
+    while (at > 0 && sheets[at]!.at > play) at--;
+    const beyond = at === sheets.length - 1 && at > 0;
+    const from = sheets[beyond ? at - 1 : at]!;
+    const to = sheets[beyond ? at : Math.min(at + 1, sheets.length - 1)]!;
+    const span = to.at - from.at;
+    const most = beyond && span < STEP * 3 ? 1 + (BEYOND * STEP) / span : 1;
+    const share = span > 0 ? clamp((play - from.at) / span, 0, most) : 0;
     const cues: Cue[] = [];
-    for (const each of kept) {
-      if (each.heard || each.frame.snapshot.tick > play + 0.01) continue;
-      each.heard = true;
-      cues.push(...each.frame.snapshot.cues);
-    }
-    const seen = share > 0 ? b : a;
-    return {
-      tick: Math.max(0, mix(a.tick, b.tick, share)),
-      now: seen,
-      heroes: between(a.heroes, seen.heroes, share, blendHero),
-      mobs: between(a.mobs, seen.mobs, share, blendMob),
-      shots: seen.shots.map((shot) => {
-        if (!shot.homing) {
-          const gone = (shot.speed * Math.max(0, play - shot.born)) / TICKS;
-          return {
-            ...shot,
-            x: shot.x + Math.cos(shot.face) * gone,
-            z: shot.z + Math.sin(shot.face) * gone,
-          };
-        }
-        const before = a.shots.find((each) => each.id === shot.id);
-        return before
-          ? { ...shot, x: mix(before.x, shot.x, share), z: mix(before.z, shot.z, share) }
-          : shot;
-      }),
-      cues,
-    };
+    while (this.#cues[0] && this.#cues[0].at <= play + 0.01) cues.push(this.#cues.shift()!.cue);
+    return { from, to, share, tick: Math.max(0, mix(from.tick, to.tick, share)), cues };
   }
 }

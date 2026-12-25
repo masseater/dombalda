@@ -19,19 +19,18 @@ import {
   vec3,
 } from "three/tsl";
 import { chase, clamp, mix, TAU } from "#/math.ts";
-import { coated, f1, f3, lit, mixPaint, paintOf } from "#/gloss/index.ts";
+import { CAMPS, coated, f1, f3, lit, mixPaint, paintOf } from "#/gloss/index.ts";
 import { block, geometryOf, joined, kneaded, placed, skin, tube } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 import { AKA, SHIRO } from "#/rules/index.ts";
 import type { PostKind, PostState, Side } from "#/rules/index.ts";
-import { BANDS, fleshed, fleshFor } from "./flesh.ts";
-import type { Flesh } from "./flesh.ts";
+import { Flesh, fleshed, Tone } from "./flesh.ts";
 
 const plain = (hex: number, shine: number): Coat => {
   const paint = paintOf(hex);
   return { raw: paint, done: paint, shine };
 };
-const CLOTH: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 0.12, dyed: true };
+const CLOTH: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 0.12, dyed: 1 };
 
 function bagCast(): Cast {
   const fold = (a: number, v: number) => Math.sin(a * 11 + Math.sin(a * 3) * 1.4) * 0.16 * v ** 2;
@@ -291,14 +290,14 @@ export class Posts {
     if (kept) return kept;
     const root = new Group();
     const body = new Group();
-    const flesh = fleshFor(post.side);
+    const flesh = new Flesh(new Tone(post.side));
     let wrap: Group | undefined;
-    if (post.post === "bag") body.add(fleshed(bagCast(), flesh));
-    else if (post.post === "naruto") body.add(fleshed(narutoCast(), flesh));
+    if (post.post === "bag") body.add(fleshed(geometryOf(bagCast()), flesh));
+    else if (post.post === "naruto") body.add(fleshed(geometryOf(narutoCast()), flesh));
     else {
-      body.add(fleshed(cubeCast(), flesh));
+      body.add(fleshed(geometryOf(cubeCast()), flesh));
       wrap = new Group();
-      wrap.add(fleshed(wrapCast(), flesh));
+      wrap.add(fleshed(geometryOf(wrapCast()), flesh));
       wrap.scale.setScalar(1.02);
       body.add(wrap);
       body.rotation.set(0.1, 0.5, -0.12);
@@ -325,12 +324,12 @@ export class Posts {
       stand.fallen = chase(stand.fallen, post.hp > 0 ? 0 : 1, 2.4, secs);
       stand.root.visible = stand.fallen < 0.985;
       stand.root.position.y = -stand.fallen * 9;
-      stand.flesh.flash = stand.hurt * 0.4;
+      stand.flesh.tone.set(0, 0, stand.hurt * 0.4);
       const shake = Math.sin(clock * 60) * stand.hurt * 0.05;
       const slack = mix(post.post === "core" ? 0.45 : 0.72, 1, share);
       stand.body.scale.set(1.06 - slack * 0.06 + shake, slack - shake, 1.06 - slack * 0.06 + shake);
       if (stand.wrap) stand.wrap.visible = post.shut;
-      stand.flesh.band.copy(BANDS[post.side]);
+      stand.flesh.tone.band.setRGB(...CAMPS[post.side]);
       stand.flags.forEach((flag, side) => {
         flag.visible = side === post.side;
         flag.rotation.set(stand.fallen * 1.1, -this.#turn(), 0);

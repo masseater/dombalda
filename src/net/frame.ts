@@ -1,162 +1,147 @@
-import { CUE, FLOW, HERO, MARK, MOB, OWN, POST, SHOT, SOUP, ZONE } from "#/rules/index.ts";
-import type { HeroState, OwnState, Side, Snapshot } from "#/rules/index.ts";
-import { list, readCells, Reader, table, writeCells, Writer } from "#/wire/index.ts";
+import { CREW, CUE } from "#/rules/index.ts";
+import type { Cue, Side } from "#/rules/index.ts";
+import { fixed, struct, u16, u32, u8, Writer } from "#/wire/index.ts";
+import type { Reader, TypeOf } from "#/wire/index.ts";
+import { OPCODE } from "./room.ts";
+import type { Parcel } from "./room.ts";
+import { Sheet } from "./sheet.ts";
+import type { Played } from "./sheet.ts";
 
-const HEROES = table(HERO);
-const MOBS = table(MOB);
-const SHOTS = table(SHOT);
-const ZONES = table(ZONE);
-const POSTS = table(POST);
-const CUES = list(CUE);
+const SPAN = 64;
+const PATIENCE = 30;
+const blank = new Sheet();
 
-const BLANK_FLOW: Snapshot["flow"] = {
-  phase: "ready",
-  clock: 0,
-  winner: "none",
-  share: 0,
-  killsAka: 0,
-  killsShiro: 0,
-  hashi: "away",
-  hashiSince: 0,
-  hashiX: 0,
-  hashiZ: 0,
-  hashiFace: 0,
-  hashiPrey: 0,
-  hashiIn: 0,
-  ladle: "away",
-  ladleSide: 0,
-  ladleSince: 0,
-  ladleX: 0,
-  ladleZ: 0,
-  akuIn: 0,
-};
+const NOTE = struct({
+  round: u8,
+  echo: u16,
+  kept: u8,
+  missed: u8,
+  settled: u8,
+  early: fixed(1),
+});
+export type Note = TypeOf<typeof NOTE>;
+const UNNOTED: Note = { round: 0, echo: 0, kept: 0xff, missed: 0, settled: 0xff, early: 0 };
 
-const BLANK_OWN: OwnState = {
-  seq: 0,
-  vx: 0,
-  vz: 0,
-  coolAttack: 0,
-  coolA: 0,
-  coolB: 0,
-  coolDive: 0,
-  rushX: 0,
-  rushZ: 0,
-  rush: 0,
-  hopSpan: 0,
-  pace: 0,
-  tempo: 0,
-  held: 0,
-  rooted: 0,
-  fired: false,
-  wish: "none",
-  wishLeft: 0,
-  combo: 0,
-  comboLeft: 0,
-  offer1: "none",
-  offer2: "none",
-  offer3: "none",
-};
+const HEAD = struct({ seat: u8, tick: u32, at: u32, back: u8 });
 
-export function blankOwn(): OwnState {
-  return { ...BLANK_OWN };
+export interface Frame {
+  readonly sheet: Sheet;
+  readonly seat: number;
+  readonly newest: boolean;
+  readonly note: Note;
 }
 
-export function blankSnapshot(): Snapshot {
-  return {
-    tick: 0,
-    flow: { ...BLANK_FLOW },
-    heroes: [],
-    mobs: [],
-    shots: [],
-    zones: [],
-    posts: [],
-    soup: new Uint8Array(SOUP.cells * SOUP.cells),
-    cues: [],
-  };
+class Ring {
+  readonly #sheets = Array.from({ length: SPAN }, () => new Sheet());
+  newest = 0;
+
+  slot(tick: number): Sheet {
+    return this.#sheets[tick % SPAN]!;
+  }
+
+  held(tick: number): Sheet | undefined {
+    const sheet = this.slot(tick);
+    return tick > 0 && sheet.tick === tick ? sheet : undefined;
+  }
 }
 
-function veil(hero: HeroState, side: Side, before: HeroState | undefined): HeroState {
-  if (hero.side === side || !(hero.marks & MARK.unseen)) return hero;
-  return before
-    ? { ...hero, x: before.x, z: before.z, face: before.face, aimX: before.aimX, aimZ: before.aimZ }
-    : { ...hero, x: 0, z: 0 };
-}
-
-function writeShared(out: Writer, now: Snapshot, old: Snapshot, side: Side): void {
-  out.u32(now.tick);
-  FLOW.writeChange(out, now.flow, old.flow);
-  const heroes = now.heroes.map((hero) =>
-    veil(
-      hero,
-      side,
-      old.heroes.find((each) => each.id === hero.id),
-    ),
-  );
-  HEROES.writeChange(out, heroes, old.heroes);
-  MOBS.writeChange(out, now.mobs, old.mobs);
-  SHOTS.writeChange(out, now.shots, old.shots);
-  ZONES.writeChange(out, now.zones, old.zones);
-  POSTS.writeChange(out, now.posts, old.posts);
-  writeCells(out, now.soup, old.soup);
-  CUES.write(out, now.cues.slice(0, 255));
-}
-
-function readShared(from: Reader, old: Snapshot): Snapshot {
-  return {
-    tick: from.u32(),
-    flow: FLOW.readChange(from, old.flow),
-    heroes: HEROES.readChange(from, old.heroes),
-    mobs: MOBS.readChange(from, old.mobs),
-    shots: SHOTS.readChange(from, old.shots),
-    zones: ZONES.readChange(from, old.zones),
-    posts: POSTS.readChange(from, old.posts),
-    soup: readCells(from, old.soup),
-    cues: CUES.read(from),
-  };
-}
-
-export class SideFeed {
+export class Feed {
   readonly #side: Side;
-  #base = blankSnapshot();
+  readonly #ring = new Ring();
+  readonly #out = new Writer(4096);
 
   constructor(side: Side) {
     this.#side = side;
   }
 
-  next(world: Snapshot): Uint8Array {
-    const out = new Writer();
-    writeShared(out, world, this.#base, this.#side);
-    const bytes = out.done();
-    this.#base = readShared(new Reader(bytes), this.#base);
-    return bytes;
+  put(world: Played, at: number): void {
+    const before = this.#ring.held(world.tick - 1) ?? blank;
+    this.#ring.slot(world.tick).fill(world, at, this.#side, before);
+    this.#ring.newest = world.tick;
   }
 
-  whole(): Uint8Array {
-    const out = new Writer();
-    writeShared(out, { ...this.#base, cues: [] }, blankSnapshot(), this.#side);
+  #writeCues(since: number, tick: number): void {
+    const out = this.#out;
+    const spot = out.blank(1);
+    let count = 0;
+    for (let past = Math.max(since + 1, tick - SPAN + 1); past <= tick; past++)
+      for (const cue of this.#ring.held(past)?.cues ?? []) {
+        if (count === 255) break;
+        cue.ago = tick - past;
+        CUE.write(out, cue);
+        count += 1;
+      }
+    out.put(spot, count);
+  }
+
+  pack(seat: number, note: Note, heard: number, since: number): Parcel {
+    const now = this.#ring.held(this.#ring.newest)!;
+    const back = now.tick - heard;
+    const base = back > 0 && back < SPAN ? this.#ring.held(heard) : undefined;
+    const out = this.#out;
+    out.uint(1, OPCODE.frame);
+    NOTE.write(out, note);
+    HEAD.write(out, { seat, tick: now.tick, at: now.at, back: base ? back : 0 });
+    now.write(out, base ?? blank, seat);
+    this.#writeCues(base ? heard : since, now.tick);
     return out.done();
   }
+
+  whole(seat: number): Parcel {
+    return this.pack(seat, UNNOTED, 0, this.#ring.newest - 1);
+  }
 }
 
-export function packFrame(
-  shared: Uint8Array,
-  own: OwnState,
-  base: OwnState,
-): Uint8Array<ArrayBuffer> {
-  const out = new Writer(shared.length + 64);
-  out.u16(shared.length);
-  out.bytes(shared);
-  OWN.writeChange(out, own, base);
-  return out.done();
-}
+export class Shelf {
+  #ring = new Ring();
+  #round = 0;
+  #refused = 0;
 
-export interface Frame {
-  snapshot: Snapshot;
-  own: OwnState;
-}
+  get round(): number {
+    return this.#round;
+  }
 
-export function readFrame(bytes: Uint8Array, base: Frame): Frame {
-  const from = new Reader(bytes);
-  const shared = new Reader(from.bytes(from.u16()));
-  return { snapshot: readShared(shared, base.snapshot), own: OWN.readChange(from, base.own) };
+  get newest(): number {
+    return this.#ring.newest;
+  }
+
+  clear(): void {
+    this.#ring = new Ring();
+    this.#refused = 0;
+  }
+
+  read(from: Reader): Frame | undefined {
+    this.#refused += 1;
+    if (this.#refused > PATIENCE) this.clear();
+    const frame = this.#decoded(from);
+    if (frame) this.#refused = 0;
+    return frame;
+  }
+
+  #decoded(from: Reader): Frame | undefined {
+    const note = NOTE.read(from);
+    const { seat, tick, at, back } = HEAD.read(from);
+    if (seat >= CREW * 2) throw new RangeError("ない席");
+    const turned = note.round !== this.#round;
+    if (turned && this.newest > 0 && ((note.round - this.#round) & 0xff) > 127) return undefined;
+    const ring = turned ? new Ring() : this.#ring;
+    const { newest } = ring;
+    const sheet = ring.slot(tick);
+    const base = back === 0 ? blank : back < SPAN ? ring.held(tick - back) : undefined;
+    if (!base || tick === 0 || sheet.tick === tick || tick <= newest - SPAN) return undefined;
+    sheet.tick = 0;
+    sheet.read(from, base, seat, ring.held(newest) ?? blank);
+    const cues: Cue[] = [];
+    for (let left = from.uint(1); left > 0; left--) {
+      const cue = CUE.read(from);
+      if (tick - cue.ago > newest) cues.push(cue);
+    }
+    sheet.cues = cues;
+    sheet.at = at;
+    sheet.tick = tick;
+    if (tick > newest) ring.newest = tick;
+    this.#ring = ring;
+    this.#round = note.round;
+    return { sheet, seat, newest: tick > newest, note };
+  }
 }

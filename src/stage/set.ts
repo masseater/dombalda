@@ -7,7 +7,7 @@ import type { Aim } from "#/effects/index.ts";
 import { Troupe } from "#/figures/index.ts";
 import { PALETTE } from "#/gloss/index.ts";
 import type { Scene } from "#/play/index.ts";
-import { Garnish, vessel } from "#/pot/index.ts";
+import { Counter, Garnish, vessel } from "#/pot/index.ts";
 import { MARK, TICKS } from "#/rules/index.ts";
 import type { Arena } from "#/rules/index.ts";
 
@@ -16,6 +16,7 @@ export class Set {
   readonly #broth: Broth;
   readonly #troupe: Troupe;
   readonly #garnish: Garnish;
+  readonly #counter: Counter;
   readonly #effects: Effects;
   readonly #before = new Map<string, { x: number; z: number }>();
 
@@ -24,6 +25,7 @@ export class Set {
     this.#broth = new Broth(arena);
     this.#troupe = new Troupe(turn);
     this.#garnish = new Garnish(arena);
+    this.#counter = new Counter(arena.radius, turn);
     this.#effects = new Effects(turn, (ripple) => {
       if (ripple.power > 0) this.#broth.splash(ripple.x, ripple.z, ripple.size, ripple.power);
       if (ripple.side !== undefined) this.#broth.pour(ripple.x, ripple.z, ripple.size, ripple.side);
@@ -31,6 +33,7 @@ export class Set {
     this.space.add(
       this.#broth.mesh,
       vessel(arena.radius),
+      this.#counter.root,
       this.#garnish.root,
       this.#troupe.root,
       this.#effects.root,
@@ -62,6 +65,7 @@ export class Set {
       this.#stirrers(scene, secs),
       scene.flow.phase === "shime",
     );
+    this.#counter.draw();
     this.#garnish.draw(
       scene.heroes.find((hero) => hero.id === scene.you),
       clock,

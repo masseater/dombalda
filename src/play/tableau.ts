@@ -1,7 +1,7 @@
 import { AKA, POT } from "#/rules/index.ts";
 import type { Act, HeroId, MobState, Side } from "#/rules/index.ts";
 import { createWorld } from "#/sim/index.ts";
-import type { Scene } from "./session.ts";
+import type { Scene } from "./scene.ts";
 
 export interface Pose {
   hero: HeroId;

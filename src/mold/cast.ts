@@ -9,7 +9,7 @@ export interface Coat {
   raw: Paint;
   done: Paint;
   shine: number;
-  dyed?: boolean;
+  dyed?: number;
   loose?: number;
   beat?: number;
 }
@@ -60,7 +60,7 @@ function unit(a: Point): Point {
 
 function brush(cast: Cast, coat: Coat): void {
   cast.raws.push(...coat.raw, coat.shine);
-  cast.dones.push(...coat.done, coat.dyed ? 1 : 0);
+  cast.dones.push(...coat.done, coat.dyed ?? 0);
   cast.looses.push(coat.loose ?? 0, coat.beat ?? 0);
 }
 
@@ -138,6 +138,14 @@ export function placed(cast: Cast, pose: Pose): Cast {
     normals.push(...turned(unit([nx / sx, ny / sy, nz / sz]), turn));
   }
   return { ...cast, points, normals, faces: sx * sy * sz < 0 ? flipped(cast.faces) : cast.faces };
+}
+
+export function mirrored(cast: Cast): Cast {
+  return placed(cast, { size: [1, 1, -1] });
+}
+
+export function paired(cast: Cast): Cast {
+  return joined([cast, mirrored(cast)]);
 }
 
 export function joined(casts: readonly Cast[]): Cast {

@@ -41,6 +41,7 @@ import {
   soupSpan,
   soupUv,
   STEEP,
+  sunkMap,
 } from "#/gloss/index.ts";
 import type { F1, F2, F4 } from "#/gloss/index.ts";
 import type { Arena, Side } from "#/rules/index.ts";
@@ -135,7 +136,14 @@ export class Broth {
       const pushed = spot.add(wake.mul(2.4)).add(warp.mul(0.35)).add(drift.mul(30));
       const large = texture(beads, pushed.mul(0.05));
       const small = texture(beads, pushed.mul(0.128).add(0.37));
-      const sunk = texture(beads, pushed.sub(eye.xz.div(eye.y).mul(0.8)).mul(0.083).add(0.71));
+      const under = pushed.sub(eye.xz.div(eye.y).mul(1.5));
+      const below = texture(
+        sunkMap(),
+        vec2(
+          under.x.mul(0.82).add(under.y.mul(0.57)),
+          under.y.mul(0.82).sub(under.x.mul(0.57)),
+        ).mul(0.021),
+      ).bias(float(2.1));
       const specks = texture(grain, pushed.mul(0.055).add(0.13));
       const crowd = f1(smoothstep(0.34, 0.6, broad.g.add(fine.r.sub(0.5).mul(0.5))).mul(inland));
       const collar = f1(float(1).sub(smoothstep(0.62, 0.9, floorHere.r)));
@@ -158,10 +166,10 @@ export class Broth {
         flat(paintOf(PALETTE.aka)),
         smoothstep(0.2, 0.72, broad.r.add(fine.g.sub(0.5).mul(0.35))),
       );
-      const redInner = redDeep.mul(
-        float(1)
-          .add(ring(f1(sunk.b)).mul(0.5))
-          .sub(disc(f1(sunk.b)).mul(0.16)),
+      const redInner = mix(
+        redDeep,
+        below.rgb.mul(vec3(0.66, 0.13, 0.05)),
+        below.a.mul(float(1).sub(crowd.mul(0.6))).mul(0.42),
       );
       const redOil = mix(
         redInner,
@@ -176,26 +184,40 @@ export class Broth {
         seeds.mul(0.85),
       );
 
-      const chosen = smoothstep(0.62, 0.66, large.a).mul(inland);
-      const golden = f1(disc(f1(large.b)).mul(chosen));
-      const goldRing = f1(ring(f1(large.b)).mul(chosen));
-      const foam = f1(disc(f1(small.b)).mul(collar.max(rush)));
-      const foamRing = f1(ring(f1(small.b)).mul(collar.max(rush)));
-      const whiteDeep = mix(
+      const school = smoothstep(0.42, 0.6, broad.g.add(fine.r.sub(0.5).mul(0.7))).mul(inland);
+      const tiny = texture(beads, pushed.mul(0.29).add(0.19));
+      const big = f1(
+        disc(f1(large.b))
+          .mul(smoothstep(0.6, 0.62, large.a))
+          .mul(school),
+      );
+      const mid = f1(
+        disc(f1(small.b))
+          .mul(smoothstep(0.62, 0.64, small.a))
+          .mul(school)
+          .mul(float(1).sub(big)),
+      );
+      const crumbs = f1(
+        disc(f1(tiny.b))
+          .mul(smoothstep(0.7, 0.72, tiny.a))
+          .mul(school)
+          .mul(float(1).sub(big.max(mid))),
+      );
+      const foamy = f1(collar.max(rush.mul(0.8)));
+      const foam = f1(disc(f1(small.b)).mul(foamy));
+      const milk = mix(
         flat(paintOf(PALETTE.shiroDeep)),
         flat(paintOf(PALETTE.shiro)),
-        smoothstep(0.12, 0.5, broad.r.add(fine.g.sub(0.5).mul(0.25))),
+        smoothstep(0.1, 0.5, broad.r.add(fine.g.sub(0.5).mul(0.25))),
       );
+      const veil = smoothstep(0.62, 0.36, fine.g).mul(0.18).add(0.08);
+      const whiteDeep = mix(milk, below.rgb.mul(0.86), below.a.mul(veil).mul(inland));
       const whiteOil = mix(
         whiteDeep,
         flat(paintOf(PALETTE.shiroOil)),
-        golden.mul(large.a.sub(0.6).mul(0.7).add(0.16)).add(goldRing.mul(0.6)),
+        big.mul(0.26).add(mid.mul(0.24)).add(crumbs.mul(0.14)),
       );
-      const whiteDone = mix(
-        mix(whiteOil, flat(paintOf(0xfffdf6)), foam.mul(0.75)),
-        flat(paintOf(0xc9b184)),
-        foamRing.mul(0.5),
-      );
+      const whiteDone = mix(whiteOil, flat(paintOf(0xfffdf6)), foam.mul(0.7));
 
       const tide = f1(
         hump(f1(abs(shore).sub(thick.mul(2.9))), 0.075).mul(float(1).sub(rush.mul(0.6))),
@@ -217,7 +239,14 @@ export class Broth {
 
       const waver = vec2(broad.r.sub(0.5), broad.g.sub(0.5)).mul(0.034);
       const domed = mix(
-        f2(large.rg.sub(0.5).mul(golden).add(small.rg.sub(0.5).mul(foam).mul(0.6))),
+        f2(
+          large.rg
+            .sub(0.5)
+            .mul(big)
+            .add(small.rg.sub(0.5).mul(mid.add(foam.mul(0.7))))
+            .add(tiny.rg.sub(0.5).mul(crumbs).mul(0.7))
+            .mul(2.1),
+        ),
         f2(large.rg.sub(0.5).mul(bigRed).add(small.rg.sub(0.5).mul(dotRed).mul(0.3))),
         red,
       ).mul(0.24);

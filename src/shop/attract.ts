@@ -1,10 +1,29 @@
 import { Screening, Session } from "#/play/index.ts";
+import type { Scene } from "#/play/index.ts";
 import { TICKS } from "#/rules/index.ts";
 import type { Stage } from "#/stage/index.ts";
-import { chase } from "#/math.ts";
+import { chase, gap } from "#/math.ts";
+import { framing } from "./space.ts";
+import type { Space } from "./space.ts";
 
 const STEP = 1000 / TICKS;
 const WARM = 24_000;
+const FIELD = { wide: 22, high: 12 };
+const FOV = 32;
+const NEAR = 13;
+
+function thickOf({ heroes }: Scene): { x: number; z: number } {
+  const up = heroes.filter((hero) => hero.out <= 0);
+  const groups = up.map((hero) =>
+    up.filter((other) => gap(hero.x, hero.z, other.x, other.z) < NEAR),
+  );
+  const [thick = []] = groups.toSorted((a, b) => b.length - a.length);
+  const share = 1 / Math.max(1, thick.length);
+  return {
+    x: thick.reduce((sum, hero) => sum + hero.x * share, 0),
+    z: thick.reduce((sum, hero) => sum + hero.z * share, 0),
+  };
+}
 
 export class Attract {
   #screening!: Screening;
@@ -31,7 +50,7 @@ export class Attract {
     }
   }
 
-  play(stage: Stage, secs: number): void {
+  play(stage: Stage, secs: number, space: Space): void {
     this.#clock += secs * 1000;
     this.#screening.beat(this.#clock);
     const scene = this.#session.frame(this.#clock);
@@ -40,22 +59,16 @@ export class Attract {
       this.#serve();
       return;
     }
-    const up = scene.heroes.filter((hero) => hero.hp > 0);
-    const x = up.reduce((sum, hero) => sum + hero.x, 0) / Math.max(1, up.length);
-    const z = up.reduce((sum, hero) => sum + hero.z, 0) / Math.max(1, up.length);
-    this.#at.x = chase(this.#at.x, x, 1.6, secs);
-    this.#at.z = chase(this.#at.z, z, 1.6, secs);
-    const upright = window.innerHeight > window.innerWidth;
+    const { x, z } = thickOf(scene);
+    this.#at.x = chase(this.#at.x, x, 1.2, secs);
+    this.#at.z = chase(this.#at.z, z, 1.2, secs);
     stage.play(scene, secs, {
       x: this.#at.x,
       y: 1,
       z: this.#at.z,
-      far: upright ? 40 : 32,
-      pitch: 0.5 + Math.sin(this.#clock * 0.00017) * 0.12,
+      pitch: 0.56 + Math.sin(this.#clock * 0.00017) * 0.12,
       turn: Math.sin(this.#clock * 0.00011) * 0.7,
-      fov: 32,
-      right: upright ? 0 : 0.16,
-      up: upright ? 0.2 : 0.04,
+      ...framing(space, FIELD, FOV),
     });
   }
 }

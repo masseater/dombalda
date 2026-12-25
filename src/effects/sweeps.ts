@@ -4,7 +4,7 @@ import { joined, placed, ball, skin } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 import type { Side } from "#/rules/index.ts";
 
-const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: true };
+const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: 1 };
 const RATE = 16;
 
 function arc(from: number, to: number, thick: number): Cast {

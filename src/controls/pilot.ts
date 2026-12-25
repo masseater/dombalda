@@ -1,7 +1,7 @@
 import { clamp, gap } from "#/math.ts";
 import { actionOf } from "#/heroes/index.ts";
 import type { Scene } from "#/play/index.ts";
-import { idle, KEY, MARK } from "#/rules/index.ts";
+import { CALL_EVERY, idle, KEY, MARK } from "#/rules/index.ts";
 import type { Intent, Slot } from "#/rules/index.ts";
 import { Desk } from "./desk.ts";
 import { Pad } from "./pad.ts";
@@ -10,7 +10,7 @@ import type { Drag } from "./touch.ts";
 
 export type Device = "desk" | "touch" | "pad";
 
-export interface View {
+interface View {
   readonly turn: number;
   ground(px: number, py: number): { x: number; z: number };
 }
@@ -22,19 +22,23 @@ interface Aimed {
 }
 
 const ORDER: readonly Slot[] = ["dive", "ult", "a", "b"];
+const LEAN = 2.5;
 
 export class Pilot {
   readonly touch = new Touch();
   readonly #desk: Desk;
   readonly #pad = new Pad();
   readonly #view: View;
+  readonly #rest: () => void;
   #scene: Scene | undefined;
   #pick = 0;
-  #aim: Aimed | undefined;
+  #called = 0;
+  auto = false;
 
-  constructor(surface: HTMLElement, view: View) {
+  constructor(surface: HTMLElement, view: View, rest: () => void) {
     this.#view = view;
-    this.#desk = new Desk(surface);
+    this.#rest = rest;
+    this.#desk = new Desk(surface, rest);
   }
 
   get device(): Device {
@@ -47,7 +51,13 @@ export class Pilot {
   }
 
   get aim(): Aimed | undefined {
-    return this.#aim;
+    if (this.device !== "touch" || !this.#scene?.me) return undefined;
+    const holding = this.touch.holding();
+    return holding && this.#aimed(holding.slot, holding.drag);
+  }
+
+  get eager(): boolean {
+    return this.#desk.eager || this.touch.eager;
   }
 
   see(scene: Scene): void {
@@ -56,6 +66,11 @@ export class Pilot {
 
   pick(choice: number): void {
     this.#pick = choice;
+  }
+
+  drop(): void {
+    this.#desk.drop();
+    this.touch.drop();
   }
 
   #world(way: Drag): { x: number; z: number } {
@@ -69,7 +84,7 @@ export class Pilot {
     const me = scene?.me;
     if (!scene || !me) return undefined;
     let best: { x: number; z: number } | undefined;
-    let least = reach + 2.5;
+    let least = reach;
     const weigh = (x: number, z: number, bias: number) => {
       const far = gap(x, z, me.x, me.z) + bias;
       if (far >= least) return;
@@ -77,8 +92,8 @@ export class Pilot {
       best = { x, z };
     };
     for (const hero of scene.heroes)
-      if (hero.side !== me.side && hero.out <= 0 && !(hero.marks & MARK.dive))
-        weigh(hero.x, hero.z, -2.5);
+      if (hero.side !== me.side && hero.out <= 0 && !(hero.marks & (MARK.dive | MARK.unseen)))
+        weigh(hero.x, hero.z, -LEAN);
     for (const mob of scene.mobs) if (mob.side !== me.side) weigh(mob.x, mob.z, 0);
     for (const post of scene.posts)
       if (post.side !== me.side && post.hp > 0 && !post.shut) weigh(post.x, post.z, 0.5);
@@ -100,16 +115,16 @@ export class Pilot {
         reach: Math.hypot(drag.x, drag.y) * move.reach,
       };
     }
-    const found = this.#nearest(move.reach);
+    const found = this.#nearest(move.reach + LEAN);
     return found ? { slot, ...found } : { slot, face: me.face, reach: move.reach * 0.7 };
   }
 
   sample(): Intent {
     const me = this.#scene?.me;
     const intent = idle();
-    this.#aim = undefined;
-    if (!me) return intent;
     const pad = this.#pad.read();
+    if (pad?.rest) this.#rest();
+    if (!me) return intent;
     const desk = this.#desk.take();
     const device = this.device;
     const way = this.#world(
@@ -117,8 +132,10 @@ export class Pilot {
     );
     intent.moveX = clamp(way.x, -1, 1);
     intent.moveZ = clamp(way.z, -1, 1);
-    intent.pick = this.#pick || desk.pick || (pad?.pick ?? 0);
+    const offered = me.offer1 !== "none";
+    intent.pick = this.#pick || (offered ? desk.pick || (pad?.pick ?? 0) : 0);
     this.#pick = 0;
+    this.#shout(intent, desk.call, offered ? "none" : (pad?.call ?? "none"));
     if (device === "touch") {
       this.#byTouch(intent);
       return intent;
@@ -136,7 +153,26 @@ export class Pilot {
       intent.reach = aimed.reach;
     }
     for (const slot of slots) intent.keys |= KEY[slot];
+    if (device === "pad" && slots.size === 0) this.#swing(intent);
     return intent;
+  }
+
+  #shout(intent: Intent, ...calls: readonly Intent["call"][]): void {
+    const call = [this.touch.called(), ...calls].find((each) => each !== "none");
+    const now = performance.now();
+    if (!call || now - this.#called < CALL_EVERY * 1000) return;
+    this.#called = now;
+    intent.call = call;
+  }
+
+  #swing(intent: Intent): void {
+    if (!this.auto || intent.moveX || intent.moveZ) return;
+    const me = this.#scene!.me!;
+    const found = this.#nearest(actionOf(me.hero, "attack", me.step).reach);
+    if (!found) return;
+    intent.aim = found.face;
+    intent.reach = found.reach;
+    intent.keys |= KEY.attack;
   }
 
   #byTouch(intent: Intent): void {
@@ -146,17 +182,13 @@ export class Pilot {
       intent.aim = aimed.face;
       intent.reach = aimed.reach;
       intent.keys |= KEY[fired.slot];
-      if (fired.slot === "dive" && fired.drag) {
-        const way = this.#world(fired.drag);
-        intent.moveX = way.x;
-        intent.moveZ = way.z;
-      }
       return;
     }
-    const holding = this.touch.holding();
-    if (holding && holding.slot !== "dive") this.#aim = this.#aimed(holding.slot, holding.drag);
     const attacking = this.touch.attacking();
-    if (!attacking) return;
+    if (!attacking) {
+      if (!this.touch.holding()) this.#swing(intent);
+      return;
+    }
     const aimed = this.#aimed("attack", attacking.drag);
     intent.aim = aimed.face;
     intent.reach = aimed.reach;
