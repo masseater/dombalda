@@ -43,9 +43,9 @@ if (isMainThread) {
   for (const kind of SIGHTS.filter((each) => values.kinds.split(",").includes(each))) {
     const best = found.filter((each) => each.kind === kind).toSorted((a, b) => b.score - a.score);
     console.log(`${kind} ${best.length}`);
-    for (const { score, tick, x, z, what, match } of best.slice(0, Number(values.top)))
+    for (const { score, tick, x, z, turn, what, match } of best.slice(0, Number(values.top)))
       console.log(
-        `  ${score} --seed ${match.seed} --heroes ${match.heroes.flat().join(",")} --ticks ${tick} (${x}, ${z}) ${what}`,
+        `  ${score} --seed ${match.seed} --heroes ${match.heroes.flat().join(",")} --ticks ${tick} (${x}, ${z}) 向き ${turn.toFixed(1)} ${what}`,
       );
   }
 } else {
