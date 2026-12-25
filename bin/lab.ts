@@ -39,7 +39,7 @@ async function read<T>(path: string, ...more: string[]): Promise<T> {
   return JSON.parse((await api(path, ...more)).toString()) as T;
 }
 
-const head = values.commit ?? (await call("git", ["rev-parse", "HEAD"])).stdout.trim();
+const head = (await call("git", ["rev-parse", values.commit ?? "HEAD"])).stdout.trim();
 const inputs = { run, machine: values.machine, parts: values.parts, commit: head };
 const { workflow_run_id: id } = await read<{ workflow_run_id: number }>(
   "workflows/lab.yml/dispatches",
