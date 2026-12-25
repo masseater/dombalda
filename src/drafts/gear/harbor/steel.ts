@@ -13,6 +13,7 @@ export const huesOf = (k: Kit) => ({
   rope: k.paint({ color: 0x35332f, rough: 0.5, metal: 0.5 }),
   chrome: k.paint({ color: 0xd2d5d8, rough: 0.16, metal: 0.95 }),
   rubber: k.paint({ color: 0x1b1c1e, rough: 0.94 }),
+  ivory: k.paint({ color: 0xddd6c4, rough: 0.34 }),
   silver: k.paint({ color: 0xcfd2d1, rough: 0.42 }),
   ballast: k.paint({ color: 0x8e8b83, rough: 0.96 }),
   glass: k.paint({ color: 0x0c1418, rough: 0.07, metal: 0.4 }),

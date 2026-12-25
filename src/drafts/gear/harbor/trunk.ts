@@ -59,6 +59,68 @@ function rib(k: Kit, x: number, half: number, deep: number): Piece {
   );
 }
 
+function guts(k: Kit): Piece | null {
+  if (!k.fine) return null;
+  const { bare, gold, rope, steel, ink } = huesOf(k);
+  const copper = k.paint({ color: 0xa5632f, rough: 0.4, metal: 0.8 });
+  const flask: P2[] = [
+    [0, -1.35],
+    [0.24, -1.28],
+    [0.33, -1.02],
+    [0.33, 1.02],
+    [0.24, 1.28],
+    [0, 1.35],
+  ];
+  const pots = [-1.32, -0.66, 0, 0.66, 1.32].map((z, i) =>
+    k
+      .turn(flask, i % 2 ? gold : bare, { sides: 10 })
+      .turn(0, 0, 90)
+      .at(9.9, 0.1 + (i % 2) * 0.1, z),
+  );
+  const heads = [-0.8, 0, 0.8].flatMap((x) =>
+    [-1, 1].map((s) =>
+      stock(k, 0.6, 0.5, 0.62, bare)
+        .turn(s * 28, 0, 0)
+        .at(6.15 + x, 0.42, s * 0.62),
+    ),
+  );
+  const manifold = [-1, 1].flatMap((s) =>
+    [-0.8, 0, 0.8].map((x): V3[] => [
+      [6.15 + x, 0.36, s * 0.86],
+      [6.2 + x, 0.3, s * 1.42],
+      [5.6 + x, 0.02, s * 1.6],
+      [4.6, -0.3, s * 1.62],
+    ]),
+  );
+  const notice = told(2.3, 0.5, [
+    { rect: [0, 0, 2.3, 0.5], fill: "#b3261c" },
+    { text: "高圧注意 35 MPa", at: [1.15, 0.26], size: 0.3, fill: "#f3efe4", weight: 900 },
+  ]);
+  return joined(
+    ...pots,
+    ...[9.1, 10.7].map((x) => stock(k, 0.2, 0.24, 3.4, ink).at(x, 0.5, 0)),
+    k.plate(notice).turn(-90, 0, 0).turn(0, 90, 0).at(10.7, 0.64, 0),
+    k.block(2.6, 1, 1.9, moss(k), 0.1, 0.16).at(6.15, -0.2, 0),
+    ...heads,
+    hoses(k, manifold, 0.13, copper),
+    disc(k, 0.62, 0.3, steel, 14).turn(0, 90, 0).at(7.6, 0.05, 0),
+    hoses(
+      k,
+      [-1.1, -0.4, 0.5, 1.2].map((z, i) => [
+        [8.7, 0.1, z],
+        [7.9, 0.75 + (i % 2) * 0.2, z * 1.1],
+        [5.2, 0.8 + (i % 2) * 0.15, z * 1.3],
+        [2.6, 0.7, z * 1.2],
+        [1.2, 0.2, z],
+      ]),
+      0.14,
+      rope,
+    ),
+    worklight(k, [8, 0.5, 1.6], [7.9, 1.5, 1.2], [5.6, 0, -0.4], 0.8),
+    worklight(k, [8, 0.5, -1.6], [8.1, 1.5, -1.2], [10.4, 0, 0.4], 0.8),
+  );
+}
+
 function necks(k: Kit): Piece {
   const { steel, ink } = huesOf(k);
   const neck = (s: number) => {
@@ -139,6 +201,7 @@ export function torso(k: Kit): Piece {
         ...ties,
         ...(k.fine ? [2, 5.8, 9.6] : []).map((x, i) => rib(k, x, 4.2 + i * 0.22, 5.6 + i * 0.3)),
         house(k).at(6.2, -3.1, 0),
+        guts(k),
         ...(k.fine ? [3, 5.4, 7.8] : [5.4]).map((x) =>
           k.block(k.fine ? 2.1 : 7, 1.1, 5.2, ballast, 0.1, 0.24).at(x, -6.5, 0),
         ),

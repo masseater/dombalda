@@ -237,7 +237,7 @@ export function tooth(k: Kit, high: number, wide: number, paint: number): Piece 
 }
 
 function lip(k: Kit): Piece {
-  const { rubber, steel, bare, gold } = huesOf(k);
+  const { rubber, steel, ivory, gold } = huesOf(k);
   const arc = (z: number): number => 7.1 - (z / 2.9) ** 2 * 1.15;
   const line = Array.from({ length: 9 }, (_, i): V3 => {
     const z = -2.75 + (i * 5.5) / 8;
@@ -245,7 +245,7 @@ function lip(k: Kit): Piece {
   });
   const teeth = [-2.2, -1.62, -1, -0.34, 0.34, 1, 1.62, 2.2].map((z) => {
     const fang = Math.abs(Math.abs(z) - 1.62) < 0.05;
-    return tooth(k, fang ? 1.5 : 0.82, fang ? 0.56 : 0.46, bare).at(arc(z) - 0.5, -2.75, z);
+    return tooth(k, fang ? 1.6 : 0.86, fang ? 0.58 : 0.48, ivory).at(arc(z) - 0.4, -2.75, z);
   });
   return joined(
     k.block(3.6, 0.7, 5.2, gold, 0.08, 0.16).at(4.7, -2.5, 0),
@@ -321,7 +321,7 @@ export function skull(k: Kit): Piece {
 }
 
 export function jaw(k: Kit): Piece {
-  const { steel, bare, gold, rubber, ink } = huesOf(k);
+  const { steel, ivory, gold, rubber, ink } = huesOf(k);
   const arc = (z: number): number => 6.1 - (z / 2.8) ** 2 * 1.2;
   const ring = (y: number, back: number, front: number, half: number): V3[] => [
     [back, y, -half],
@@ -337,7 +337,7 @@ export function jaw(k: Kit): Piece {
     return [arc(z) + 0.1, -0.5, z];
   });
   const teeth = [-1.95, -1.3, -0.66, 0, 0.66, 1.3, 1.95].map((z) =>
-    tooth(k, Math.abs(z) > 1.8 ? 1.25 : 0.78, 0.46, bare)
+    tooth(k, Math.abs(z) > 1.8 ? 1.35 : 0.84, 0.48, ivory)
       .turn(180, 0, 0)
       .at(arc(z) - 0.55, -0.4, z),
   );
