@@ -11,6 +11,7 @@ export interface Box {
 }
 
 export interface Shore extends Box {
+  eave: Box;
   nooks: readonly Box[];
 }
 

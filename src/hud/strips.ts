@@ -84,6 +84,14 @@ export class Strips {
       this.#hang(cue.side === mine ? "good" : "bad", "おたま", ["ladle"]);
   }
 
+  count(left: number): void {
+    this.#queue.length = 0;
+    this.#until = 0;
+    this.root.replaceChildren(
+      ...(left > 0 ? [make("div", "strip strip-count", make("b", "", left.toString()))] : []),
+    );
+  }
+
   draw(now: number): void {
     if (now < this.#until) return;
     const next = this.#queue.shift();
