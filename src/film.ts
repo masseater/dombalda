@@ -2,10 +2,10 @@ import "@fontsource/dela-gothic-one/400.css";
 import "@fontsource/yusei-magic/400.css";
 import { Touch } from "#/controls/index.ts";
 import { Hud } from "#/hud/index.ts";
-import { Screening, Session, Tableau } from "#/play/index.ts";
-import type { Pose, Scene } from "#/play/index.ts";
+import { Rehearsal, Screening, Session, Tableau, trialOf } from "#/play/index.ts";
+import type { Drama, Pose, Scene } from "#/play/index.ts";
 import { AKA, POT, TICKS } from "#/rules/index.ts";
-import type { HeroId, MobState, Side } from "#/rules/index.ts";
+import type { HeroId, MobState, Side, Slot } from "#/rules/index.ts";
 import { Stage } from "#/stage/index.ts";
 import type { Shot } from "#/stage/index.ts";
 
@@ -15,11 +15,23 @@ interface Frame {
   ratio: number;
 }
 
-interface Cut extends Frame {
+interface Take extends Frame {
+  hud: boolean;
+  shot?: Shot;
+}
+
+interface Cut extends Take {
   seed: number;
   heroes: readonly [readonly HeroId[], readonly HeroId[]];
   you: number;
-  hud: boolean;
+}
+
+interface Trial extends Take {
+  trial: readonly [HeroId, Slot];
+}
+
+interface Staged extends Take {
+  drama: Drama;
 }
 
 interface Still extends Frame {
@@ -29,25 +41,28 @@ interface Still extends Frame {
 }
 
 class Film {
-  readonly #screening: Screening;
-  readonly #session: Session;
+  readonly #next: (now: number) => Scene | undefined;
   readonly #stage: Stage;
   readonly #hud: Hud | undefined;
+  readonly #shot: Shot | undefined;
   #tick = 0;
   #scene: Scene | undefined;
 
-  constructor(stage: Stage, hud: Hud | undefined, screening: Screening, session: Session) {
+  constructor(
+    stage: Stage,
+    next: (now: number) => Scene | undefined,
+    hud: Hud | undefined,
+    shot: Shot | undefined,
+  ) {
     this.#stage = stage;
+    this.#next = next;
     this.#hud = hud;
-    this.#screening = screening;
-    this.#session = session;
+    this.#shot = shot;
   }
 
   #turn(): void {
     this.#tick += 1;
-    const now = (this.#tick * 1000) / TICKS;
-    this.#screening.beat(now);
-    this.#scene = this.#session.frame(now);
+    this.#scene = this.#next((this.#tick * 1000) / TICKS);
   }
 
   seek(tick: number): void {
@@ -63,9 +78,15 @@ class Film {
     const scene = this.#scene;
     if (!scene) return;
     const you = scene.heroes.find((hero) => hero.id === scene.you);
-    this.#stage.play(scene, 1 / TICKS, you ?? { x: 0, z: 0 });
+    this.#stage.play(scene, 1 / TICKS, this.#shot ?? you ?? { x: 0, z: 0 });
     this.#hud?.draw(scene, this.#stage.eye, (this.#tick * 1000) / TICKS);
   }
+}
+
+function hudFor(take: Take): Hud | undefined {
+  if (!take.hud) return undefined;
+  const device = take.width < 1000 ? "touch" : "desk";
+  return new Hud({ touch: new Touch(), device, pick: () => {} });
 }
 
 async function dressed(frame: Frame, side: Side, hud?: Hud): Promise<Stage> {
@@ -108,23 +129,37 @@ async function openFilm(cut: Cut): Promise<void> {
       throw new Error("観戦中は操作しない");
     });
   });
-  const hud = cut.hud
-    ? new Hud({
-        touch: new Touch(),
-        device: cut.width < 1000 ? "touch" : "desk",
-        pick: () => {},
-      })
-    : undefined;
-  window.film = new Film(await dressed(cut, side, hud), hud, screening, session!);
+  const hud = hudFor(cut);
+  const next = (now: number) => {
+    screening.beat(now);
+    return session!.frame(now);
+  };
+  window.film = new Film(await dressed(cut, side, hud), next, hud, cut.shot);
+}
+
+async function openDrama(plan: Staged): Promise<void> {
+  const { drama } = plan;
+  const rehearsal = new Rehearsal(drama);
+  const hud = hudFor(plan);
+  const stage = await dressed(plan, drama.parts[drama.you ?? 0]!.side, hud);
+  window.film = new Film(stage, () => rehearsal.step(), hud, plan.shot);
+}
+
+async function openTrial(plan: Trial): Promise<void> {
+  await openDrama({ ...plan, drama: trialOf(...plan.trial) });
 }
 
 declare global {
   interface Window {
     film: Film;
     openFilm: typeof openFilm;
+    openDrama: typeof openDrama;
+    openTrial: typeof openTrial;
     openStill: typeof openStill;
   }
 }
 
 window.openFilm = openFilm;
+window.openDrama = openDrama;
+window.openTrial = openTrial;
 window.openStill = openStill;

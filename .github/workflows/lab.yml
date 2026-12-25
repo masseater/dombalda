@@ -1,0 +1,70 @@
+name: lab
+run-name: lab ${{ inputs.run }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 実行する命令。out に置いた物が成果物になる
+        required: true
+      machine:
+        description: 実行する機械。描画は本物の GPU がある macos-15
+        type: choice
+        options: [ubuntu-latest, macos-15]
+        default: ubuntu-latest
+      parts:
+        description: 同時に動かす数。命令の中の PART が 0 からの番号になる
+        default: "1"
+      commit:
+        description: 動かす版のコミット。空なら選んだブランチの最新
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  split:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.split.outputs.parts }}
+    steps:
+      - id: split
+        run: echo "parts=$(jq -cn --argjson parts "$PARTS" '[range($parts)]')" >> "$GITHUB_OUTPUT"
+        env:
+          PARTS: ${{ inputs.parts }}
+
+  work:
+    needs: split
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.split.outputs.parts) }}
+    name: ${{ matrix.part }}
+    runs-on: ${{ inputs.machine }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - run: |
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "${COMMIT:-$GITHUB_SHA}"
+          git checkout -q FETCH_HEAD
+        env:
+          COMMIT: ${{ inputs.commit }}
+      - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*/bin; do echo "$d" >> "$GITHUB_PATH"; done
+      - run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
+      - run: |
+          mkdir -p out
+          bash -euo pipefail -c "$RUN" 2>&1 | tee out/log.txt
+        env:
+          RUN: ${{ inputs.run }}
+          PART: ${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: out-${{ matrix.part }}
+          path: out
+          retention-days: 3
