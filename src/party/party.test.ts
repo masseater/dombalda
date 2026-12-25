@@ -500,3 +500,17 @@ test("入れないときは、理由を分けて伝える", async () => {
   });
   expect(await refused(old, 1)).toBe("version");
 });
+
+test("画面が固まっている間は、待った時間に数えない", async () => {
+  const town = new Town();
+  town.sight = "calling";
+  const visitor = new Player(town, "visitor").visit(codeOf());
+  await town.pass(1);
+  town.asleep.add(visitor);
+  await town.pass(20);
+  town.asleep.delete(visitor);
+  await town.pass(4);
+  expect(visitor.why).toBeUndefined();
+  await town.pass(5);
+  expect(visitor.why).toBe("relay");
+});
