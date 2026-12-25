@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
-import { clamp, mixTurn, wrapTurn } from "#/math.ts";
+import { clamp, wrapTurn } from "#/math.ts";
 
 export interface Subject {
   x: number;
@@ -13,6 +13,10 @@ export interface Prey {
   x: number;
   z: number;
   high: number;
+}
+
+export interface Bulk extends Prey {
+  wide: number;
 }
 
 interface Framing {
@@ -55,6 +59,8 @@ const TALL: Lens = {
 };
 
 const TILTS = [-0.5, 0.75] as const;
+const SPIN = { fight: [2.6, 1.7], roam: [1.7, 1.3], starts: 6 } as const;
+const CROWDED = { better: 0.3, patience: 0.5, highest: 0.85 } as const;
 const LOWEST = 0.22;
 const PLAIN = 27;
 const GROWS = 0.55;
@@ -74,6 +80,7 @@ export class Chase {
   readonly subject = new Vector3();
   orbit: Orbit | null = null;
   #turn = 0;
+  #spin = 0;
   #high = PLAIN;
   #fight = 0;
   #hand = -1;
@@ -81,6 +88,8 @@ export class Chase {
   #tilt = 0;
   #held = 0;
   #own = 0;
+  #waited = 0;
+  #over = 0;
   readonly #prey = new Vector3();
   readonly #at = new Vector3();
   readonly #to = new Vector3();
@@ -105,7 +114,7 @@ export class Chase {
     this.#held = hold;
   }
 
-  follow(subject: Subject, prey: Prey | null, secs: number): void {
+  follow(subject: Subject, prey: Prey | null, others: readonly Bulk[], secs: number): void {
     if (this.orbit) {
       this.#around(subject, this.orbit);
       return;
@@ -118,8 +127,11 @@ export class Chase {
     const held = this.#held > 0;
     this.#own += ((held ? 1 : 0) - this.#own) * ease(held ? 8 : 1.5);
     if (!held) this.#tilt += -this.#tilt * ease(0.8);
-    this.#steer(subject, prey, lens, ease, held);
+    this.#side(subject, prey, lens, others, secs);
+    this.#steer(subject, prey, lens, ease, held, secs);
     const h = this.#high;
+    const shut = this.#shut(subject, this.#turn, lens, others);
+    this.#over += (Math.min(1, shut) - this.#over) * ease(shut > this.#over ? 3 : 1.2);
     const [dx, dz] = [Math.cos(this.#turn), Math.sin(this.#turn)];
     const look = blend(lens.roam, lens.fight, this.#fight);
     const lift = subject.y * 0.55;
@@ -132,7 +144,7 @@ export class Chase {
     const apart = Math.hypot(this.#prey.x - subject.x, this.#prey.z - subject.z);
     const back = look.back + this.#fight * clamp((apart - 20) / h, 0, 2.4) * 0.3;
     this.#lean += ((prey ? -this.#hand : 1) - this.#lean) * ease(2.4);
-    const eyeUp = Math.max(LOWEST, look.up + this.#tilt * 1.7);
+    const eyeUp = Math.max(LOWEST, look.up + this.#over * CROWDED.highest + this.#tilt * 1.7);
     const aimUp = look.aimUp - this.#tilt * 1.2;
     const eye = place(-back, look.side * this.#lean, eyeUp, new Vector3());
     const aim = place(look.ahead, look.aimSide * this.#lean, aimUp, new Vector3());
@@ -149,12 +161,45 @@ export class Chase {
     this.subject.set(subject.x, subject.y + h * 0.5, subject.z);
   }
 
+  #shut({ x, z }: Subject, turn: number, lens: Lens, others: readonly Bulk[]): number {
+    const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
+    const back = lens.fight.back * this.#high;
+    let sum = 0;
+    for (const each of others) {
+      const along = -((each.x - x) * dx + (each.z - z) * dz);
+      const aside = Math.abs((each.z - z) * dx - (each.x - x) * dz);
+      if (along < each.wide * 0.3 || along > back + each.wide * 0.5) continue;
+      const reach = each.wide * 0.5 + this.#high * 0.24 * (1 - along / (back * 1.4));
+      sum += clamp(1.35 - aside / reach, 0, 1) * clamp(each.high / this.#high, 0.4, 1.4);
+    }
+    return sum;
+  }
+
+  #side(
+    subject: Subject,
+    prey: Prey | null,
+    lens: Lens,
+    others: readonly Bulk[],
+    secs: number,
+  ): void {
+    if (!prey) return;
+    const line = Math.atan2(prey.z - subject.z, prey.x - subject.x);
+    const [here, there] = [this.#hand, -this.#hand].map((hand) =>
+      this.#shut(subject, line + hand * lens.swing[0], lens, others),
+    ) as [number, number];
+    this.#waited = there < here - CROWDED.better ? this.#waited + secs : 0;
+    if (this.#waited < CROWDED.patience) return;
+    this.#waited = 0;
+    this.#hand *= -1;
+  }
+
   #steer(
     subject: Subject,
     prey: Prey | null,
     lens: Lens,
     ease: (pace: number) => number,
     held: boolean,
+    secs: number,
   ): void {
     if (prey) {
       if (this.#fight < 0.05) this.#prey.set(prey.x, 0, prey.z);
@@ -166,15 +211,17 @@ export class Chase {
     if (prey) {
       const line = Math.atan2(prey.z - subject.z, prey.x - subject.x);
       const off = wrapTurn(this.#turn - line);
-      if (this.#ready && Math.abs(off) > 0.12) this.#hand = off > 0 ? 1 : -1;
+      if (this.#fight < 0.2 && Math.abs(off) > 0.12) this.#hand = off > 0 ? 1 : -1;
       const apart = Math.hypot(prey.x - subject.x, prey.z - subject.z);
       const [near, far] = lens.swing;
       want = line + this.#hand * (near + (far - near) * clamp((apart - 18) / 70, 0, 1));
     }
-    if (held) return;
-    const gap = Math.abs(wrapTurn(want - this.#turn));
-    const pace = (prey ? 3.4 : 2.2) * clamp(gap * 1.6, 0.25, 1);
-    this.#turn = mixTurn(this.#turn, want, ease(pace));
+    const gap = wrapTurn(want - this.#turn);
+    if (!this.#ready) this.#turn = want;
+    const [pace, most] = prey ? SPIN.fight : SPIN.roam;
+    const sought = held || !this.#ready ? 0 : clamp(gap * pace, -most, most);
+    this.#spin += (sought - this.#spin) * ease(SPIN.starts);
+    if (!held) this.#turn = wrapTurn(this.#turn + this.#spin * secs);
   }
 
   #around({ x, y, z, high }: Subject, { turn, tilt, far, aim, wide }: Orbit): void {

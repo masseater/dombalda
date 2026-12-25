@@ -18,6 +18,7 @@ interface Frozen {
 }
 
 export const tallOf = ({ hero, mass }: HeroState): number => kitOf(hero).body.high * sizeOf(mass);
+export const wideOf = ({ hero, mass }: HeroState): number => kitOf(hero).body.wide * sizeOf(mass);
 
 export class Crowd {
   readonly object = new Group();

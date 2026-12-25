@@ -13,7 +13,7 @@ import type { Hour } from "#/sky/index.ts";
 import { blended, led } from "./blend.ts";
 import type { Seen } from "./blend.ts";
 import { Chase } from "./chase.ts";
-import { Crowd, tallOf } from "./crowd.ts";
+import { Crowd, tallOf, wideOf } from "./crowd.ts";
 import { Litter, Piles } from "./litter.ts";
 import { Marks } from "./marks.ts";
 import { Reacts } from "./reacts.ts";
@@ -164,7 +164,10 @@ export class Stage {
     const { x, z, lift, face } = own;
     const at = { x, y: lift, z, face, high: tallOf(own) };
     const target = foe?.out === 0 ? { x: foe.x, z: foe.z, high: tallOf(foe) } : null;
-    this.chase.follow(at, target, secs);
+    const others = all
+      .filter((each) => each !== own && each.out === 0)
+      .map((each) => ({ x: each.x, z: each.z, high: tallOf(each), wide: wideOf(each) }));
+    this.chase.follow(at, target, others, secs);
     this.chase.jolt(this.#players.effects.shake, this.#clock);
   }
 
