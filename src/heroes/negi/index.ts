@@ -26,10 +26,10 @@ export const NEGI: Kit = {
       release: (verbs, by) => {
         verbs.shoot(by, {
           shot: "wagiri",
-          speed: 27,
+          speed: 29,
           reach: 11.5,
-          radius: 0.6,
-          blow: { harm: 63 },
+          radius: 0.75,
+          blow: { harm: 51 },
         });
       },
     },
@@ -55,7 +55,7 @@ export const NEGI: Kit = {
         pierce: true,
         paint: 1.7,
         blow: {
-          harm: by.prime ? 172 : 142,
+          harm: by.prime ? 126 : 104,
           heavy: true,
           ...(by.prime ? { burn: { harm: 66, secs: 3 } } : {}),
         },
@@ -104,7 +104,7 @@ export const NEGI: Kit = {
         at: { x: by.aimX, z: by.aimZ, face: 0 },
         arm: 0.5,
         last: 3.6,
-        every: { secs: 0.36, blow: { harm: 46, slow: { share: 0.35, secs: 0.5 } } },
+        every: { secs: 0.36, blow: { harm: 34, slow: { share: 0.35, secs: 0.5 } } },
         paint: 6.4,
       });
     },

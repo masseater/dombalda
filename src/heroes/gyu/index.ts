@@ -11,7 +11,7 @@ export const GYU: Kit = {
   reading: "うすぎりぎゅう",
   trait: "一瞬で仕留める",
   line: "8秒で食べごろになるが、すぐ煮すぎる。さっと入って、さっと上がる",
-  body: { hp: 890, hpUp: 74, pace: 8.9, high: 3.6 },
+  body: { hp: 1015, hpUp: 84, pace: 8.9, high: 3.6 },
   cook: { secs: 8.5, keep: 5, over: 1.4 },
   attack: [
     {
@@ -27,7 +27,7 @@ export const GYU: Kit = {
       area: FLAP,
       uses: ["poke"],
       release: (verbs, by) => {
-        verbs.strike(by, FLAP, { harm: 48 });
+        verbs.strike(by, FLAP, { harm: 53 });
       },
     },
     {
@@ -43,7 +43,7 @@ export const GYU: Kit = {
       area: FLAP,
       uses: ["poke"],
       release: (verbs, by) => {
-        verbs.strike(by, FLAP, { harm: 48 });
+        verbs.strike(by, FLAP, { harm: 53 });
       },
     },
     {
@@ -59,7 +59,7 @@ export const GYU: Kit = {
       area: SLICE,
       uses: ["poke"],
       release: (verbs, by) => {
-        verbs.strike(by, SLICE, { harm: 90, heavy: true });
+        verbs.strike(by, SLICE, { harm: 98, heavy: true });
         verbs.rush(by, by.face, 1.6, 0.12);
       },
     },
@@ -84,7 +84,7 @@ export const GYU: Kit = {
         zone: "shabu",
         area: SWISH,
         arm: 0.1,
-        blow: { harm: by.prime ? 126 : 92, heavy: true },
+        blow: { harm: by.prime ? 138 : 102, heavy: true },
         paint: 1.6,
       });
       if (by.prime) verbs.refund(by, "a", 0.5);
@@ -135,7 +135,7 @@ export const GYU: Kit = {
         arm: 0.24,
         last: 1.15,
         blow: { harm: 70, heavy: true, slow: { share: 0.3, secs: 0.5 } },
-        every: { secs: 0.18, blow: { harm: 50, slow: { share: 0.3, secs: 0.4 } } },
+        every: { secs: 0.18, blow: { harm: 56, slow: { share: 0.3, secs: 0.4 } } },
         paint: 4,
       });
     },

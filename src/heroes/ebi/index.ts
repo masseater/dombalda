@@ -11,9 +11,9 @@ export const EBI: Kit = {
   hero: "ebi",
   name: "海老",
   reading: "えび",
-  trait: "跳びかかる",
-  line: "煮えるほど丸まり、食べごろで車輪になって突っ込む",
-  body: { hp: 1140, hpUp: 94, pace: 8.2, high: 3.4 },
+  trait: "袋を割る",
+  line: "煮えると丸まって転がる。もち巾着をいちばん速く割る",
+  body: { hp: 1215, hpUp: 99, pace: 8.2, high: 3.4 },
   cook: { secs: 20, keep: 2, over: 0.55 },
   attack: [
     {
@@ -29,7 +29,7 @@ export const EBI: Kit = {
       area: SLAP,
       uses: ["poke"],
       release: (verbs, by) => {
-        verbs.strike(by, SLAP, { harm: 58 });
+        verbs.strike(by, SLAP, { harm: 64 });
       },
     },
     {
@@ -45,13 +45,13 @@ export const EBI: Kit = {
       area: SLAP,
       uses: ["poke"],
       release: (verbs, by) => {
-        verbs.strike(by, SLAP, { harm: 58 });
+        verbs.strike(by, SLAP, { harm: 64 });
       },
     },
     {
       name: "そり打ち",
       glyph: "打",
-      note: "体をそらせて打ち、押し飛ばす",
+      note: "体をそらせて打ち、押し飛ばす。もち巾着には2倍効く",
       cool: 0,
       windup: 0.2,
       recover: 0.4,
@@ -61,7 +61,12 @@ export const EBI: Kit = {
       area: WHIP,
       uses: ["poke"],
       release: (verbs, by) => {
-        verbs.strike(by, WHIP, { harm: 94, heavy: true, push: { far: 1.6, secs: 0.16 } });
+        verbs.strike(by, WHIP, {
+          harm: 103,
+          heavy: true,
+          push: { far: 1.6, secs: 0.16 },
+          siege: 2,
+        });
       },
     },
   ],
@@ -79,7 +84,7 @@ export const EBI: Kit = {
     uses: ["poke", "escape"],
     release: (verbs, by) => {
       verbs.strike(by, SNAP, {
-        harm: by.prime ? 128 : 96,
+        harm: by.prime ? 138 : 104,
         heavy: true,
         slow: { share: 0.3, secs: 1.2 },
         ...(by.prime ? { stun: 0.5 } : {}),
@@ -110,7 +115,7 @@ export const EBI: Kit = {
         at: { x: by.aimX, z: by.aimZ, face: 0 },
         arm: 0.42,
         blow: {
-          harm: by.prime ? 132 : 104,
+          harm: by.prime ? 140 : 112,
           heavy: true,
           slow: { share: 0.35, secs: 1.3 },
           ...(by.prime ? { stun: 0.6 } : {}),
@@ -122,7 +127,7 @@ export const EBI: Kit = {
   ult: {
     name: "丸まり大車輪",
     glyph: "輪",
-    note: "煮えて丸まった体で転がり、ぶつかった相手を弾き飛ばす",
+    note: "煮えて丸まった体で転がり、相手を弾き飛ばす。もち巾着には2倍効く",
     cool: 1,
     windup: 0.3,
     hold: 2.6,
@@ -139,7 +144,12 @@ export const EBI: Kit = {
     },
     during: (verbs, by, since) => {
       if (since % 9 !== 1) return;
-      verbs.strike(by, WHEEL, { harm: 74, heavy: true, push: { far: 2.2, secs: 0.2 } });
+      verbs.strike(by, WHEEL, {
+        harm: 80,
+        heavy: true,
+        push: { far: 2.2, secs: 0.2 },
+        siege: 2,
+      });
       verbs.splash(by, by.x, by.z, 2.2);
     },
   },

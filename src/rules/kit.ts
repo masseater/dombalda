@@ -23,6 +23,7 @@ export interface Blow {
   push?: { far: number; secs: number };
   cook?: number;
   tag?: number;
+  siege?: number;
 }
 
 export interface Help {

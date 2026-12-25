@@ -10,8 +10,8 @@ export const SHIITAKE: Kit = {
   name: "椎茸",
   reading: "しいたけ",
   trait: "旨みで味方を煮る",
-  line: "胞子で場所を取り、旨みで味方をいっせいに食べごろへ近づける",
-  body: { hp: 960, hpUp: 80, pace: 7.9, high: 4.4 },
+  line: "かさの下と旨みで、味方をいちばん早く食べごろにする",
+  body: { hp: 930, hpUp: 78, pace: 7.9, high: 4.4 },
   cook: { secs: 24, keep: 1.6, over: 0.5 },
   attack: [
     {
@@ -31,7 +31,7 @@ export const SHIITAKE: Kit = {
           speed: 22,
           reach: 10,
           radius: 0.7,
-          blow: { harm: 58 },
+          blow: { harm: 56 },
         });
       },
     },
@@ -55,7 +55,7 @@ export const SHIITAKE: Kit = {
         at: { x: by.aimX, z: by.aimZ, face: 0 },
         arm: 0.5,
         last: 2.6,
-        blow: { harm: by.prime ? 162 : 124, heavy: true },
+        blow: { harm: by.prime ? 146 : 113, heavy: true },
         every: { secs: 0.5, blow: { harm: 18, slow: { share: 0.35, secs: 0.7 } } },
         paint: 2.8,
       });
@@ -64,7 +64,7 @@ export const SHIITAKE: Kit = {
   b: {
     name: "かさ開き",
     glyph: "傘",
-    note: "その場に大きなかさを残す。相手の弾を止め、下にいる味方を守る",
+    note: "その場に大きなかさを残す。相手の弾を止め、下にいる味方を守りながら煮る",
     cool: 14,
     windup: 0.14,
     recover: 0.2,
@@ -80,7 +80,7 @@ export const SHIITAKE: Kit = {
         arm: 0,
         last: by.prime ? 4.5 : 3.2,
         blocks: 3.4,
-        every: { secs: 0.5, help: { guard: { amount: 70, secs: 0.8 } } },
+        every: { secs: 0.5, help: { guard: { amount: 70, secs: 0.8 }, cook: 3.5 } },
       });
     },
   },

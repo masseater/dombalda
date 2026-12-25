@@ -29,7 +29,7 @@ import type { Hero, World } from "./world.ts";
 
 function sting(by: Hero, blow: Blow): Blow {
   return has(by, "rayu") && blow.heavy && !blow.burn
-    ? { ...blow, burn: { harm: 40, secs: 2 } }
+    ? { ...blow, burn: { harm: 46, secs: 2 } }
     : blow;
 }
 
@@ -104,7 +104,7 @@ export function strikeArea(
     if (!by || post.side === side || post.hp <= 0 || post.shut) continue;
     if (!inside(area, at, post.x, post.z, POST_BODY[post.post].radius)) continue;
     struck += 1;
-    hurtPost(world, post, felt.harm * power * POST_BODY.hero, by, from, act);
+    hurtPost(world, post, felt.harm * power * POST_BODY.hero * (felt.siege ?? 1), by, from, act);
   }
   return struck;
 }
@@ -182,7 +182,7 @@ export function verbsOf(world: World): BodyVerbs {
       announce("release", body, slot);
       const hero = world.heroes[body.id]!;
       if (slot === "ult") {
-        if (has(hero, "ponzu")) hero.done = 35;
+        if (has(hero, "ponzu")) hero.done = 25;
       } else if (slot !== "attack" && has(hero, "yuzu")) {
         hero[COOLS[slot]] = Math.round(hero[COOLS[slot]] * 0.82);
       }
