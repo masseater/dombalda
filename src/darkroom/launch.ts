@@ -21,6 +21,6 @@ const PLAIN = [
 export async function launch(more: readonly string[] = []): Promise<Browser> {
   const painted = process.platform === "linux" && !existsSync(PAINTER);
   const args = [...PLAIN, ...(painted ? PAINTED : []), ...more];
-  const which = existsSync(KEPT) ? { executablePath: KEPT } : { channel: "chrome" };
-  return await chromium.launch({ ...which, args });
+  if (existsSync(KEPT)) return await chromium.launch({ executablePath: KEPT, args });
+  return await chromium.launch(painted ? { args } : { channel: "chrome", args });
 }
