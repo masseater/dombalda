@@ -6,6 +6,7 @@ export type Hour = (typeof HOURS)[number];
 export interface HourLook extends SkyLook {
   exposure: number;
   around: number;
+  lamps: number;
 }
 
 export const LOOKS: Record<Hour, HourLook> = {
@@ -22,6 +23,7 @@ export const LOOKS: Record<Hour, HourLook> = {
     cloud: 0.85,
     exposure: 1.08,
     around: 1,
+    lamps: 0,
   },
   dusk: {
     zenith: 0x4f74aa,
@@ -36,6 +38,7 @@ export const LOOKS: Record<Hour, HourLook> = {
     cloud: 1,
     exposure: 1.12,
     around: 1.05,
+    lamps: 0.55,
   },
   night: {
     zenith: 0x0d1830,
@@ -50,5 +53,6 @@ export const LOOKS: Record<Hour, HourLook> = {
     cloud: 0.35,
     exposure: 1.5,
     around: 1.7,
+    lamps: 1,
   },
 };

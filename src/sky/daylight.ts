@@ -1,6 +1,6 @@
 import { Vector3 } from "three/webgpu";
 import type { DirectionalLight, Scene, WebGPURenderer } from "three/webgpu";
-import { Air } from "#/render/index.ts";
+import { Air, lamps } from "#/render/index.ts";
 import { LOOKS } from "./looks.ts";
 import type { Hour, HourLook } from "./looks.ts";
 import { environment, fill, skyDome, sunLight } from "./sky.ts";
@@ -16,6 +16,7 @@ export class Daylight {
   constructor(renderer: WebGPURenderer, scene: Scene, hour: Hour, reach: number) {
     const look = LOOKS[hour];
     this.look = look;
+    lamps.value = look.lamps;
     renderer.toneMappingExposure = look.exposure;
     scene.environment = environment(renderer, look).texture;
     scene.environmentIntensity = look.around;

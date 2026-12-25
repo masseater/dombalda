@@ -5,6 +5,7 @@ export { Batch, billboard, elapse, shining, silent } from "./batch.ts";
 export { GUEST, HIDDEN, Marks, ghostMaterial, stamped, type Pen } from "./contour.ts";
 export { density, fit } from "./density.ts";
 export { grainTexture } from "./grain.ts";
+export { lamps } from "./lamps.ts";
 export {
   either,
   either3,

@@ -24,7 +24,7 @@ import {
 } from "three/tsl";
 import { Color, MeshStandardNodeMaterial, Vector3 } from "three/webgpu";
 import type { Node, Texture } from "three/webgpu";
-import { f1, f2, f3, f4, grainTexture } from "#/render/index.ts";
+import { f1, f2, f3, f4, grainTexture, lamps } from "#/render/index.ts";
 import type { F1, F2, F3, F4 } from "#/render/index.ts";
 
 export interface Livery {
@@ -143,7 +143,7 @@ export function coat(decals: Texture, wear: number, livery: Livery): Coat {
   const soot = smoothstep(0.62, 0.34, cloud).mul(damage).mul(0.6);
   c = f3(mix(c, vec3(0.025, 0.022, 0.02), soot));
 
-  const lit = clamp(glow, 0, 1).mul(mix(float(1), float(bright), is(3)));
+  const lit = clamp(glow, 0, 1).mul(mix(mix(float(0.22), float(1), lamps), float(bright), is(3)));
   m.colorNode = mix(c, vec3(0.02, 0.02, 0.02), clamp(glow, 0, 0.85));
   m.aoNode = ao;
   m.roughnessNode = clamp(
