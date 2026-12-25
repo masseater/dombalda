@@ -1,0 +1,244 @@
+import {
+  attribute,
+  cameraPosition,
+  cross,
+  Fn,
+  length,
+  max,
+  mix,
+  normalize,
+  positionLocal,
+  transformNormalToView,
+  vec3,
+} from "three/tsl";
+import {
+  BufferAttribute,
+  Color,
+  DoubleSide,
+  DynamicDrawUsage,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Mesh,
+  MeshStandardNodeMaterial,
+  Vector3,
+} from "three/webgpu";
+import type { Node } from "three/webgpu";
+import { veiled } from "#/cast/index.ts";
+import { f1, f3, f4 } from "#/render/index.ts";
+import { HEAVY, SEA } from "./truss.ts";
+
+const BITS = 14;
+const FINE = 0.00062;
+const LASTS = 7;
+
+export interface Span {
+  sag: number;
+  thick: number;
+}
+
+interface Wire extends Span {
+  a: Vector3;
+  b: Vector3;
+  row: number;
+  at: Float32Array;
+  go: Float32Array;
+  bit: number;
+  loose: { a: boolean; b: boolean } | null;
+  left: number;
+}
+
+function drawn(most: number) {
+  const shape = new InstancedBufferGeometry();
+  const spots = new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]);
+  shape.setAttribute("position", new BufferAttribute(spots, 3));
+  shape.setIndex([0, 1, 2, 0, 2, 3]);
+  const [from, to] = [0, 1].map(() => {
+    const list = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
+    list.setUsage(DynamicDrawUsage);
+    return list;
+  }) as [InstancedBufferAttribute, InstancedBufferAttribute];
+  shape.setAttribute("aFrom", from);
+  shape.setAttribute("aTo", to);
+  shape.instanceCount = 0;
+  const material = new MeshStandardNodeMaterial({
+    roughness: 0.6,
+    metalness: 0.3,
+    side: DoubleSide,
+  });
+  material.color = new Color(0x26282a);
+  const [head, tail] = ["aFrom", "aTo"].map((name) => f4(attribute(name, "vec4")));
+  material.positionNode = Fn(() => {
+    const { x: along, y: side } = positionLocal;
+    const spot = f3(mix(head!.xyz, tail!.xyz, along).toVar());
+    const way = f3(normalize(tail!.xyz.sub(head!.xyz)).toConst());
+    const view = f3(cameraPosition.sub(spot).toConst());
+    const across = f3(normalize(cross(way, view)).toConst());
+    const wide = f1(max(head!.w, length(view).mul(FINE)));
+    return spot.add(across.mul(side).mul(wide));
+  })() as unknown as Node<"vec3">;
+  material.normalNode = transformNormalToView(vec3(0, 1, 0));
+  veiled(material);
+  const mesh = new Mesh(shape, material);
+  mesh.frustumCulled = false;
+  return { mesh, shape, from, to };
+}
+
+export class Wires {
+  readonly mesh: Mesh;
+  readonly #shape: InstancedBufferGeometry;
+  readonly #from: InstancedBufferAttribute;
+  readonly #to: InstancedBufferAttribute;
+  readonly #wires: Wire[] = [];
+  readonly #most: number;
+
+  constructor(most: number) {
+    this.#most = most;
+    const { mesh, shape, from, to } = drawn(most * BITS);
+    [this.mesh, this.#shape, this.#from, this.#to] = [mesh, shape, from, to];
+  }
+
+  hang(a: Vector3, b: Vector3, { sag, thick }: Span): number {
+    const row = this.#wires.length;
+    if (row >= this.#most) throw new Error("電線が多すぎる");
+    const wire: Wire = {
+      a: a.clone(),
+      b: b.clone(),
+      sag,
+      thick,
+      row,
+      at: new Float32Array((BITS + 1) * 3),
+      go: new Float32Array((BITS + 1) * 3),
+      bit: 0,
+      loose: null,
+      left: 0,
+    };
+    this.#wires.push(wire);
+    this.#shape.instanceCount = this.#wires.length * BITS;
+    this.#slack(wire);
+    return row;
+  }
+
+  mend(row: number): void {
+    const wire = this.#wires[row]!;
+    wire.loose = null;
+    this.#slack(wire);
+  }
+
+  move(row: number, end: "a" | "b", to: Vector3): void {
+    const wire = this.#wires[row]!;
+    if (wire[end].distanceToSquared(to) < 1e-6) return;
+    wire[end].copy(to);
+    if (!wire.loose) this.#slack(wire);
+  }
+
+  cut(row: number, end: "a" | "b"): boolean {
+    const wire = this.#wires[row]!;
+    if (wire.loose?.[end]) return false;
+    wire.loose ??= { a: false, b: false };
+    wire.loose[end] = true;
+    wire.left = LASTS;
+    return true;
+  }
+
+  lay(row: number): void {
+    const wire = this.#wires[row]!;
+    this.cut(row, "a");
+    this.cut(row, "b");
+    for (let k = 1; k < wire.at.length; k += 3) wire.at[k] = SEA.deep;
+    wire.left = 0;
+    this.#write(wire);
+  }
+
+  near(x: number, z: number, radius: number, tall: number): [row: number, at: Vector3][] {
+    const found: [number, Vector3][] = [];
+    for (const { at, row, loose, a, b } of this.#wires) {
+      if (loose) continue;
+      if (Math.min(a.x, b.x) - radius > x || Math.max(a.x, b.x) + radius < x) continue;
+      if (Math.min(a.z, b.z) - radius > z || Math.max(a.z, b.z) + radius < z) continue;
+      for (let k = 3; k < at.length - 3; k += 3) {
+        if (at[k + 1]! > tall || Math.hypot(at[k]! - x, at[k + 2]! - z) > radius) continue;
+        found.push([row, new Vector3(at[k], at[k + 1], at[k + 2])]);
+        break;
+      }
+    }
+    return found;
+  }
+
+  tip(row: number, end: "a" | "b", into: Vector3): Vector3 {
+    const { at } = this.#wires[row]!;
+    return into.fromArray(at, end === "a" ? 0 : BITS * 3);
+  }
+
+  #slack(wire: Wire): void {
+    const { a, b, at, sag } = wire;
+    for (let n = 0; n <= BITS; n++) {
+      const s = n / BITS;
+      at[n * 3] = a.x + (b.x - a.x) * s;
+      at[n * 3 + 1] = a.y + (b.y - a.y) * s - 4 * sag * s * (1 - s);
+      at[n * 3 + 2] = a.z + (b.z - a.z) * s;
+    }
+    wire.bit = Math.hypot(at[3]! - at[0]!, at[4]! - at[1]!, at[5]! - at[2]!);
+    wire.go.fill(0);
+    this.#write(wire);
+  }
+
+  #write({ at, row, thick }: Wire): void {
+    for (let n = 0; n < BITS; n++) {
+      const k = (row * BITS + n) * 4;
+      for (let j = 0; j < 3; j++) {
+        this.#from.array[k + j] = at[n * 3 + j]!;
+        this.#to.array[k + j] = at[n * 3 + 3 + j]!;
+      }
+      this.#from.array[k + 3] = thick;
+    }
+    this.#from.needsUpdate = this.#to.needsUpdate = true;
+  }
+
+  step(secs: number): void {
+    for (const wire of this.#wires) {
+      if (!wire.loose || wire.left <= 0) continue;
+      wire.left -= secs;
+      const steps = Math.ceil(secs / 0.006);
+      for (let n = 0; n < steps; n++) this.#fall(wire, wire.loose, secs / steps);
+      this.#write(wire);
+    }
+  }
+
+  #fall({ a, b, at, go, bit }: Wire, loose: { a: boolean; b: boolean }, h: number): void {
+    const was = at.slice();
+    const last = BITS * 3;
+    for (let k = 0; k <= last; k += 3) {
+      go[k + 1]! -= HEAVY * h;
+      for (let j = 0; j < 3; j++) at[k + j]! += go[k + j]! * h;
+    }
+    const pin = () => {
+      if (!loose.a) at.set([a.x, a.y, a.z], 0);
+      if (!loose.b) at.set([b.x, b.y, b.z], last);
+    };
+    for (let round = 0; round < 6; round++) {
+      pin();
+      for (let i = 0; i < last; i += 3) {
+        const k = round % 2 ? last - 3 - i : i;
+        const [dx, dy, dz] = [
+          at[k + 3]! - at[k]!,
+          at[k + 4]! - at[k + 1]!,
+          at[k + 5]! - at[k + 2]!,
+        ];
+        const by = (1 - bit / (Math.hypot(dx, dy, dz) || 1)) / 2;
+        for (const [j, d] of [dx, dy, dz].entries()) {
+          at[k + j]! += d * by;
+          at[k + 3 + j]! -= d * by;
+        }
+      }
+    }
+    pin();
+    for (let k = 0; k <= last; k += 3) {
+      const sea = Math.abs(at[k]!) > SEA.x || Math.abs(at[k + 2]!) > SEA.z;
+      const base = sea ? SEA.deep : 0.12;
+      const down = at[k + 1]! < base;
+      if (down) at[k + 1] = base;
+      const slow = down ? 0.86 : 1 - h * 0.7;
+      for (let j = 0; j < 3; j++) go[k + j] = ((at[k + j]! - was[k + j]!) / h) * slow;
+    }
+  }
+}

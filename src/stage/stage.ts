@@ -139,6 +139,7 @@ export class Stage {
       if (out === 0 && lift < 3) fixtures.tread(x, z, FOOT * sizeOf(mass));
     this.#follow(all, subject, prey, secs);
     city.clear(eye, this.chase.subject, tallOf(all[subject]!) * 0.55);
+    fixtures.clear(eye, this.chase.subject, tallOf(all[subject]!) * 0.55);
     city.step(secs, eye);
     fixtures.step(secs, eye);
     effects.step(secs, this.chase.camera, this.chase.subject);
