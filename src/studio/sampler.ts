@@ -144,6 +144,11 @@ function kept(path: string): Take {
   return take;
 }
 
+export function recorded(jar: JarId): { data: Float32Array; rate: number } {
+  const take = kept(jarPath(jar));
+  return { data: middle(take), rate: take.rate };
+}
+
 function zonesOf(voicing: Voicing): Zone[] {
   if ("jar" in voicing) {
     const path = jarPath(voicing.jar);
