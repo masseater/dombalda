@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Page } from "playwright-core";
 import { launch, serve } from "#/darkroom/index.ts";
-import { Pace, storyboard } from "#/reel/index.ts";
+import { cover, Pace, storyboard } from "#/reel/index.ts";
 import type { Cut } from "#/reel/index.ts";
 import { cueSheet } from "#/score/index.ts";
 
@@ -157,7 +157,7 @@ function joined(cuts: readonly Cut[], song: string): string {
   return file;
 }
 
-const cuts = storyboard(cueSheet());
+const cuts = values.only === "cover" ? [cover()] : storyboard(cueSheet());
 mkdirSync(values.out, { recursive: true });
 if (values.song) {
   console.log(joined(cuts, values.song));

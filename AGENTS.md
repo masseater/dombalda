@@ -71,7 +71,7 @@
 - `node bin/visit.ts --size 390x844 --touch --do "wait:4000,text:なべ合戦,wait:3000,shot:gather"` は、公開する形に組み立てた物を、書いた順に操作して静止画を撮る。`--url` を付けると、公開中のページを開く。macOS では、`--on safari` で Safari、`--on iphone` で iPhone のシミュレーターの Safari を操作する。
 - `node bin/play.ts --size 960x540 --out out/play` は、公開する形の画面の前に席を取り、ゲームの時間を止めて待つ。別の窓から `--do "down:d,wait:800,shot:01,up:d"` を送った分だけ時間が進むので、画像を見て次の 1 手を決めながら、試合を最後まで遊べる。遅い機械でも、中の時間は 1 秒 20 枚で進む。指は `finger:0:120x600`（置く、動かす）と `finger:0:up`、同時に座るときは `--seat 2`、終わりは `--do leave`。
 - `node bin/gauge.ts --secs 20` は、試合の続きを画面の更新を待たずに描き、1 枚にかかる時間、描く回数、三角形の数を測る。`--webgl` で WebGL2、`--throttle 4` で遅い端末のまね。
-- `node bin/reel.ts --only hero --size 640x360 --fps 24` は、予告編の場面（`src/reel/storyboard.ts`）を動画に書き出す。`--still 4` で 4 枚おきの静止画だけにし、全場面がそろったら `--song 曲.wav` でつなぐ。
+- `node bin/reel.ts --only hero --size 640x360 --fps 24` は、予告編の場面（`src/reel/storyboard.ts`）を動画に書き出す。`--still 4` で 4 枚おきの静止画だけにし、全場面がそろったら `--song 曲.wav` でつなぐ。`--only cover --still 1 --fps 100 --size 1200x630 --ratio 2` は、リンクを貼ったときに出る絵を撮る。半分に縮めて `public/cover.jpg` に置く。
 - `node bin/scout.ts --count 40 --kinds lift,brawl` は、CPU どうしの試合を回し、箸が吊る、必殺技が何体にも当たる、続けて倒れる、といった見どころを、`shoot` にそのまま渡せる形で並べる。
 - `node bin/bout.ts --count 200` は AI 同士の試合を回し、勝率と時間と逆転を数える。`--deals "keen/plain:400 novice,mate,mate/easy:640"` は、段ちがいの対戦と初めての人の台本を、まとめて測る。
 - `node bin/guests.ts --lag 80 --loss 3` は画面なしの客 3 人で、遅延と取りこぼしのある回線の試合を早回しし、予測のずれと切断からの復帰を測る。
