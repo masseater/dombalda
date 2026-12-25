@@ -362,6 +362,7 @@ export function corrugated(
   paint: number,
   period: number,
   depth: number,
+  lip = 0,
 ): Piece {
   const p = new Piece();
   const waves = Math.max(1, Math.round(wide / period));
@@ -372,19 +373,22 @@ export function corrugated(
     line.push([x + step * 0.27, 0], [x + step * 0.5, -depth]);
     line.push([x + step * 0.77, -depth], [x + step, 0]);
   }
+  const half = high / 2;
+  const inner = lip * 2 < high ? [lip - half, half - lip] : [0];
+  const rows = [-half, ...(lip > 0 ? inner : []), half];
   for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1]!;
     const [bx, bz] = line[i]!;
     const long = Math.hypot(bx - ax, bz - az);
     const out: V3 = [-(bz - az) / long, 0, (bx - ax) / long];
-    const [low, high2] = [-high / 2, high / 2];
-    p.quad(
-      p.point([ax, low, az], out, paint),
-      p.point([bx, low, bz], out, paint),
-      p.point([bx, high2, bz], out, paint),
-      p.point([ax, high2, az], out, paint),
-      out,
-    );
+    const rungs = rows.map((y) => [
+      p.point([ax, y, az], out, paint),
+      p.point([bx, y, bz], out, paint),
+    ]);
+    for (let r = 1; r < rungs.length; r++) {
+      const [low, top] = [rungs[r - 1]!, rungs[r]!];
+      p.quad(low[0]!, low[1]!, top[1]!, top[0]!, out);
+    }
   }
   return p;
 }

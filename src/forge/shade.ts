@@ -1,4 +1,4 @@
-import { cast, plant } from "./rays.ts";
+import { cast, frameOf, plant } from "./rays.ts";
 import type { Tree } from "./rays.ts";
 import type { Piece } from "./piece.ts";
 
@@ -32,11 +32,7 @@ function openness(
   far: number,
 ): number {
   const [nx = 0, ny = 0, nz = 1] = n;
-  const s = nz >= 0 ? 1 : -1;
-  const a = -1 / (s + nz);
-  const b = nx * ny * a;
-  const [tx, ty, tz] = [1 + s * nx * nx * a, s * b, -s * nx];
-  const [ux, uy, uz] = [b, s + ny * ny * a, -ny];
+  const [tx, ty, tz, ux, uy, uz] = frameOf(n);
   const [ox, oy, oz] = [at[0]! + nx * LIFT, at[1]! + ny * LIFT, at[2]! + nz * LIFT];
   let shut = 0;
   for (const [p, q, r] of fan) {

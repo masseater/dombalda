@@ -4,6 +4,14 @@ export interface Tree {
   link: Int32Array;
 }
 
+export function frameOf(n: readonly number[]) {
+  const [x = 0, y = 0, z = 1] = n;
+  const s = z >= 0 ? 1 : -1;
+  const a = -1 / (s + z);
+  const b = x * y * a;
+  return [1 + s * x * x * a, s * b, -s * x, b, s + y * y * a, -y] as const;
+}
+
 export function plant(pos: Float32Array, idx: Uint32Array): Tree {
   const n = idx.length / 3;
   const order = new Uint32Array(n);

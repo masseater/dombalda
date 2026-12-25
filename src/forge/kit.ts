@@ -151,8 +151,15 @@ export class Kit {
       .aim(from, to);
   }
 
-  corrugated(wide: number, high: number, paint: number, period = 0.42, depth = 0.1): Piece {
-    if (this.fine) return corrugated(wide, high, paint, period, depth);
+  corrugated(
+    wide: number,
+    high: number,
+    paint: number,
+    period = 0.42,
+    depth = 0.1,
+    lip = 0,
+  ): Piece {
+    if (this.fine) return corrugated(wide, high, paint, period, depth, lip);
     return corrugated(wide, high, paint, Math.max(1.6, period * 3), depth);
   }
 

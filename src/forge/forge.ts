@@ -1,5 +1,6 @@
 import type { Head } from "#/parcel/index.ts";
 import type { Draft } from "./blueprint.ts";
+import { hollow } from "./hollow.ts";
 import { Kit } from "./kit.ts";
 import { pack } from "./pack.ts";
 import { shade } from "./shade.ts";
@@ -18,6 +19,7 @@ export async function forge(draft: Draft): Promise<Forged> {
   const kit = new Kit(0);
   const levels = [kit, new Kit(1, kit)].map((each) => {
     const plan = draft(each);
+    if (plan.hollow) hollow(plan.body);
     const ao = shade(plan.body, { ...(each.fine ? FINE : COARSE), ...plan.shading });
     return { plan, shaded: { piece: plan.body, ao } };
   });

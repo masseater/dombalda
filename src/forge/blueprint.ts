@@ -18,6 +18,7 @@ export class Blueprint {
   readonly body = new Piece();
   wear = 0.5;
   shading: Partial<Shading> = {};
+  hollow = false;
 
   constructor(id: string, kit: Kit) {
     this.id = id;
