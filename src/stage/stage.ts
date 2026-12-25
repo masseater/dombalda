@@ -154,6 +154,7 @@ export class Stage {
     fixtures.step(secs, eye);
     for (const { lot, face } of fixtures.razed())
       if (now.town[lot]! > 0) city.crumble(lot, face, 100);
+    for (const { x, z } of fixtures.darkened()) city.dim(x, z);
     const near = shot ? null : this.chase.subject;
     effects.step(secs, this.chase.camera, near, tallOf(all[subject]!) * 0.55);
     this.#daylight.turn(now.flow.clock);

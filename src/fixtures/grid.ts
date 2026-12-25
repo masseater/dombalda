@@ -6,6 +6,7 @@ import { diceOf, NOBODY, POST_IDS, POSTS_AT } from "#/rules/index.ts";
 import type { PostState, Side } from "#/rules/index.ts";
 import { Beams } from "./beams.ts";
 import type { Way } from "./collapse.ts";
+import type { Foot } from "./convoy.ts";
 import type { Shot } from "./finale.ts";
 import { Night } from "./floods.ts";
 import type { Halos } from "./halos.ts";
@@ -156,6 +157,10 @@ export class Grid {
 
   razed(): Raze[] {
     return this.#works.flatMap((work) => work.razed());
+  }
+
+  trod(): Foot[] {
+    return this.#works.flatMap((work) => work.trod());
   }
 
   shot(feet: readonly Way[]): Shot | null {

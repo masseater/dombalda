@@ -128,6 +128,10 @@ export class City {
     return Math.min(h * 0.74, this.#dice.between(9, 17));
   }
 
+  dim(x: number, z: number): void {
+    this.#open.dim(x, z);
+  }
+
   crack(id: number, x: number, z: number, face: number, power: number): void {
     const lot = LOTS[id]!;
     const [c, s] = [Math.cos(face), Math.sin(face)];

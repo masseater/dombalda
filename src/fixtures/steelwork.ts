@@ -8,6 +8,7 @@ import { BUILDS, FRAILTY } from "./builds.ts";
 import type { Build, Frailty, Wound } from "./builds.ts";
 import { Collapse, QUIET, weigh } from "./collapse.ts";
 import type { Way } from "./collapse.ts";
+import type { Foot } from "./convoy.ts";
 import { finale } from "./finale.ts";
 import type { Shot } from "./finale.ts";
 import type { Beams } from "./beams.ts";
@@ -93,6 +94,7 @@ export class Steelwork {
   readonly #lights: Lights;
   readonly #razed = new Set<number>();
   #hits: Raze[] = [];
+  #trod: Foot[] = [];
   #crashed = 0;
   #down: number | null = null;
   #way: Way = { x: 1, z: 0 };
@@ -521,6 +523,12 @@ export class Steelwork {
     return hits;
   }
 
+  trod(): Foot[] {
+    const trod = this.#trod;
+    this.#trod = [];
+    return trod;
+  }
+
   shot(feet: readonly Way[]): Shot | null {
     if (!this.#fall || this.#spot.post !== "tower" || this.#busy <= 0) return null;
     return finale(this.#spot, this.#way, this.#fall.age, feet);
@@ -553,8 +561,10 @@ export class Steelwork {
   }
 
   #struck(u: number, w: number, speed: number, heft: number): void {
-    if (speed < 9 || this.#spare.strikes-- <= 0) return;
+    if (speed < 9) return;
     const [x, z] = [this.#spot.x + u, this.#spot.z + w];
+    this.#trod.push({ x, z, radius: clamp(3 + heft * 0.7, 4, 9) });
+    if (this.#spare.strikes-- <= 0) return;
     const size = clamp(4 + speed * 0.13 + heft * 0.9, 5, 20);
     const dice = this.#dice;
     const [driftX, driftZ] = [this.#way.x, this.#way.z].map(

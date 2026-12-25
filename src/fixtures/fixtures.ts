@@ -9,30 +9,33 @@ import type { Shot } from "./finale.ts";
 import { Grid } from "./grid.ts";
 import { Halos } from "./halos.ts";
 import type { Raze } from "./steelwork.ts";
+import { Street } from "./street/street.ts";
 
 export class Fixtures {
   readonly object: Object3D = new Group();
   readonly #grid: Grid;
   readonly #convoy: Convoy;
-
+  readonly #street: Street;
   readonly #halos: Halos;
   readonly #feet: Way[] = [];
   #shot: Shot | null = null;
 
-  private constructor(grid: Grid, convoy: Convoy, halos: Halos) {
+  private constructor(grid: Grid, convoy: Convoy, street: Street, halos: Halos) {
     this.#grid = grid;
     this.#convoy = convoy;
+    this.#street = street;
     this.#halos = halos;
-    this.object.add(...grid.objects, ...convoy.objects, halos.batch.mesh);
+    this.object.add(...grid.objects, ...convoy.objects, ...street.objects, halos.batch.mesh);
   }
 
   static async open(effects: Effects, own: Side): Promise<Fixtures> {
-    const halos = new Halos(160);
-    const [grid, convoy] = await Promise.all([
+    const halos = new Halos(1100);
+    const [grid, convoy, street] = await Promise.all([
       Grid.open(effects, own, halos),
       Convoy.open(effects, own),
+      Street.open(effects, halos),
     ]);
-    return new Fixtures(grid, convoy, halos);
+    return new Fixtures(grid, convoy, street, halos);
   }
 
   posts(states: readonly PostState[]): void {
@@ -60,11 +63,16 @@ export class Fixtures {
     this.#grid.tear(x, z, radius, radius * 2.6);
     this.#grid.stir(x, z, radius);
     this.#convoy.tread({ x, z, radius });
+    this.#street.tread({ x, z, radius });
     this.#feet.push({ x, z });
   }
 
   razed(): Raze[] {
     return this.#grid.razed();
+  }
+
+  darkened(): { x: number; z: number }[] {
+    return this.#street.darkened();
   }
 
   shot(): Shot | null {
@@ -81,6 +89,8 @@ export class Fixtures {
     this.#halos.batch.begin();
     this.#grid.step(secs, eye);
     this.#convoy.step(secs, eye);
+    for (const foot of this.#grid.trod()) this.#street.tread(foot);
+    this.#street.step(secs, eye);
     this.#halos.batch.end();
   }
 }

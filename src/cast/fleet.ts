@@ -61,6 +61,7 @@ export interface FleetShape {
   most: number;
   near?: number;
   far?: number;
+  shade?: number;
   dyed?: boolean;
   fat?: number;
   dust?: number;
@@ -101,6 +102,7 @@ export class Fleet {
   readonly #ranks: readonly Rank[];
   readonly #near: number;
   readonly #far: number;
+  readonly #shade: number;
   readonly #shown: Uint8Array;
   readonly #spots: Float32Array;
   readonly #seen = { x: 1e9, y: 1e9, z: 1e9 };
@@ -108,11 +110,12 @@ export class Fleet {
   #ranked = false;
 
   constructor({ head, levels, decals }: Model, shape: FleetShape) {
-    const { most, near = 150, far = 1e9 } = shape;
+    const { most, near = 150, far = 1e9, shade = 1e9 } = shape;
     this.head = head;
     this.most = most;
     this.#near = near;
     this.#far = far;
+    this.#shade = shade;
     this.#wide = LEAD + head.joints.length * ROWS;
     this.#cells = new Float32Array(this.#wide * most * 4);
     this.#sheet = new DataTexture(this.#cells, this.#wide, most, RGBAFormat, FloatType);
@@ -257,7 +260,7 @@ export class Fleet {
       const [px, py, pz] = [this.#spots[at]!, this.#spots[at + 1]!, this.#spots[at + 2]!];
       const out = Math.hypot(px - x, py - y, pz - z);
       if (out < this.#far) put(out < this.#near ? fine : rough, row);
-      put(cast, row);
+      if (out < this.#shade) put(cast, row);
     }
     for (const { mesh, shape, rows, count } of this.#ranks) {
       shape.instanceCount = count;
