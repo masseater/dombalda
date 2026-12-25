@@ -1,6 +1,8 @@
 import { clamp, gap } from "#/math.ts";
 import type { Scene } from "#/play/index.ts";
 import type { Eye } from "#/stage/index.ts";
+import { Clerk, quietFor, wordAt, wordOf } from "./clerk.ts";
+import type { WordId } from "./clerk.ts";
 import { centre, Feeler } from "./feeler.ts";
 import { Maestro } from "./maestro.ts";
 import type { Place } from "./maestro.ts";
@@ -33,6 +35,7 @@ interface Desk {
   maestro: Maestro;
   tray: Tray;
   stove: Stove;
+  clerk: Clerk;
 }
 
 const quiet = () => undefined;
@@ -73,7 +76,7 @@ export class Sound {
   ) {
     this.#open = open;
     this.#trace = trace;
-    void this.#pantry.want("front");
+    void this.#pantry.want("front").then(() => this.#pantry.stock("clerk"));
     void this.#pantry.stock("counter");
     for (const name of GESTURES)
       window.addEventListener(name, () => this.wake(), { capture: true, passive: true });
@@ -98,7 +101,8 @@ export class Sound {
     const rig = new Rig(context);
     const tray = new Tray(rig, this.#pantry, this.#trace);
     const maestro = new Maestro(rig, this.#pantry);
-    this.#desk = { context, rig, maestro, tray, stove: new Stove(rig, tray) };
+    const clerk = new Clerk((line) => this.#pantry.line(line)?.secs);
+    this.#desk = { context, rig, maestro, tray, stove: new Stove(rig, tray), clerk };
     this.#moved = performance.now();
     this.#mix();
     maestro.enter(this.#place);
@@ -152,9 +156,22 @@ export class Sound {
       const seat = seatOf(order, scene, ear);
       if (seat) tray.serve(order, seat, maestro.tune);
     }
+    for (const cue of scene.cues) {
+      const word = wordOf(cue, scene);
+      if (word) this.#speak(word, quietFor(word, scene));
+    }
+  }
+
+  #speak(word: WordId, quiet?: number): void {
+    if (!this.#desk) return;
+    const { clerk, tray, context } = this.#desk;
+    const saying = clerk.call(word, context.currentTime, quiet);
+    if (saying) tray.say(saying);
   }
 
   enter(place: Place): void {
+    const word = wordAt(this.#place, place);
+    if (word) this.#speak(word);
     this.#place = place;
     if (place === "gather" || place === "match") void this.#pantry.stock("foley");
     if (place === "match") {

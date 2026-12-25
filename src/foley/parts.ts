@@ -1,8 +1,8 @@
-import type { JarId } from "#/studio/index.ts";
+import type { JarId, LineId } from "#/studio/index.ts";
 import type { Cut, Dish, Played, Strike, Trim } from "./brew.ts";
 
 export function cut(
-  jar: JarId,
+  jar: JarId | LineId,
   at: number,
   secs: number,
   more: Trim & Partial<Pick<Cut, "pitch" | "bend">> = {},
