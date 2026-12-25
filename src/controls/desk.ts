@@ -1,4 +1,4 @@
-import type { Slot } from "#/rules/index.ts";
+import type { Call, Slot } from "#/rules/index.ts";
 
 const MOVES: Record<string, readonly [number, number]> = {
   KeyW: [0, 1],
@@ -22,17 +22,33 @@ const SLOTS: Record<string, Slot> = {
   ShiftLeft: "dive",
 };
 
-const PICKS: Record<string, number> = { Digit1: 1, Digit2: 2, Digit3: 3 };
+const PICKS: Record<string, number> = {
+  Digit1: 1,
+  Digit2: 2,
+  Digit3: 3,
+  Numpad1: 1,
+  Numpad2: 2,
+  Numpad3: 3,
+};
+const CALLS: Record<string, Call> = { KeyZ: "come", KeyX: "back", KeyC: "push", KeyV: "thanks" };
+const RESTS = new Set(["Escape", "KeyP"]);
+
+interface Taken {
+  slots: Set<Slot>;
+  pick: number;
+  call: Call;
+}
 
 export class Desk {
   readonly #held = new Set<string>();
   readonly #tapped = new Set<Slot>();
   readonly #off = new AbortController();
   #pick = 0;
+  #call: Call = "none";
   mouse = { x: 0, y: 0 };
   used = 0;
 
-  constructor(surface: HTMLElement) {
+  constructor(surface: HTMLElement, rest: () => void) {
     const options = { signal: this.#off.signal };
     const press = (code: string) => {
       this.used = performance.now();
@@ -40,14 +56,17 @@ export class Desk {
       const slot = SLOTS[code];
       if (slot) this.#tapped.add(slot);
       this.#pick = PICKS[code] ?? this.#pick;
+      this.#call = CALLS[code] ?? this.#call;
     };
     const buttonOf = (event: PointerEvent) => "Mouse" + event.button.toString();
     window.addEventListener(
       "keydown",
       (event) => {
-        if (event.repeat || event.target instanceof HTMLInputElement) return;
+        if (surface.inert || event.ctrlKey || event.metaKey || event.altKey) return;
         if (event.code in MOVES || event.code in SLOTS) event.preventDefault();
-        press(event.code);
+        if (event.repeat) return;
+        if (RESTS.has(event.code)) rest();
+        else press(event.code);
       },
       options,
     );
@@ -58,17 +77,13 @@ export class Desk {
       },
       options,
     );
-    window.addEventListener(
-      "blur",
-      () => {
-        this.#held.clear();
-      },
-      options,
-    );
+    window.addEventListener("blur", this.drop, options);
     surface.addEventListener(
       "pointerdown",
       (event) => {
-        if (event.pointerType !== "touch") press(buttonOf(event));
+        if (event.pointerType === "touch") return;
+        if (event.target instanceof Element && event.target.closest("button")) return;
+        press(buttonOf(event));
       },
       options,
     );
@@ -97,6 +112,10 @@ export class Desk {
     );
   }
 
+  get eager(): boolean {
+    return this.#tapped.size > 0;
+  }
+
   push(): { x: number; y: number } {
     let x = 0;
     let y = 0;
@@ -110,17 +129,23 @@ export class Desk {
     return size > 1 ? { x: x / size, y: y / size } : { x, y };
   }
 
-  take(): { slots: Set<Slot>; pick: number } {
+  take(): Taken {
     const slots = new Set(this.#tapped);
     for (const code of this.#held) {
       const slot = SLOTS[code];
       if (slot) slots.add(slot);
     }
+    const taken = { slots, pick: this.#pick, call: this.#call };
     this.#tapped.clear();
-    const pick = this.#pick;
     this.#pick = 0;
-    return { slots, pick };
+    this.#call = "none";
+    return taken;
   }
+
+  readonly drop = (): void => {
+    this.#held.clear();
+    this.#tapped.clear();
+  };
 
   close(): void {
     this.#off.abort();
