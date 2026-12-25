@@ -54,6 +54,7 @@ export interface FleetShape {
   far?: number;
   dyed?: boolean;
   fat?: number;
+  dust?: number;
   livery?: { friend: Livery; foe: Livery };
   veil?: boolean;
   bend?: Bend;
@@ -114,7 +115,7 @@ export class Fleet {
   }
 
   #painted(decals: Model["decals"], wear: number, shape: FleetShape): Material {
-    const { dyed = false, fat = 0, livery = LIVERY, veil = false, bend } = shape;
+    const { dyed = false, fat = 0, livery = LIVERY, veil = false, dust = 0.6, bend } = shape;
     const sheet = texture(this.#sheet);
     const row = int(attribute("aRow", "uint") as unknown as F1);
     const cell = (at: F1 | number): F4 =>
@@ -123,7 +124,7 @@ export class Fleet {
     const { friend, foe } = livery;
     const sided = (key: "first" | "second" | "lamp"): F3 =>
       f3(mix(tinted(friend[key]), tinted(foe[key]), state.z));
-    const { material } = coat(decals, wear, friend, {
+    const coating = coat(decals, wear, friend, {
       first: dyed ? f3(dye.xyz) : sided("first"),
       second: sided("second"),
       lamp: sided("lamp"),
@@ -132,6 +133,8 @@ export class Fleet {
       shift: f2(vec2(state.w.mul(37), state.w.mul(91))),
       backlit: true,
     });
+    const { material } = coating;
+    coating.dust.value = dust;
     if (veil) veiled(material);
     material.positionNode = Fn(() => {
       const at = int(attribute("aBone", "uint") as unknown as F1)
