@@ -11,6 +11,11 @@ export interface Place {
   turn: Quaternion;
 }
 
+export interface Mark {
+  bone: string;
+  at: Vector3;
+}
+
 export class Rig {
   readonly object: Jointed;
   readonly coat: Coat;
@@ -23,7 +28,7 @@ export class Rig {
   constructor(model: Model, livery: Livery) {
     const { head, levels, decals, wide } = model;
     this.#model = model;
-    this.coat = coat(decals, head.wear, livery);
+    this.coat = coat(decals, head.wear, livery, { backlit: true });
     this.#home = head.joints.map(({ at, parent }) => {
       const from = parent < 0 ? [0, 0, 0] : head.joints[parent]!.at;
       return new Vector3(at[0] - from[0]!, at[1] - from[1]!, at[2] - from[2]!);
@@ -83,6 +88,13 @@ export class Rig {
     if (bone.parent instanceof Bone) this.#onto(bone.parent, place);
     place.at.add(this.#hop.copy(bone.position).applyQuaternion(place.turn));
     place.turn.multiply(bone.quaternion);
+  }
+
+  mark(name: string): Mark {
+    const { spots, joints } = this.#model.head;
+    const spot = spots[name];
+    if (!spot) throw new Error(`印 ${name} がない`);
+    return { bone: joints[spot.bone]!.name, at: new Vector3(...spot.at) };
   }
 
   spot(name: string, into: Vector3): Vector3 {

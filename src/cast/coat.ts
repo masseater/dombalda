@@ -133,7 +133,8 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
     base.mul(mix(float(0.86), float(1.14), tone)).mul(mix(float(0.92), float(1.08), cloud)),
   );
   const stuck = f4(texture(decals, look.zw));
-  const kept = step(0.0004, look.z).mul(float(1).sub(rust.mul(0.85)));
+  const labelled = step(0.0004, look.z);
+  const kept = labelled.mul(float(1).sub(rust.mul(0.85)));
   c = f3(c.mul(float(1).sub(stuck.w.mul(kept))).add(stuck.xyz.mul(kept)));
   c = f3(mix(c, c.mul(1.14).add(0.02), ridge.mul(painted).mul(0.6)));
   c = f3(mix(c, c.mul(vec3(0.42, 0.37, 0.33)), grime));
@@ -172,7 +173,7 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
     .mul(flash)
     .mul(smoothstep(0.1, 0.9, facing))
     .mul(smoothstep(13, 2, length(positionWorld.sub(wound))));
-  const shone = dyes.backlit ? mix(base, stuck.xyz, stuck.w.mul(step(0.0004, look.z))) : base;
+  const shone = dyes.backlit ? mix(base, stuck.xyz, stuck.w.mul(labelled)) : base;
   m.emissiveNode = shone.mul(lit).mul(glow).mul(2.4).add(struck);
   return {
     material: m,

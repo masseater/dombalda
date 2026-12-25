@@ -84,7 +84,7 @@ export function shade(piece: Piece, shading: Shading): number[] {
       if (settled.has(key) || seen.has(key)) continue;
       const [p, q] = [three(pos, a), three(pos, b)];
       const long = Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
-      if (long < least) {
+      if (long < least || piece.bone[a] !== piece.bone[b]) {
         settled.add(key);
         continue;
       }

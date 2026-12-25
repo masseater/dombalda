@@ -196,6 +196,14 @@ export class Kit {
       .aim(a, b);
   }
 
+  panel(wide: number, high: number, paint: number): Piece {
+    const p = new Piece();
+    const [a, b] = [wide / 2, high / 2];
+    const out: V3 = [0, 0, 1];
+    const spot = (x: number, y: number) => p.point([x, y, 0], out, paint);
+    return p.quad(spot(-a, -b), spot(a, -b), spot(a, b), spot(-a, b), out);
+  }
+
   plate(label: Label, wide = label.wide, high = label.high): Piece {
     const paint = this.paint({ color: 0xffffff, rough: 0.55 });
     const p = new Piece();
