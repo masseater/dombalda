@@ -1,4 +1,5 @@
-import { Brain } from "#/brains/index.ts";
+import { Brain, mateOf } from "#/brains/index.ts";
+import type { Mind, Wit } from "#/brains/index.ts";
 import {
   ASK,
   EDITION,
@@ -33,7 +34,6 @@ interface Chair {
   readonly card: SeatCard;
   readonly tray: Tray;
   token: string;
-  brain: Brain;
   line: Line | undefined;
   heard: number;
   away: number;
@@ -53,6 +53,7 @@ interface Kept {
   round: number;
   host: number;
   chairs: { card: SeatCard; token: string }[];
+  brains: { wit: Wit; mind: Mind }[];
   world: StoredWorld | undefined;
 }
 
@@ -73,6 +74,7 @@ export class Table {
   #temper: TemperId;
   #stage: Stage = "gather";
   #bout: Bout | undefined;
+  #brains: readonly Brain[] = [];
   #feeds = [new Feed(AKA), new Feed(SHIRO)] as const;
   #round = 0;
   #host = 0;
@@ -100,7 +102,6 @@ export class Table {
       },
       tray: new Tray(),
       token: "",
-      brain: this.#brain(id),
       line: undefined,
       heard: 0,
       away: 0,
@@ -127,6 +128,7 @@ export class Table {
     }
     if (kept.world) {
       table.#bout = new Bout(kept.world);
+      table.#brains = kept.brains.map(({ wit, mind }) => new Brain(wit, 0, mind));
       table.#ticked = kept.world.tick;
       table.#began = table.#now - table.#ticked * STEP;
       for (const feed of table.#feeds) feed.put(table.#bout.world, table.#now);
@@ -144,6 +146,7 @@ export class Table {
       round: this.#round,
       host: this.#host,
       chairs: this.#chairs.map(({ card, token }) => ({ card, token })),
+      brains: this.#brains.map(({ wit, mind }) => ({ wit, mind })),
       world: this.#bout && stored(this.#bout.world),
     };
     return written(kept);
@@ -153,8 +156,12 @@ export class Table {
     return this.#cast ?? SIDES.flatMap(() => this.#dice.draw(HEROES, CREW));
   }
 
-  #brain(id: number): Brain {
-    return new Brain(this.#temper, Math.floor(this.#dice.next() * 1e9) + id);
+  #manned(): Brain[] {
+    const mate = this.#chairs.some(({ card }) => card.human) ? mateOf(this.#temper) : this.#temper;
+    return this.#chairs.map(
+      ({ card }) =>
+        new Brain(card.id < CREW ? mate : this.#temper, Math.floor(this.#dice.next() * 1e9)),
+    );
   }
 
   #seatFor(token: string): Chair | undefined {
@@ -356,8 +363,8 @@ export class Table {
         human: card.human,
       })),
     });
+    this.#brains = this.#manned();
     for (const chair of this.#chairs) {
-      chair.brain = this.#brain(chair.card.id);
       chair.tray.close();
       chair.heard = now;
       if (chair.line) Object.assign(chair.line, { since: 0, acked: 0 });
@@ -398,7 +405,8 @@ export class Table {
       return tray.open ? tray.take(due) : idle(tray.seq);
     if (tray.open) tray.close();
     if (world.flow.phase === "ready") return idle(tray.seq);
-    return { ...chair.brain.decide(world, world.heroes[chair.card.id]!), seq: tray.seq };
+    const { id } = chair.card;
+    return { ...this.#brains[id]!.decide(world, world.heroes[id]!), seq: tray.seq };
   }
 
   #step(): void {
