@@ -1,13 +1,12 @@
 import type { Kit, P2, Piece } from "#/forge/index.ts";
 import type { Mark } from "#/label/index.ts";
 
-export const INK = "#1b1c1f";
 export const PAPER = "#f1efe6";
-export const RED = "#b5231c";
-export const YELLOW = "#e3ab16";
 
 const DARK = "rgba(9,10,12,0.8)";
 const GLINT = "rgba(255,255,255,0.24)";
+const RUN = "rgba(48,34,24,0.42)";
+const PRIMER = "rgba(122,62,44,0.62)";
 
 type Text = Extract<Mark, { text: string }>;
 type Face = "side" | "rear";
@@ -95,29 +94,37 @@ export class Chalk {
     return { fill: PAPER, weight: 900, ...more, turn, text, at: this.#at(at), size };
   }
 
-  tape([ax, ay]: P2, [bx, by]: P2, high: number, pitch = high * 1.15): Mark[] {
-    const [dx, dy] = [bx - ax, by - ay];
-    const long = Math.hypot(dx, dy);
-    const [ux, uy] = [dx / long, dy / long];
-    const spot = (along: number, up: number): P2 => [
-      ax + ux * along - uy * up,
-      ay + uy * along + ux * up,
-    ];
-    const ground = this.fill([spot(0, 0), spot(long, 0), spot(long, high), spot(0, high)], YELLOW);
-    const bands = Math.floor((long - high) / pitch);
-    const bar = (_: unknown, i: number): Mark => {
-      const t = i * pitch + pitch * 0.2;
+  drips([ax, ay]: P2, [bx, by]: P2, count: number, long: number): Mark[] {
+    return Array.from({ length: count }, (_, i): Mark => {
+      const share = (i + 0.5 + Math.sin(i * 2.4) * 0.3) / count;
+      const [x, y] = [ax + (bx - ax) * share, ay + (by - ay) * share];
+      const [half, fall] = [0.05 + (i % 3) * 0.035, long * (0.45 + 0.55 * Math.sin(i * 5.1) ** 2)];
       return this.fill(
         [
-          spot(t, 0),
-          spot(t + pitch / 2, 0),
-          spot(t + pitch / 2 + high, high),
-          spot(t + high, high),
+          [x - half, y],
+          [x + half, y],
+          [x + half * 0.3, y - fall],
+          [x - half * 0.3, y - fall],
         ],
-        "#17181a",
+        RUN,
       );
-    };
-    return [ground, ...Array.from({ length: Math.max(0, bands) }, bar)];
+    });
+  }
+
+  patch([x, y]: P2, [wide, high]: P2, ink = PRIMER): Mark[] {
+    const [a, b] = [x + wide, y + high];
+    return [
+      this.fill(
+        [
+          [x, y],
+          [a, y],
+          [a, b],
+          [x, b],
+        ],
+        ink,
+      ),
+      ...this.seam([x, y], [a, y], [a, b], [x, b], [x, y]),
+    ];
   }
 }
 

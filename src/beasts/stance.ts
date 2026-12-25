@@ -12,6 +12,7 @@ export interface Stance {
   size: number;
   full: number;
   parts: number;
+  whole: number;
   act: Act;
   step: number;
   since: number;

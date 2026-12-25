@@ -57,11 +57,11 @@ const WIDE: Lens = {
 };
 
 const TALL: Lens = {
-  roam: { back: 2.7, up: 1.9, side: 0.16, ahead: 1.5, aimUp: 0.5, aimSide: 0.06, wide: 66 },
-  fight: { back: 1.8, up: 2.2, side: 0.1, ahead: 0.4, aimUp: 0.4, aimSide: 0, wide: 60 },
-  hand: { back: 2, up: 2.6, side: 0.3, ahead: 0.4, aimUp: 0.4, aimSide: 0.1, wide: 60 },
-  swing: [1.25, 0.6],
-  heed: 0.4,
+  roam: { back: 2.4, up: 0.85, side: 0.34, ahead: 2.2, aimUp: 0.6, aimSide: 0.18, wide: 74 },
+  fight: { back: 2.1, up: 1.15, side: 0.35, ahead: 0.5, aimUp: 0.3, aimSide: 0.15, wide: 84 },
+  hand: { back: 2.2, up: 1.35, side: 0.6, ahead: 0.5, aimUp: 0.35, aimSide: 0.3, wide: 74 },
+  swing: [1.05, 0.42],
+  heed: 0.38,
 };
 
 const TILTS = [-0.5, 0.75] as const;

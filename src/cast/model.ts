@@ -12,12 +12,14 @@ import { drawSheet, lettered } from "#/label/index.ts";
 import type { Sheet } from "#/label/index.ts";
 import { TEAMS, unpack } from "#/parcel/index.ts";
 import type { Bulk, Head } from "#/parcel/index.ts";
+import { Depot } from "./depot.ts";
 
 export interface Model {
   head: Head;
   levels: BufferGeometry[];
   decals: Texture;
   wide: number;
+  depot: () => Depot;
 }
 
 const word = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 65535);
@@ -83,7 +85,13 @@ async function fetched(name: string): Promise<Model> {
   await lettered(head.sheet.labels);
   const shapes = levels.map((bulk) => shapeOf(head, bulk));
   const wide = 65535 * Math.hypot(...head.step) * 0.75;
-  const model = { head, levels: shapes, decals: decalsOf(head.sheet), wide };
+  let laid: Depot | undefined;
+  const depot = () =>
+    (laid ??= new Depot(
+      shapes.at(-1)!,
+      head.joints.map(({ parent }) => parent),
+    ));
+  const model = { head, levels: shapes, decals: decalsOf(head.sheet), wide, depot };
   done.set(name, model);
   return model;
 }

@@ -1,28 +1,11 @@
 import { joined, Piece } from "#/forge/index.ts";
 import type { Kit, P2, V3 } from "#/forge/index.ts";
-import type { Label } from "#/label/index.ts";
 import { skinned } from "./livery.ts";
 import type { Paints } from "./paints.ts";
-import { drum, hbeam, SIDES, striped } from "./parts.ts";
-import { CLOSED, GUIDE, KEEP_OUT, SAFETY, SORRY, WRECKING } from "./signs.ts";
+import { drum, hbeam, SIDES } from "./parts.ts";
 
 const shard = (k: Kit, line: readonly P2[], paint: number, thick = 0.12): Piece =>
   k.prism(line, thick, paint, { bevel: 0.035, wear: 0 });
-
-const board = (k: Kit, p: Paints, label: Label, line?: readonly P2[]): Piece => {
-  const face = line
-    ? k.prism(line, 0.05, p.white, { bevel: 0, wear: 0 })
-    : k.block(label.wide, label.high, 0.05, p.white, 0, 0);
-  const back = line
-    ? k.prism(line, 0.05, p.pipe, { bevel: 0, wear: 0 })
-    : k.block(label.wide, label.high, 0.05, p.pipe, 0, 0);
-  return joined(k.stamp(face, label).at(0, 0, 0.03), k.fine && back.at(0, 0, -0.03));
-};
-
-const bothSides = (k: Kit, p: Paints, label: Label, line?: readonly P2[]): Piece => {
-  const face = board(k, p, label, line);
-  return joined(face, face.copy().turn(0, 180, 0).at(0, 0, -0.1));
-};
 
 const upright = (k: Kit, long: number, size: number, paint: number): Piece =>
   hbeam(k, long, size, size * 0.86, paint)
@@ -62,7 +45,7 @@ export function finC(k: Kit, p: Paints): Piece {
   return joined(
     spine.at(0.2, 0, -0.3),
     blade,
-    bothSides(k, p, WRECKING, torn).turn(0, 0, -13).at(0.1, 2.6, 0.3),
+    shard(k, torn, p.deep).turn(0, 0, -13).at(0.1, 2.6, 0.3),
   );
 }
 
@@ -88,7 +71,7 @@ export function finB(k: Kit, p: Paints): Piece {
       p.pipe,
       { sides: 9 },
     ),
-    bothSides(k, p, GUIDE, torn).turn(0, 0, 11).at(-0.2, 2.75, 0.26),
+    shard(k, torn, p.pale).turn(0, 0, 11).at(-0.2, 2.75, 0.26),
     shard(
       k,
       [
@@ -120,7 +103,20 @@ export function finA(k: Kit, p: Paints): Piece {
       p.body,
     ),
     upright(k, 2.5, 0.42, p.rust).turn(0, 0, 9).at(0.35, -0.4, 0.3),
-    bothSides(k, p, CLOSED).turn(0, 0, 17).at(-0.35, 1.55, 0.2),
+    shard(
+      k,
+      [
+        [-0.95, -0.95],
+        [0.6, -0.95],
+        [0.95, -0.3],
+        [0.7, 0.95],
+        [-0.4, 0.75],
+        [-0.95, 0.95],
+      ],
+      p.rust,
+    )
+      .turn(0, 0, 17)
+      .at(-0.35, 1.55, 0.2),
   );
 }
 
@@ -140,7 +136,7 @@ export function finD(k: Kit, p: Paints): Piece {
       p.cast,
     ),
     k.rod([0.5, -0.3, 0.2], [-0.5, 2.7, 0.2], 0.1, p.pipe, 6),
-    striped(k, 2.5, 0.42, 0.08, p.yellow).turn(0, 0, 14).at(-0.1, 1.35, 0.3),
+    k.block(2.5, 0.42, 0.08, p.rust, 0, 0).turn(0, 0, 14).at(-0.1, 1.35, 0.3),
   );
 }
 
@@ -255,46 +251,6 @@ export function sheet(k: Kit, p: Paints, row: 0 | 1 | 2): Piece {
   ]);
 }
 
-function cone(k: Kit, p: Paints): Piece {
-  if (!k.fine)
-    return k.turn(
-      [
-        [0.4, 0],
-        [0, 1.3],
-      ],
-      p.orange,
-      { sides: 8 },
-    );
-  return joined(
-    k.block(0.86, 0.1, 0.86, p.rubber, 0, 0).at(0, 0.05, 0),
-    k.turn(
-      [
-        [0.34, 0.1],
-        [0.24, 0.5],
-      ],
-      p.orange,
-      { sides: 9 },
-    ),
-    k.turn(
-      [
-        [0.24, 0.5],
-        [0.16, 0.86],
-      ],
-      p.white,
-      { sides: 9 },
-    ),
-    k.turn(
-      [
-        [0.16, 0.86],
-        [0.06, 1.3],
-        [0, 1.3],
-      ],
-      p.orange,
-      { sides: 9 },
-    ),
-  );
-}
-
 export function beacon(k: Kit, p: Paints): Piece {
   return joined(
     k.turn(
@@ -320,72 +276,14 @@ export function beacon(k: Kit, p: Paints): Piece {
 }
 
 export function deck(k: Kit, p: Paints): Piece {
-  const plates = [0, 1].map((i) =>
-    k
-      .block(3.6, 0.16, 3.0, p.rust, 0.03, 0)
-      .turn(80 + i * 5, i * 6 - 3, i * 7)
-      .at(-5.9 - i * 0.6, 15.7 + i * 0.35, -8.75 - i * 0.26),
-  );
-  const fence = joined(
-    ...SIDES.map((s) => k.rod([s * 1.25, 0, 0.35], [s * 1.1, 1.75, 0], 0.08, p.orange, 6)),
-    ...SIDES.map((s) => k.rod([s * 1.25, 0, -0.35], [s * 1.1, 1.75, 0], 0.08, p.orange, 6)),
-    striped(k, 3.0, 0.46, 0.08, p.yellow).at(0, 1.5, 0.06),
-    striped(k, 3.0, 0.36, 0.08, p.yellow).at(0, 0.82, 0.16),
-  );
-  const cones = (
-    [
-      [-7.7, 18.86, -4.9, 3],
-      [-6.2, 18.86, 7.0, -9],
-      [-5.4, 18.86, -6.6, 6],
-    ] as const
-  ).map(([x, y, z, lean]) => cone(k, p).grow(1.15).turn(lean, 0, 0).at(x, y, z));
-  const banner = joined(
-    board(k, p, SAFETY).at(0, 0.75, 0),
-    ...(k.fine
-      ? SIDES.map((s) => k.rod([s * 2.5, -0.5, 0.1], [s * 2.5, 1.35, 0.1], 0.06, p.pipe, 5))
-      : []),
-  )
-    .turn(3, 188, 0)
-    .at(-0.4, 18.5, -4.5);
-  const sorry = joined(
-    board(k, p, SORRY).at(0, 1.75, 0),
-    ...(k.fine
-      ? SIDES.map((s) => k.rod([s * 0.9, 0, -0.1], [s * 0.9, 3.4, -0.1], 0.07, p.pipe, 6))
-      : []),
-    k.fine && k.rod([-0.9, 1.6, -0.1], [-0.9, 0, -1.5], 0.06, p.pipe, 5),
-    k.fine && k.rod([0.9, 1.6, -0.1], [0.9, 0, -1.5], 0.06, p.pipe, 5),
-  );
   return joined(
-    ...plates,
-    banner,
-    fence.turn(0, -82, 0).at(-7.7, 18.86, 4.8),
-    ...cones,
-    sorry.grow(0.84).turn(-7, -78, 0).at(-7.8, 18.86, -6.9),
-    board(k, p, KEEP_OUT).turn(0, -90, 2).at(-9.02, 12.6, 4.6),
-  );
-}
-
-export function charge(k: Kit, p: Paints): Piece {
-  const sticks = [0, 1, 2].map((i) => {
-    const a = (i / 3) * Math.PI * 2;
-    const [x, z] = [Math.cos(a) * 0.3, Math.sin(a) * 0.3];
-    return k.rod([x, 1.3, z], [x, 2.9, z], 0.27, p.orange, 8);
-  });
-  return joined(
-    k.turn(
-      [
-        [0, -0.9],
-        [0.2, 0],
-        [0.2, 3.5],
-        [0, 3.5],
-      ],
-      p.worn,
-      { sides: 8 },
+    ...[0, 1].map((i) =>
+      k
+        .block(3.6, 0.16, 3.0, p.rust, 0.03, 0)
+        .turn(80 + i * 5, i * 6 - 3, i * 7)
+        .at(-5.9 - i * 0.6, 15.7 + i * 0.35, -8.75 - i * 0.26),
     ),
-    ...(k.fine ? sticks : [k.rod([0, 1.3, 0], [0, 2.9, 0], 0.55, p.orange, 8)]),
-    k.fine && k.rod([0, 1.95, 0], [0, 2.25, 0], 0.6, p.frame, 9),
-    k.rod([0, 3.5, 0], [0, 3.95, 0], 0.3, p.amber, 8),
-  ).grow(1.15);
+  );
 }
 
 export function snag(k: Kit, p: Paints): Piece {

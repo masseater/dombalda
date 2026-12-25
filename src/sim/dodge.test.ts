@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { actionOf } from "#/heroes/index.ts";
-import { BODY, idle, KEY, TICKS, ticks } from "#/rules/index.ts";
+import { BODY, FLOW_RULE, idle, KEY, TICKS, ticks } from "#/rules/index.ts";
 import type { Cue, Intent, Slot } from "#/rules/index.ts";
 import { Bout } from "./step.ts";
 
@@ -20,7 +20,7 @@ class Duel {
 
   constructor() {
     const { world } = this.bout;
-    this.pass(ticks(3));
+    this.pass(ticks(FLOW_RULE.ready));
     const [own, foe] = world.heroes;
     this.own = Object.assign(own!, { x: -APART / 2, z: 0, mass: 1000, cap: 1000 });
     this.foe = Object.assign(foe!, { x: APART / 2, z: 0, mass: 1000, cap: 1000, face: Math.PI });
