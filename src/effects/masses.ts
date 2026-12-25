@@ -45,7 +45,6 @@ const MATTER: Record<Tone, Matter> = {
 
 const GREY = lin(0xa3a09a);
 const SOIL = lin(0x6e5a45);
-const ROLLING = [11, 20] as const;
 const LONGEST = 2.2;
 const TOWERING = 18;
 const KNEE = 6.5;
@@ -145,7 +144,7 @@ export class Masses {
         thick,
         lift,
         drag: 2.2,
-        from: dice.roll(...ROLLING),
+        from: dice.roll(1, 6),
         rush: 2.2,
         delay: i ? dice.roll(0, 0.09) : 0,
         ...(mass && { mass }),
@@ -168,7 +167,7 @@ export class Masses {
         secs: dice.roll(0.8, 1.3),
         tint: mixed(tint, SOIL, dice.roll(0.2, 0.8), 1),
         thick,
-        from: dice.roll(...ROLLING),
+        from: dice.roll(1, 5),
         drag: 2.4,
         lift: -9,
         hold: 0.34,
@@ -194,7 +193,7 @@ export class Masses {
       grow: 0.3,
       secs: secs * dice.roll(0.85, 1),
       tint: mixed(tint, GREY, dice.roll(0, grey), dice.roll(0.9, 1.02)),
-      from: dice.roll(...ROLLING),
+      from: dice.roll(1, 6),
     });
     const n = Math.round(clamp(5 + reach * 0.36, 5, 13));
     for (let i = 0; i < n; i++) {
@@ -211,7 +210,7 @@ export class Masses {
         grow: 0.4,
         secs: secs * dice.roll(0.7, 1),
         tint: mixed(tint, GREY, dice.roll(0, grey), dice.roll(0.86, 1.02)),
-        from: dice.roll(...ROLLING),
+        from: dice.roll(2, 9),
         drag: 2.6,
         delay: dice.roll(0, 0.06),
       });
@@ -236,7 +235,6 @@ export class Masses {
         secs: life * (sooty ? dice.roll(1.2, 1.8) : dice.roll(0.9, 1.15)),
         tint: MATTER.smoke.tint,
         thick: sooty ? 0.9 : 0.97,
-        from: sooty ? dice.roll(...ROLLING) : dice.roll(2, 7),
         fire: sooty ? 0 : dice.roll(1, 1.35),
         lift: sooty ? 4 : 3,
         drag: 2.4,
@@ -258,7 +256,7 @@ export class Masses {
       tint: MATTER.concrete.tint,
       book: BOOK.gust,
       thick: 0.7,
-      from: this.#dice.roll(...ROLLING),
+      from: this.#dice.roll(2, 8),
       rush: 2.4,
     });
   }

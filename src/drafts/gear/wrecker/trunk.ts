@@ -1,6 +1,6 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
-import { skinned } from "./livery.ts";
+import { INK, RED, skinned } from "./livery.ts";
 import type { Paints } from "./paints.ts";
 import { drum, girder, ladder, louvre, rail, rolled, SIDES } from "./parts.ts";
 import type { Station } from "./parts.ts";
@@ -147,7 +147,7 @@ function shoulder(k: Kit, p: Paints): Piece {
     c.seam([3.6, 20.2], [3.4, 15.8]),
     c.rivets([1.4, 20.35], [3.2, 20.45], 6),
     c.rivets([4.45, 18.9], [5.05, 16.7], 6),
-    c.drips([1.2, 19.9], [4.2, 19.4], 6, 1.6),
+    c.tape([1.35, 16.6], [3.3, 16.35], 0.42),
   ]);
 }
 
@@ -317,13 +317,13 @@ export function house(k: Kit, p: Paints, side: 1 | -1): Piece {
     c.seam([1.35, 15.5], [1.35, 18.35], [1.0, 19.2]),
     c.seam([-4.1, 18.15], [4.3, 18.15]),
     c.rivets([-2.9, 18.36], [4.0, 18.36], 15),
-    c.drips([-3.0, 18.1], [4.2, 18.1], 14, 1.9),
+    c.tape([-4.0, 15.5], [4.6, 15.5], 0.3),
     ...(side > 0
-      ? []
+      ? [c.text("丸喰解体工業", [-1.1, 18.0], 0.44)]
       : [
-          ...c.hatch([1.6, 15.95], [2.5, 1.95]),
-          ...c.hatch([-2.7, 15.95], [1.9, 1.95]),
-          ...c.patch([-0.4, 16.1], [1.4, 1.2]),
+          c.text("丸喰解体", [-1.0, 17.1], 1.34, { wide: 0.86 }),
+          c.text("機械部 78号", [-2.6, 16.1], 0.34),
+          c.hatch([1.6, 15.95], [2.5, 1.95]),
         ]),
   ]);
   const vent = (x: number, wide: number, slats: number) =>
@@ -371,8 +371,13 @@ export function tank(k: Kit, p: Paints, side: 1 | -1): Piece {
     c.seam([1.0, 11.4], [1.0, 15.2]),
     c.seam([4.3, 11.6], [4.3, 15.2]),
     c.rivets([1.25, 15.0], [4.05, 15.0], 8),
-    c.drips([1.2, 14.95], [4.2, 14.95], 8, 2.4),
-    c.seam([0.3, 13.1], [5.3, 13.1]),
+    c.tape([1.0, 11.75], [4.4, 11.9], 0.34),
+    side > 0
+      ? c.text("軽油", [2.2, 14.1], 0.86, { fill: RED })
+      : [
+          c.text("火気厳禁", [2.75, 14.2], 0.74, { fill: RED }),
+          c.text("軽油 3,200L", [2.75, 13.45], 0.4, { fill: INK }),
+        ],
   ]);
   return joined(
     shell,

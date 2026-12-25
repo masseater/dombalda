@@ -197,6 +197,29 @@
         "allow": []
       },
       {
+        "from": "module/studio",
+        "allow": []
+      },
+      {
+        "from": "module/foley",
+        "allow": ["module/studio"]
+      },
+      {
+        "from": "module/pressing",
+        "allow": ["module/studio", "module/foley", "module/sound"]
+      },
+      {
+        "from": "module/sound",
+        "allow": [
+          "math",
+          "module/rules",
+          "module/heroes",
+          "module/sim",
+          "module/play",
+          "module/stage"
+        ]
+      },
+      {
         "from": "module/match",
         "allow": [
           "module/rules",
@@ -205,6 +228,7 @@
           "module/signs",
           "module/controls",
           "module/hud",
+          "module/sound",
           "module/stage"
         ]
       },
@@ -232,6 +256,7 @@
           "module/render",
           "module/signs",
           "module/stage",
+          "module/sound",
           "module/frames",
           "module/kept",
           "module/match",
@@ -241,6 +266,10 @@
       {
         "from": "module/darkroom",
         "allow": []
+      },
+      {
+        "from": "module/hearing",
+        "allow": ["module/darkroom"]
       }
     ]
   }

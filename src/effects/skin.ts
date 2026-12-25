@@ -11,7 +11,6 @@ import {
   max,
   mod,
   screenCoordinate,
-  texture,
   uint,
   vec2,
   vec4,
@@ -26,18 +25,17 @@ import {
   UnsignedByteType,
 } from "three/webgpu";
 import type { Node, Texture, WebGPURenderer } from "three/webgpu";
-import { bake, f1, f2, f4, grainTexture, type F1, type F2, type F4 } from "#/render/index.ts";
+import { bake, f1, f2, type F1, type F2 } from "#/render/index.ts";
 
 const SIZE = 256;
 const STEEP = 6;
 const SOFT = 7;
 const LAYERS = [
-  { count: 3, salt: 11, high: 0.4, slant: 0.46 },
-  { count: 7, salt: 5003, high: 0.28, slant: 0.27 },
-  { count: 15, salt: 9007, high: 0.12, slant: 0.09 },
+  { count: 3, salt: 11, high: 0.42, slant: 0.5 },
+  { count: 7, salt: 5003, high: 0.3, slant: 0.2 },
+  { count: 15, salt: 9007, high: 0.19, slant: 0.08 },
+  { count: 31, salt: 1201, high: 0.11, slant: 0.03 },
 ] as const;
-const WISPS = { high: 0.24, slant: 0.018 } as const;
-const BENT = 0.11;
 
 function domes(at: F2, count: number, salt: number): F1 {
   const p = f2(at.mul(count)).toVar();
@@ -65,11 +63,8 @@ function domes(at: F2, count: number, salt: number): F1 {
   );
 }
 
-function height(spot: F2, share: "high" | "slant"): F1 {
-  const [broad, fine] = [1, 2].map((n) => f4(texture(grainTexture(), spot.mul(n)))) as [F4, F4];
-  const at = f2(spot.add(vec2(broad.x, fine.x).sub(0.5).mul(BENT)).toVar());
-  const torn = f1(broad.w.mul(0.6).add(fine.w.mul(0.4)));
-  let [sum, all, far] = [f1(torn.mul(WISPS[share])), f1(float(0)), 0];
+function height(at: F2, share: "high" | "slant"): F1 {
+  let [sum, all, far] = [f1(float(0)), f1(float(0)), 0];
   for (const layer of LAYERS) {
     const each = domes(at, layer.count, layer.salt);
     const swell = f1(far ? clamp(all.div(far), 0, 1).mul(0.8).add(0.4) : float(1));

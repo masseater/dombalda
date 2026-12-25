@@ -25,6 +25,21 @@ import { rehearse } from "./rehearse.ts";
 import type { Players } from "./reacts.ts";
 import { Shots } from "./shots.ts";
 
+export interface Tremor {
+  from: "beast" | "street" | "city" | "post";
+  x: number;
+  z: number;
+  power: number;
+}
+
+export interface Ear {
+  x: number;
+  z: number;
+  sideX: number;
+  sideZ: number;
+  tremors: readonly Tremor[];
+}
+
 export interface Shown {
   was: Snapshot;
   now: Snapshot;
@@ -62,6 +77,8 @@ export class Stage {
   readonly #shots: Shots;
   readonly #view: ViewPipeline;
   readonly #daylight: Daylight;
+  readonly #tremors: Tremor[] = [];
+  #told = 0;
   #clock = 0;
   #subject = 0;
 
@@ -150,6 +167,8 @@ export class Stage {
     this.#subject = subject;
     this.#view.hurt.value *= Math.exp(-STING.fades * secs);
     const { city, crowd, effects, fixtures, litter } = this.#players;
+    this.#tremors.length = 0;
+    this.#told = effects.thuds.length;
     const eye = this.chase.camera.position;
     const tick = was.tick + (now.tick - was.tick) * share;
     const span = Math.max(1, now.tick - was.tick);
@@ -158,6 +177,7 @@ export class Stage {
       return crowd.shown(woken(live, now, tick), secs);
     });
     crowd.pose(all, secs, eye);
+    this.#felt("beast");
     this.#piles.begin();
     litter.step(now.scraps, now.heroes, tick, secs);
     this.#shots.show(now.zones, tick, (by) => sizeOf(all[by]?.mass ?? 1000));
@@ -167,6 +187,7 @@ export class Stage {
     fixtures.mobs(was.mobs, now.mobs, share);
     for (const { x, z, lift, out, mass } of all)
       if (out === 0 && lift < 3) fixtures.tread(x, z, FOOT * sizeOf(mass));
+    this.#felt("street");
     const own = all[subject]!;
     const rises = own.whole < 1 || now.flow.phase === "ready";
     const born = rises ? entrance(own, tallOf(own)) : null;
@@ -179,7 +200,9 @@ export class Stage {
     city.clear(eye, bodies);
     fixtures.clear(eye, bodies);
     city.step(secs, this.chase.camera);
+    this.#felt("city");
     fixtures.step(secs, eye);
+    this.#felt("post");
     for (const { lot, face } of fixtures.razed())
       if (now.town[lot]! > 0) city.crumble(lot, face, 100);
     for (const { x, z } of fixtures.darkened()) city.dim(x, z);
@@ -188,6 +211,18 @@ export class Stage {
     effects.step(secs, this.chase.camera, near, tallOf(own) * 0.55, standing(foe));
     this.#daylight.turn(now.flow.clock);
     this.#daylight.follow(this.chase.subject);
+  }
+
+  #felt(from: Tremor["from"]): void {
+    const { thuds } = this.#players.effects;
+    for (const thud of thuds.slice(this.#told)) this.#tremors.push({ ...thud, from });
+    this.#told = thuds.length;
+  }
+
+  get ear(): Ear {
+    const { x, z } = this.chase.subject;
+    const [sideX, , sideZ] = this.chase.camera.matrixWorld.elements;
+    return { x, z, sideX, sideZ, tremors: this.#tremors };
   }
 
   #marked(all: readonly Seen[], now: Snapshot, tick: number): void {

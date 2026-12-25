@@ -1,6 +1,6 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
-import { skinned } from "./livery.ts";
+import { INK, PAPER, RED, skinned } from "./livery.ts";
 import type { Chalk } from "./livery.ts";
 import type { Paints } from "./paints.ts";
 import { drum, SIDES } from "./parts.ts";
@@ -46,11 +46,10 @@ export function ballast(k: Kit, p: Paints): Piece {
       }),
       { side, face: "rear", fine: 34, frame: [2.75, 13.1, 8.35, 16.2] },
       (c) => [
-        c.seam([6.86, 13.2], [6.86, 16.1]),
-        c.seam([2.8, 13.9], [8.3, 13.9]),
+        c.text(side > 0 ? "解体" : "丸喰", [4.72, 14.98], 1.9, { wide: 1.0 }),
+        c.tape([2.8, 13.62], [8.3, 13.62], 0.3),
+        c.seam([6.86, 13.7], [6.86, 16.1]),
         c.rivets([3.0, 16.02], [6.7, 16.02], 9),
-        c.drips([3.0, 15.9], [6.6, 15.9], 9, 1.7),
-        side > 0 ? c.patch([3.3, 14.3], [1.5, 1.05]) : c.hatch([4.4, 14.25], [1.7, 1.3]),
       ],
     );
   const lights = joined(
@@ -73,9 +72,11 @@ interface Slab {
   slip: number;
   twist: number;
   paint: keyof Paints;
+  ink: string;
+  draw: (chalk: Chalk, low: number) => ReturnType<Chalk["rivets"]>;
 }
 
-const chipped = (c: Chalk, low: number) =>
+const chips = (c: Chalk, low: number, ink: string) =>
   [
     [3.1, 0.1, 0.5],
     [6.2, 0.92, 0.7],
@@ -88,17 +89,83 @@ const chipped = (c: Chalk, low: number) =>
         [z + long, low + y + 0.08],
         [z + long * 0.4, low + y + 0.16],
       ],
-      "#6a4029",
+      ink,
     ),
   );
 
 const SLABS = {
-  slab2L: { tier: 0, side: -1, slip: 0.06, twist: 1.1, paint: "body" },
-  slab2R: { tier: 0, side: 1, slip: -0.1, twist: -0.6, paint: "deep" },
-  slab3L: { tier: 1, side: -1, slip: 0.3, twist: -2.4, paint: "concrete" },
-  slab3R: { tier: 1, side: 1, slip: 0.12, twist: 1.7, paint: "body" },
-  slab4L: { tier: 2, side: -1, slip: -0.05, twist: 1.6, paint: "body" },
-  slab4R: { tier: 2, side: 1, slip: 0.16, twist: -1.8, paint: "pale" },
+  slab2L: {
+    tier: 0,
+    side: -1,
+    slip: 0.06,
+    twist: 1.1,
+    paint: "body",
+    ink: PAPER,
+    draw: (c, low) => [
+      c.text("10.0 t", [4.3, low + 0.56], 0.8, { letters: "latin" }),
+      c.text("つり荷の下に入るな", [6.5, low + 0.56], 0.3),
+    ],
+  },
+  slab2R: {
+    tier: 0,
+    side: 1,
+    slip: -0.1,
+    twist: -0.6,
+    paint: "deep",
+    ink: PAPER,
+    draw: (c, low) => [
+      c.text("10.0 t", [4.3, low + 0.56], 0.8, { letters: "latin" }),
+      ...c.tape([6.0, low + 0.3], [8.2, low + 0.3], 0.5),
+    ],
+  },
+  slab3L: {
+    tier: 1,
+    side: -1,
+    slip: 0.3,
+    twist: -2.4,
+    paint: "concrete",
+    ink: INK,
+    draw: (c, low) => [
+      c.text("8.5 t", [4.1, low + 0.56], 0.86, { fill: RED, letters: "latin", turn: -3 }),
+      ...c.seam([5.6, low], [5.9, low + 0.5], [5.7, low + 0.8], [6.1, low + 1.14]),
+    ],
+  },
+  slab3R: {
+    tier: 1,
+    side: 1,
+    slip: 0.12,
+    twist: 1.7,
+    paint: "body",
+    ink: PAPER,
+    draw: (c, low) => [
+      c.text("何でも喰います", [5.05, low + 0.57], 0.56),
+      ...c.rivets([7.0, low + 0.3], [8.0, low + 0.3], 3),
+    ],
+  },
+  slab4L: {
+    tier: 2,
+    side: -1,
+    slip: -0.05,
+    twist: 1.6,
+    paint: "body",
+    ink: PAPER,
+    draw: (c, low) => [
+      c.text("10.0 t", [4.3, low + 0.56], 0.8, { letters: "latin" }),
+      ...c.tape([5.9, low + 0.3], [8.2, low + 0.3], 0.5),
+    ],
+  },
+  slab4R: {
+    tier: 2,
+    side: 1,
+    slip: 0.16,
+    twist: -1.8,
+    paint: "pale",
+    ink: INK,
+    draw: (c, low) => [
+      c.text("12.5 t", [4.4, low + 0.56], 0.8, { fill: INK, letters: "latin" }),
+      c.text("最大", [6.4, low + 0.56], 0.5, { fill: RED }),
+    ],
+  },
 } as const satisfies Record<string, Slab>;
 
 export type SlabName = keyof typeof SLABS;
@@ -108,7 +175,7 @@ const THICK = 1.14;
 const FLOOR = 16.28;
 
 export function slab(k: Kit, p: Paints, name: SlabName): Piece {
-  const { tier, side, slip, twist, paint }: Slab = SLABS[name];
+  const { tier, side, slip, twist, paint, ink, draw }: Slab = SLABS[name];
   const low = FLOOR + tier * (THICK + 0.08);
   const body = skinned(
     k,
@@ -118,11 +185,7 @@ export function slab(k: Kit, p: Paints, name: SlabName): Piece {
       smooth: 40,
     }),
     { side, face: "rear", fine: 34, frame: [2.75, low, 8.35, low + THICK] },
-    (c) => [
-      ...c.seam([6.4 - tier * 1.3, low], [6.4 - tier * 1.3, low + THICK]),
-      ...c.drips([3.0, low + THICK - 0.1], [8.0, low + THICK - 0.1], 11, 0.9),
-      ...chipped(c, low),
-    ],
+    (c) => [...draw(c, low), ...chips(c, low, ink === INK ? "rgba(60,52,44,0.5)" : "#6a4029")],
   );
   const loops = k.fine
     ? joined(eyelet(k, p, [-7.4, low + THICK, 3.7]), eyelet(k, p, [-6.0, low + THICK, 6.9]))

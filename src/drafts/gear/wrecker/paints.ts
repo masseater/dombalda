@@ -8,7 +8,6 @@ export function paintsOf(k: Kit) {
     lamp: k.paint({ color: 0xbfbfbf, rough: 0.35, glow: 1, beam: 0.5, team: "lamp" }),
     work: k.paint({ color: 0xffe2b4, rough: 0.25, glow: 1.6, beam: 2 }),
     amber: k.paint({ color: 0xff8f12, rough: 0.25, glow: 0.8 }),
-    fire: k.paint({ color: 0xff6a14, rough: 0.6, glow: 4 }),
     frame: k.paint({ color: 0x2e3135, rough: 0.55, metal: 0.4 }),
     tread: k.paint({ color: 0x4a4640, rough: 0.5, metal: 0.62 }),
     fang: k.paint({ color: 0xd9d5c9, rough: 0.34, metal: 0.55 }),

@@ -97,20 +97,16 @@ fn lay(o: u32, dust: f32, heat: f32) {
 }
 
 fn bubbles(p: vec3f) -> f32 {
-  let zone = smoothstep(-0.3, 0.3, noise(p * 0.42 + 63.7).x);
-  let big = noise(p).x * mix(2.5, 1.1, zone);
-  let small = noise(p * 2.27 + 9.7).x * mix(1.1, 2.3, zone);
-  let fine = noise(p * 4.6 + 27.1).x * mix(0.6, 2.4, zone);
-  return max(0.0, 0.3 + big + small + fine);
+  let big = noise(p).x;
+  let small = noise(p * 2.27 + 9.7).x;
+  let fine = noise(p * 4.6 + 27.1).x;
+  return max(0.0, 0.3 + 1.8 * big + 1.9 * small + 1.5 * fine);
 }
 
 fn churn(o: u32, c: vec3f, s: f32) {
   let slow = law.time * 0.03;
-  let dust = stuff[o];
-  let edge = smoothstep(0.02, 0.2, dust) * smoothstep(0.95, 0.4, dust);
-  let torn = smoothstep(6.0, 24.0, law.time) * edge;
   let way = swirl(c / 13.0 + slow) * 0.009 + swirl(c / 6.0 - slow) * 0.007;
-  shove(o, (way * min(1.0, dust * 1.6) + swirl(c / 2.7 + slow * 2.0) * 0.02 * torn) * s);
+  shove(o, way * min(1.0, stuff[o] * 1.6) * s);
 }
 
 @compute @workgroup_size(4, 4, 4)

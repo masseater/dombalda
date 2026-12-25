@@ -1,0 +1,656 @@
+{
+  "discs": {
+    "air": {
+      "secs": 73.02,
+      "seal": "b0d086a215"
+    },
+    "board": {
+      "secs": 4.98,
+      "seal": "481ab55b57"
+    },
+    "foley": {
+      "secs": 176.059,
+      "seal": "e836fa34ba"
+    }
+  },
+  "menus": {
+    "air": {
+      "canyonL": {
+        "at": 0.25,
+        "secs": 2.54
+      },
+      "canyonR": {
+        "at": 2.84,
+        "secs": 2.43
+      },
+      "futoHum": {
+        "at": 5.32,
+        "secs": 3.2
+      },
+      "kanjoHum": {
+        "at": 8.57,
+        "secs": 3.2
+      },
+      "kaitaiHum": {
+        "at": 11.82,
+        "secs": 3.2
+      },
+      "kanjoRoll": {
+        "at": 15.07,
+        "secs": 3.2
+      },
+      "trainRoll": {
+        "at": 18.32,
+        "secs": 3.2
+      },
+      "kaitaiRoll": {
+        "at": 21.57,
+        "secs": 3.2
+      },
+      "day": {
+        "at": 24.82,
+        "secs": 12
+      },
+      "dusk": {
+        "at": 36.87,
+        "secs": 12
+      },
+      "night": {
+        "at": 48.92,
+        "secs": 12
+      },
+      "alarms": {
+        "at": 60.97,
+        "secs": 12
+      }
+    },
+    "board": {
+      "press": {
+        "at": 0.25,
+        "secs": 0.12
+      },
+      "pick": {
+        "at": 0.42,
+        "secs": 0.3
+      },
+      "ready": {
+        "at": 0.77,
+        "secs": 0.83975
+      },
+      "back": {
+        "at": 1.65975,
+        "secs": 0.2
+      },
+      "deny": {
+        "at": 1.90975,
+        "secs": 0.22
+      },
+      "join": {
+        "at": 2.17975,
+        "secs": 0.97894
+      },
+      "count": {
+        "at": 3.20869,
+        "secs": 0.44894
+      },
+      "print": {
+        "at": 3.70763,
+        "secs": 1.22212
+      }
+    },
+    "foley": {
+      "thump0": {
+        "at": 0.25,
+        "secs": 0.55
+      },
+      "thump1": {
+        "at": 0.85,
+        "secs": 0.55
+      },
+      "thump2": {
+        "at": 1.45,
+        "secs": 0.55
+      },
+      "slam0": {
+        "at": 2.05,
+        "secs": 1.3
+      },
+      "slam1": {
+        "at": 3.4,
+        "secs": 1.3
+      },
+      "slam2": {
+        "at": 4.75,
+        "secs": 1.2
+      },
+      "riposte": {
+        "at": 6,
+        "secs": 1.2
+      },
+      "slip": {
+        "at": 7.25,
+        "secs": 0.54563
+      },
+      "scatter0": {
+        "at": 7.84563,
+        "secs": 1.1
+      },
+      "scatter1": {
+        "at": 8.99563,
+        "secs": 1.2
+      },
+      "scatter2": {
+        "at": 10.24563,
+        "secs": 1.2
+      },
+      "futoBreak0": {
+        "at": 11.49563,
+        "secs": 0.5
+      },
+      "futoBreak1": {
+        "at": 12.04563,
+        "secs": 0.55
+      },
+      "kanjoBreak0": {
+        "at": 12.64563,
+        "secs": 0.715
+      },
+      "kanjoBreak1": {
+        "at": 13.41063,
+        "secs": 0.72
+      },
+      "kaitaiBreak0": {
+        "at": 14.18063,
+        "secs": 0.5
+      },
+      "kaitaiBreak1": {
+        "at": 14.73063,
+        "secs": 0.55
+      },
+      "futoSwing0": {
+        "at": 15.33063,
+        "secs": 0.5496
+      },
+      "futoSwing1": {
+        "at": 15.93023,
+        "secs": 0.6
+      },
+      "kanjoSwing0": {
+        "at": 16.58023,
+        "secs": 0.43842
+      },
+      "kanjoSwing1": {
+        "at": 17.06865,
+        "secs": 0.48581
+      },
+      "kaitaiSwing0": {
+        "at": 17.60446,
+        "secs": 0.53994
+      },
+      "kaitaiSwing1": {
+        "at": 18.1944,
+        "secs": 0.6
+      },
+      "futoStep0": {
+        "at": 18.8444,
+        "secs": 0.55
+      },
+      "futoStep1": {
+        "at": 19.4444,
+        "secs": 0.55
+      },
+      "futoStep2": {
+        "at": 20.0444,
+        "secs": 0.55
+      },
+      "kaitaiStep0": {
+        "at": 20.6444,
+        "secs": 0.55
+      },
+      "kaitaiStep1": {
+        "at": 21.2444,
+        "secs": 0.55
+      },
+      "kaitaiStep2": {
+        "at": 21.8444,
+        "secs": 0.55
+      },
+      "joint0": {
+        "at": 22.4444,
+        "secs": 0.733
+      },
+      "joint1": {
+        "at": 23.2274,
+        "secs": 0.755
+      },
+      "kanjoStep0": {
+        "at": 24.0324,
+        "secs": 0.55
+      },
+      "kanjoStep1": {
+        "at": 24.6324,
+        "secs": 0.55
+      },
+      "quake0": {
+        "at": 25.2324,
+        "secs": 1.3
+      },
+      "quake1": {
+        "at": 26.5824,
+        "secs": 1.4
+      },
+      "land": {
+        "at": 28.0324,
+        "secs": 1.2
+      },
+      "futoGrow": {
+        "at": 29.2824,
+        "secs": 1.68
+      },
+      "kanjoGrow": {
+        "at": 31.0124,
+        "secs": 1.58
+      },
+      "kaitaiGrow": {
+        "at": 32.6424,
+        "secs": 1.48
+      },
+      "futoRoar": {
+        "at": 34.1724,
+        "secs": 1.99942
+      },
+      "kanjoRoar": {
+        "at": 36.22181,
+        "secs": 1.9
+      },
+      "kaitaiRoar": {
+        "at": 38.17181,
+        "secs": 1.89992
+      },
+      "futoHurt0": {
+        "at": 40.12173,
+        "secs": 0.55
+      },
+      "futoHurt1": {
+        "at": 40.72173,
+        "secs": 0.6
+      },
+      "kanjoHurt0": {
+        "at": 41.37173,
+        "secs": 0.49996
+      },
+      "kanjoHurt1": {
+        "at": 41.92169,
+        "secs": 0.55
+      },
+      "kaitaiHurt0": {
+        "at": 42.52169,
+        "secs": 0.54981
+      },
+      "kaitaiHurt1": {
+        "at": 43.1215,
+        "secs": 0.49933
+      },
+      "futoFall": {
+        "at": 43.67083,
+        "secs": 2.6
+      },
+      "kanjoFall": {
+        "at": 46.32083,
+        "secs": 2.6
+      },
+      "kaitaiFall": {
+        "at": 48.97083,
+        "secs": 2.4
+      },
+      "futoRise": {
+        "at": 51.42083,
+        "secs": 1.65
+      },
+      "kanjoRise": {
+        "at": 53.12083,
+        "secs": 1.34944
+      },
+      "kaitaiRise": {
+        "at": 54.52027,
+        "secs": 1.7
+      },
+      "futoA": {
+        "at": 56.27027,
+        "secs": 0.9
+      },
+      "crate": {
+        "at": 57.22027,
+        "secs": 1.3
+      },
+      "futoB": {
+        "at": 58.57027,
+        "secs": 0.54444
+      },
+      "clamp": {
+        "at": 59.16471,
+        "secs": 0.75
+      },
+      "futoCharge": {
+        "at": 59.96471,
+        "secs": 0.81246
+      },
+      "futoUlt": {
+        "at": 60.82717,
+        "secs": 1.2
+      },
+      "futoQuake": {
+        "at": 62.07717,
+        "secs": 2.64
+      },
+      "kanjoA": {
+        "at": 64.76717,
+        "secs": 1.3
+      },
+      "kanjoB": {
+        "at": 66.11717,
+        "secs": 1.89438
+      },
+      "kanjoCharge": {
+        "at": 68.06154,
+        "secs": 0.933
+      },
+      "kanjoUlt": {
+        "at": 69.04454,
+        "secs": 2
+      },
+      "kaitaiA": {
+        "at": 71.09454,
+        "secs": 0.89965
+      },
+      "kaitaiB": {
+        "at": 72.04419,
+        "secs": 1.69933
+      },
+      "kaitaiCharge": {
+        "at": 73.79352,
+        "secs": 0.89971
+      },
+      "kaitaiUlt": {
+        "at": 74.74323,
+        "secs": 1.2
+      },
+      "charges": {
+        "at": 75.99323,
+        "secs": 2.95
+      },
+      "leap": {
+        "at": 78.99323,
+        "secs": 0.7
+      },
+      "futoTear": {
+        "at": 79.74323,
+        "secs": 0.6
+      },
+      "futoChew": {
+        "at": 80.39323,
+        "secs": 0.49
+      },
+      "kanjoTear": {
+        "at": 80.93323,
+        "secs": 0.58
+      },
+      "kanjoChew": {
+        "at": 81.56323,
+        "secs": 0.49
+      },
+      "kaitaiTear": {
+        "at": 82.10323,
+        "secs": 0.59979
+      },
+      "kaitaiChew": {
+        "at": 82.75302,
+        "secs": 0.49
+      },
+      "gulp": {
+        "at": 83.29302,
+        "secs": 0.55
+      },
+      "morsel0": {
+        "at": 83.89302,
+        "secs": 0.5
+      },
+      "morsel1": {
+        "at": 84.44302,
+        "secs": 0.5
+      },
+      "morsel2": {
+        "at": 84.99302,
+        "secs": 0.5
+      },
+      "crack0": {
+        "at": 85.54302,
+        "secs": 0.65
+      },
+      "crack1": {
+        "at": 86.24302,
+        "secs": 0.74
+      },
+      "crack2": {
+        "at": 87.03302,
+        "secs": 0.7
+      },
+      "glass0": {
+        "at": 87.78302,
+        "secs": 1.09948
+      },
+      "glass1": {
+        "at": 88.9325,
+        "secs": 1.2
+      },
+      "glass2": {
+        "at": 90.1825,
+        "secs": 1.1
+      },
+      "houseFall0": {
+        "at": 91.3325,
+        "secs": 1.49956
+      },
+      "houseFall1": {
+        "at": 92.88206,
+        "secs": 1.59933
+      },
+      "midFall0": {
+        "at": 94.5314,
+        "secs": 2.25
+      },
+      "midFall1": {
+        "at": 96.8314,
+        "secs": 2.2
+      },
+      "highGroan": {
+        "at": 99.0814,
+        "secs": 2.6
+      },
+      "midLand": {
+        "at": 101.7314,
+        "secs": 1.9
+      },
+      "highLand": {
+        "at": 103.6814,
+        "secs": 3
+      },
+      "gas": {
+        "at": 106.7314,
+        "secs": 2.8
+      },
+      "viaduct": {
+        "at": 109.5814,
+        "secs": 2.4909
+      },
+      "car0": {
+        "at": 112.12229,
+        "secs": 0.63
+      },
+      "car1": {
+        "at": 112.80229,
+        "secs": 0.53
+      },
+      "truck0": {
+        "at": 113.38229,
+        "secs": 1.1
+      },
+      "truck1": {
+        "at": 114.53229,
+        "secs": 1.08
+      },
+      "girder0": {
+        "at": 115.66229,
+        "secs": 0.9
+      },
+      "girder1": {
+        "at": 116.61229,
+        "secs": 0.83
+      },
+      "zap0": {
+        "at": 117.49229,
+        "secs": 0.55
+      },
+      "zap1": {
+        "at": 118.09229,
+        "secs": 0.54994
+      },
+      "aimed": {
+        "at": 118.69223,
+        "secs": 0.86498
+      },
+      "shut": {
+        "at": 119.60721,
+        "secs": 0.7
+      },
+      "wire": {
+        "at": 120.35721,
+        "secs": 0.7
+      },
+      "pylonFall": {
+        "at": 121.10721,
+        "secs": 2.19981
+      },
+      "truss0": {
+        "at": 123.35702,
+        "secs": 1.1
+      },
+      "truss1": {
+        "at": 124.50702,
+        "secs": 1.1
+      },
+      "truss2": {
+        "at": 125.65702,
+        "secs": 1.1
+      },
+      "buckle": {
+        "at": 126.80702,
+        "secs": 1.2
+      },
+      "towerSnap": {
+        "at": 128.05702,
+        "secs": 1.6
+      },
+      "towerGroan": {
+        "at": 129.70702,
+        "secs": 4.28775
+      },
+      "towerLand": {
+        "at": 134.04477,
+        "secs": 3.8
+      },
+      "toll0": {
+        "at": 137.89477,
+        "secs": 0.59927
+      },
+      "toll1": {
+        "at": 138.54404,
+        "secs": 0.59894
+      },
+      "axle0": {
+        "at": 139.19298,
+        "secs": 0.55
+      },
+      "axle1": {
+        "at": 139.79298,
+        "secs": 0.55
+      },
+      "trainCome": {
+        "at": 140.39298,
+        "secs": 2.6484
+      },
+      "trainBrake": {
+        "at": 143.09138,
+        "secs": 2.55342
+      },
+      "trainHalt": {
+        "at": 145.69479,
+        "secs": 2.75
+      },
+      "trainLeave": {
+        "at": 148.49479,
+        "secs": 3.39833
+      },
+      "derail": {
+        "at": 151.94313,
+        "secs": 3.12
+      },
+      "wagon0": {
+        "at": 155.11313,
+        "secs": 1.24
+      },
+      "wagon1": {
+        "at": 156.40312,
+        "secs": 1.54
+      },
+      "wagon2": {
+        "at": 157.99313,
+        "secs": 1.23
+      },
+      "come": {
+        "at": 159.27313,
+        "secs": 0.78
+      },
+      "back": {
+        "at": 160.10313,
+        "secs": 0.83956
+      },
+      "push": {
+        "at": 160.99269,
+        "secs": 0.74902
+      },
+      "thanks": {
+        "at": 161.79171,
+        "secs": 1.74
+      },
+      "aye": {
+        "at": 163.58171,
+        "secs": 0.29894
+      },
+      "convoy": {
+        "at": 163.93065,
+        "secs": 1.59158
+      },
+      "brink": {
+        "at": 165.57223,
+        "secs": 1.23892
+      },
+      "slain": {
+        "at": 166.86115,
+        "secs": 1.59981
+      },
+      "dusk": {
+        "at": 168.51096,
+        "secs": 2.6
+      },
+      "night": {
+        "at": 171.16096,
+        "secs": 3.19992
+      },
+      "begin": {
+        "at": 174.41088,
+        "secs": 1.59785
+      }
+    }
+  }
+}

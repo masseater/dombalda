@@ -8,6 +8,7 @@ import type { Cue, HeroState, Snapshot } from "#/rules/index.ts";
 import { tallOf } from "./crowd.ts";
 import type { Crowd } from "./crowd.ts";
 import type { Litter } from "./litter.ts";
+import { stillFor } from "./still.ts";
 
 type Told<K extends Cue["kind"]> = Extract<Cue, { kind: K }>;
 
@@ -22,7 +23,6 @@ export interface Players {
 const CREW_IDS = 16;
 const PLAIN = 27;
 const BLOWS = { full: 260, light: 0.6, last: 1.5 } as const;
-const STOPS = { least: 34, base: 0.05, per: 1500, most: 0.17, heavy: 1.4 } as const;
 const JOLT = { snap: 0.1, light: 0.5, heavy: 1.1 } as const;
 const GREW = { ring: 17, crack: 11, thud: 2.2 } as const;
 const DODGED = { still: 0.1, ring: 13, gust: 15, drift: 34 } as const;
@@ -84,10 +84,9 @@ export class Reacts {
   }
 
   #stopped({ by, to, harm, heavy, face }: Told<"hit">): void {
-    if (harm < STOPS.least) return;
+    const secs = stillFor(harm, heavy);
+    if (secs <= 0) return;
     const { crowd } = this.#with;
-    const { most, base, per } = STOPS;
-    const secs = Math.min(most, base + harm / per) * (heavy ? STOPS.heavy : 1);
     if (by < CREW_IDS) crowd.freeze(by, secs);
     if (to < CREW_IDS)
       crowd.freeze(to, secs, { face, snap: JOLT.snap, shake: heavy ? JOLT.heavy : JOLT.light });

@@ -3,7 +3,7 @@ import type { Kit, P2, V3 } from "#/forge/index.ts";
 import type { Label } from "#/label/index.ts";
 import { PAPER } from "./livery.ts";
 import type { Paints } from "./paints.ts";
-import { print, SIDES } from "./parts.ts";
+import { print } from "./parts.ts";
 
 const RIGHT = Math.PI / 180;
 const ROUND = 2.15;
@@ -148,9 +148,6 @@ export function wreckingBall(k: Kit, p: Paints): { chain: Piece; ball: Piece; dr
     p.frame,
     { sides: 12 },
   );
-  const lamps = SIDES.map((s) =>
-    k.block(0.62, 0.34, 0.3, p.lamp, 0, 0).at(0, ROUND + 0.1, s * 0.62),
-  );
-  const ball = joined(forged(k, p), collar, ...lamps).at(0, 0.3 - DROP - ROUND, 0);
+  const ball = joined(forged(k, p), collar).at(0, 0.3 - DROP - ROUND, 0);
   return { chain, ball, drop: DROP };
 }

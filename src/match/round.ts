@@ -6,6 +6,7 @@ import type { Host, Scene } from "#/play/index.ts";
 import { POST_IDS } from "#/rules/index.ts";
 import type { Snapshot } from "#/rules/index.ts";
 import { mark } from "#/signs/index.ts";
+import type { Sound } from "#/sound/index.ts";
 import type { Stage } from "#/stage/index.ts";
 
 const LINGERS = { felled: 9, called: 3 } as const;
@@ -15,11 +16,13 @@ export class Round {
   readonly #session: Session;
   readonly #hud: Hud;
   readonly #pilot: Pilot;
+  readonly #sound: Sound;
   #begun = false;
   #ended = 0;
 
-  constructor(app: HTMLElement, stage: Stage, host: Host, card: RoomCard) {
+  constructor(app: HTMLElement, stage: Stage, host: Host, card: RoomCard, sound: Sound) {
     this.#stage = stage;
+    this.#sound = sound;
     this.#hud = new Hud();
     this.#pilot = new Pilot(stage.renderer.domElement, this.#hud.buttons, {
       turning: () => stage.chase.turn,
@@ -59,6 +62,7 @@ export class Round {
     this.#pilot.see(now, me);
     this.#pilot.look(secs);
     this.#stage.show(scene, secs, you, me.prey < POST_IDS ? me.prey : null);
+    this.#sound.hear(scene, this.#stage.ear);
     const touching = this.#pilot.device === "touch";
     mark(this.#hud.root, "thumbs", touching);
     mark(this.#pilot.touch.root, "shown", touching);

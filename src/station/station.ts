@@ -5,6 +5,7 @@ import { join } from "#/party/index.ts";
 import type { Quality } from "#/render/index.ts";
 import { AKA, HEROES, TEMPERS } from "#/rules/index.ts";
 import { make, mark } from "#/signs/index.ts";
+import { Sound } from "#/sound/index.ts";
 import { Stage } from "#/stage/index.ts";
 import { Perch, Title } from "#/title/index.ts";
 import type { Choice } from "#/title/index.ts";
@@ -24,6 +25,7 @@ export class Station {
   readonly #app: HTMLElement;
   readonly #canvas = make("canvas", "");
   readonly #title: Title;
+  readonly #sound = new Sound();
   readonly #choice: Choice = {
     hero: chosen("hero", HEROES, "futo"),
     temper: chosen("temper", TEMPERS, "easy"),
@@ -39,23 +41,29 @@ export class Station {
     this.#app = app;
     this.#title = new Title(app.querySelector<HTMLElement>(".title")!, {
       hero: (hero) => {
+        this.#sound.tap("pick");
         this.#choice.hero = hero;
         keep("hero", hero);
         this.#chosen();
         this.#party.host.ask({ kind: "hero", hero });
       },
       temper: (temper) => {
+        this.#sound.tap("press");
         this.#choice.temper = temper;
         keep("temper", temper);
         this.#chosen();
         this.#party.host.ask({ kind: "temper", temper });
       },
       depart: () => {
+        this.#sound.tap("ready");
         this.#departing = true;
         this.#depart();
       },
       friends: () => {},
       options: () => {},
+    });
+    document.addEventListener("visibilitychange", () => {
+      this.#sound.hush(document.hidden);
     });
     this.#chosen();
     this.#party = join(location.hash.slice(1).toUpperCase(), this.#choice.temper);
@@ -115,7 +123,8 @@ export class Station {
     const { stage, perch } = this.#ready;
     perch.close();
     mark(this.#title.root, "away", true);
-    this.#round = new Round(this.#app, stage, this.#party.host, card);
+    this.#round = new Round(this.#app, stage, this.#party.host, card, this.#sound);
+    this.#sound.enter("match");
     this.#party.host.ask({ kind: "hold", on: false });
   }
 
@@ -134,6 +143,7 @@ export class Station {
     this.#ready!.glass.keep();
     this.#round!.close();
     this.#round = undefined;
+    this.#sound.enter("title");
     mark(this.#title.root, "away", false);
     this.#party.host.ask({ kind: "again" });
   }

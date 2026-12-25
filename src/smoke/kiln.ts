@@ -178,10 +178,9 @@ export class Kiln {
     const told = (at: number, color: number): GPUBuffer => {
       const { size, at: start } = levels[at]!;
       const below = levels[at + 1] ?? levels[at]!;
-      const data = new ArrayBuffer(48);
-      new Int32Array(data).set([...size, start, ...below.size, below.at, color, shut]);
-      new Float32Array(data).set([2 ** at], 10);
-      return this.#fixed(data);
+      return this.#fixed(
+        new Int32Array([...size, start, ...below.size, below.at, color, shut, 0, 0]).buffer,
+      );
     };
     const times = (size: Size) => size.map((k) => Math.ceil(k / 4)) as unknown as Size;
     const relax = (at: number, count: number): Job[] => {

@@ -28,6 +28,7 @@ import {
 } from "./gear/wrecker/crusher.ts";
 import {
   beacon,
+  charge,
   deck,
   finA,
   finB,
@@ -40,7 +41,6 @@ import {
 } from "./gear/wrecker/junk.ts";
 import { ANKLE, hock, KNEE, PINS, shin, thigh, thighCover, TOE } from "./gear/wrecker/leg.ts";
 import { floods } from "./gear/wrecker/lights.ts";
-import { ember, grate, lump, morsel } from "./gear/wrecker/meal.ts";
 import { bucket, digger, ELBOW, forearm, WRIST } from "./gear/wrecker/mini.ts";
 import { paintsOf } from "./gear/wrecker/paints.ts";
 import { between, ram, turntable } from "./gear/wrecker/parts.ts";
@@ -215,10 +215,7 @@ const draft: Draft = (k) => {
   b.put("beacon", beacon(k, p));
   b.joint("snag", "torso", [-7.4, 14.2, -8.4]).put("snag", snag(k, p).turn(0, -24, 0));
 
-  b.joint("morsel", "root", [0, -40, 0]).put("morsel", morsel(k, p));
-  b.joint("bulge", "root", [12, -40, 0]).put("bulge", lump(k, p));
-  b.joint("ember", "root", [-12, -40, 0]).put("ember", ember(k, p));
-  b.pair("grate", "root", [0, -40, 14]).both("grate", grate(k, p));
+  b.pair("stake", "root", [10, -12, 2.3]).both("stake", charge(k, p));
 
   b.spot("head", "head", [2.6, 2.6, 0]).spot("jaw", "upper", [4.6, -1.8, 0]);
   b.spot("chest", "torso", [7.2, -1.2, 0]).spot("back", "torso", [-1.5, 3.4, 0]);

@@ -23,4 +23,4 @@ vp dev
 
 [AGPL-3.0](LICENSE)。書体は SIL Open Font License 1.1。
 
-`public/sound/clerk.webm` と予告編の曲に入る声は、VOICEVOX:玄野武宏 で作った音声で、AGPL の対象にしない。使うときは [VOICEVOX](https://voicevox.hiroshiba.jp/term/) と [VirVox Project](https://virvoxproject.wixsite.com/official/voicevoxの利用規約) の規約に従う。機械学習には使えない。
+音は、CC0 1.0 で公開された録音から作った。素材の一覧は [`src/sound/materials.json`](src/sound/materials.json) にある。

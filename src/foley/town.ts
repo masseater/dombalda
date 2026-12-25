@@ -1,0 +1,110 @@
+import type { Dish } from "./brew.ts";
+import { blast, boom, cut, dish, hit, mass, scraps, struck } from "./parts.ts";
+
+export const TOWN: Record<string, Dish> = {
+  crack0: struck(
+    -2,
+    hit("smashed", 0.03, 0.6, { pitch: -3, out: 0.35 }),
+    hit("sledge", 1, 0.2, { pitch: -9, db: -2, out: 0.15 }),
+    hit("bricks", 0.26, 0.6, { pitch: -2, db: -5, late: 0.05, out: 0.4 }),
+  ),
+  crack1: struck(
+    -2,
+    hit("smashed", 0.03, 0.6, { pitch: -6, out: 0.35 }),
+    hit("sledge", 3.07, 0.2, { pitch: -7, db: -2, out: 0.15 }),
+    hit("bricks", 0.72, 0.7, { pitch: -4, db: -4, late: 0.04, out: 0.45 }),
+  ),
+  crack2: struck(
+    -2,
+    cut("quake", 1.55, 0.7, { pitch: -1, into: 0.004, out: 0.4 }),
+    hit("sledge", 5.06, 0.2, { pitch: -11, db: -1, out: 0.15 }),
+    hit("bricks", 0.48, 0.6, { pitch: 0, db: -5, late: 0.03, out: 0.4 }),
+  ),
+  glass0: dish(-4, hit("camper", 0.14, 1.1, { pitch: -1, out: 0.7 })),
+  glass1: dish(-4, hit("pane", 0.1, 1.2, { pitch: -3, out: 0.8 })),
+  glass2: dish(-4, hit("window", 0.56, 1.1, { pitch: -4, out: 0.7 })),
+  houseFall0: dish(
+    0,
+    cut("shackFall", 0.1, 1.5, { pitch: -2, into: 0.004, out: 0.8 }),
+    mass(1, -8, -2, 0.42),
+    hit("bricks", 0.02, 1, { pitch: -2, db: -6, late: 0.35, out: 0.6 }),
+  ),
+  houseFall1: dish(
+    0,
+    cut("woodFall", 0.1, 1.6, { pitch: -3, into: 0.004, out: 0.9 }),
+    mass(2, -9, -2, 0.45),
+    hit("window", 0.56, 0.8, { pitch: -1, db: -9, late: 0.1, out: 0.5 }),
+  ),
+  midFall0: dish(
+    1,
+    cut("houseFall", 0.05, 2.2, { pitch: -5, into: 0.004, out: 1.2 }),
+    cut("rumble", 0.2, 2, { pitch: -4, db: -2, late: 0.25, into: 0.15, out: 1.2 }),
+    hit("smashed", 0.03, 0.8, { pitch: -6, db: -3, out: 0.5 }),
+  ),
+  midFall1: dish(
+    1,
+    cut("houseFall", 1, 2.2, { pitch: -7, into: 0.004, out: 1.2 }),
+    cut("rumble", 0.9, 2, { pitch: -6, db: -1, late: 0.2, into: 0.15, out: 1.2 }),
+    hit("smashed", 0.03, 0.8, { pitch: -8, db: -3, out: 0.5 }),
+  ),
+  highGroan: dish(
+    -1,
+    cut("quake", 1.55, 2.6, { pitch: -5, into: 0.01, out: 0.8, swell: -5 }),
+    cut("groan", 4.7, 2.4, { pitch: -9, bend: -3, db: -3, late: 0.1, into: 0.6, out: 0.5 }),
+    cut("bending", 0.4, 2, { pitch: -10, bend: -3, db: -5, late: 0.5, into: 0.5, out: 0.6 }),
+    hit("smashed", 0.03, 0.8, { pitch: -9, db: 0, out: 0.5 }),
+    hit("pane", 0.1, 1.2, { pitch: -5, db: -9, late: 1, out: 0.8 }),
+  ),
+  midLand: struck(
+    2,
+    boom(-10, 1.3),
+    hit("debris", 0.1, 1.9, { pitch: -5, out: 1.2 }),
+    cut("rumble", 0.5, 1.8, { pitch: -5, db: -2, into: 0.02, out: 1.3 }),
+    mass(0, -12, -1),
+  ),
+  highLand: struck(
+    4,
+    blast(-10, 2, 0, 0, 1800),
+    boom(-13, 1.4),
+    hit("wreckage", 0.1, 3, { pitch: -7, db: 1, out: 1.8 }),
+    cut("rumble", 0.1, 3, { pitch: -7, db: 0, into: 0.03, out: 2 }),
+    hit("pane", 0.1, 1.4, { pitch: -4, db: -8, late: 0.05, out: 1 }),
+    hit("bricks", 0.02, 1.6, { pitch: -5, db: -8, late: 0.5, out: 1 }),
+  ),
+  gas: struck(
+    4,
+    blast(-2, 2.8, 1),
+    hit("charges", 10.1, 2.6, { pitch: -4, late: 0.09, out: 1.6 }),
+    boom(-9, 1.3, -1),
+    scraps(3, 1.6, -3, -7, 0.4),
+  ),
+  viaduct: dish(
+    2,
+    boom(-8, 1.3, 0, 0.4),
+    scraps(3, 1.8, -7, -2, 0.42),
+    cut("groan", 4.7, 1, { pitch: -4, db: -4, into: 0.05, out: 0.5 }),
+    hit("debris", 0.1, 1.8, { pitch: -4, db: -2, late: 0.7, out: 1.2 }),
+  ),
+  car0: dish(
+    -5,
+    hit("carCrash", 0.02, 0.5, { pitch: 0, out: 0.3 }),
+    hit("window", 0.56, 0.6, { pitch: 1, db: -6, late: 0.03, out: 0.4 }),
+  ),
+  car1: dish(
+    -5,
+    hit("carCrash", 0.02, 0.5, { pitch: 3, out: 0.3 }),
+    hit("scrapFall", 1.22, 0.5, { pitch: -2, db: -7, late: 0.03, out: 0.35 }),
+  ),
+  truck0: dish(
+    0,
+    hit("carCrash", 0.02, 0.54, { pitch: -3, out: 0.3, grit: 1 }),
+    blast(1, 0.9, -1, 0.05, 4000),
+    scraps(1, 1, 0, -6, 0.1),
+  ),
+  truck1: dish(
+    0,
+    hit("ironHit", 0.02, 0.6, { pitch: -1, out: 0.35, grit: 1 }),
+    blast(3, 0.9, -2, 0.03, 5000),
+    scraps(4, 1, 1, -6, 0.08),
+  ),
+};
