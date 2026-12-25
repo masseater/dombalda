@@ -21,5 +21,5 @@ export { Stride } from "./stride.ts";
 export type { Step } from "./stride.ts";
 export { score, scores, track } from "./track.ts";
 export type { Key } from "./track.ts";
-export { Trail } from "./trail.ts";
+export { march, Trail } from "./trail.ts";
 export { veiled } from "./veil.ts";

@@ -57,6 +57,19 @@ export class Trail {
     });
   }
 
+  stretch(gap: number): void {
+    let before = this.front;
+    for (const point of this.points) {
+      const far = point.distanceTo(before);
+      if (far > 1e-6)
+        point
+          .sub(before)
+          .multiplyScalar(gap / far)
+          .add(before);
+      before = point;
+    }
+  }
+
   drop(secs: number, pull: number): number[] {
     const struck: number[] = [];
     this.points.forEach((point, n) => {

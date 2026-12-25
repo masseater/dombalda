@@ -65,6 +65,7 @@ export interface Coat {
   wound: { value: Vector3 };
 }
 
+export const DAYLIT = 0.22;
 const near = (at: number, wide = 0.12) => [at - wide, at + wide] as const;
 
 const WORKLIGHT = vec3(1, 0.83, 0.58);
@@ -182,7 +183,7 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
   const soot = smoothstep(0.62, 0.34, cloud).mul(damage).mul(0.6);
   c = f3(mix(c, vec3(0.025, 0.022, 0.02), soot));
 
-  const own = mix(float(0.22), float(1), lamps).mul(dyes.power ?? 1);
+  const own = mix(float(DAYLIT), float(1), lamps).mul(dyes.power ?? 1);
   const lit = clamp(glow, 0, 1).mul(mix(own, float(bright), is(3)));
   m.colorNode = mix(c, vec3(0.02, 0.02, 0.02), clamp(glow, 0, 0.85));
   m.aoNode = ao;

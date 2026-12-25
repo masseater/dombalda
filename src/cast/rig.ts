@@ -1,10 +1,11 @@
 import { Bone, Quaternion, Vector3 } from "three/webgpu";
 import { bool, uniform } from "three/tsl";
-import { f1, marked, thinned } from "#/render/index.ts";
+import { mix } from "#/math.ts";
+import { f1, lamps, marked, thinned } from "#/render/index.ts";
 import type { Team } from "#/render/index.ts";
-import { coat } from "./coat.ts";
+import { coat, DAYLIT } from "./coat.ts";
 import type { Coat, TeamLivery } from "./coat.ts";
-import { joint, Jointed, Joints } from "./joint.ts";
+import { joint, Jointed, Joints, shine } from "./joint.ts";
 import type { Model } from "./model.ts";
 
 export const CASTERS = 1;
@@ -32,12 +33,17 @@ export class Rig {
   readonly #joints: Joints;
   readonly #loose = uniform(0);
   readonly #hop = new Vector3();
+  readonly #kin = new Map<string, number[]>();
 
   constructor(model: Model, livery: TeamLivery) {
     const { head, levels, decals, wide, depot } = model;
     this.#model = model;
     this.team = livery.team;
-    this.coat = coat(decals, head.wear, livery, { backlit: true, lit: head.lit ?? false });
+    this.coat = coat(decals, head.wear, livery, {
+      backlit: true,
+      lit: head.lit ?? false,
+      power: shine,
+    });
     const veil = uniform(0);
     this.veil = veil as unknown as { value: number };
     this.coat.material.mrtNode = marked(livery.team, f1(f1(veil).add(this.#loose)));
@@ -77,6 +83,20 @@ export class Rig {
   detail(level: number): void {
     const { levels } = this.#model;
     this.object.geometry = levels[Math.min(level, levels.length - 1)]!;
+  }
+
+  shine(name: string, share: number, surge = 0): void {
+    const power = share * (1 + surge / mix(DAYLIT, 1, lamps.value));
+    for (const i of this.#kinOf(name)) this.#joints.shines[i] = power;
+  }
+
+  #kinOf(name: string): number[] {
+    const old = this.#kin.get(name);
+    if (old) return old;
+    const kin: number[] = [];
+    this.bones[name]!.traverse((bone) => kin.push(this.#list.indexOf(bone as Bone)));
+    this.#kin.set(name, kin);
+    return kin;
   }
 
   rest(): void {
