@@ -44,6 +44,10 @@ function ticksOf(text: string): number[] {
   });
 }
 
+function rivalOf(deed: Deed, n: number): HeroId {
+  return DRIVES.some((each) => each === deed) ? "futo" : HEROES[(n + 1) % HEROES.length]!;
+}
+
 function trialsOf(text: string): [HeroId, Deed, HeroId][] {
   return text.split(",").flatMap((part) => {
     const [who = "", slot, foe] = part.split(":");
@@ -55,7 +59,7 @@ function trialsOf(text: string): [HeroId, Deed, HeroId][] {
       slots.map((each): [HeroId, Deed, HeroId] => [
         hero,
         each,
-        HEROES.find((id) => id === foe) ?? HEROES[(n + 1) % HEROES.length]!,
+        HEROES.find((id) => id === foe) ?? rivalOf(each, n),
       ]),
     );
   });

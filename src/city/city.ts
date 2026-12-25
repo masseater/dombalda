@@ -65,6 +65,18 @@ function street(): MeshStandardNodeMaterial {
   return m;
 }
 
+function between(eye: Vector3, subject: Vector3, lot: (typeof LOTS)[number], wide: number) {
+  const [w, d] = [lot.w / 2 + wide * 0.5, lot.d / 2 + wide * 0.5];
+  for (let n = 0; n < 12; n++) {
+    const t = n / 13;
+    const x = eye.x + (subject.x - eye.x) * t;
+    const y = eye.y + (subject.y - eye.y) * t;
+    const z = eye.z + (subject.z - eye.z) * t;
+    if (Math.abs(x - lot.x) < w && Math.abs(z - lot.z) < d && y < lot.h + 4) return true;
+  }
+  return false;
+}
+
 const put = new Matrix4();
 const none = new Matrix4().makeScale(0, 0, 0);
 
@@ -72,6 +84,8 @@ export class City {
   readonly object: Object3D = new Group();
   readonly #blocks: InstancedMesh;
   readonly #effects: Effects;
+  readonly #left = new Uint8Array(LOTS.length);
+  readonly #hidden = new Set<number>();
 
   private constructor(effects: Effects) {
     this.#effects = effects;
@@ -88,8 +102,14 @@ export class City {
   }
 
   sync(town: Uint8Array): void {
-    for (const lot of LOTS) this.#stand(lot.id, town[lot.id]! > 0 ? 1 : 0.06);
+    this.#left.set(town);
+    this.#hidden.clear();
+    for (const lot of LOTS) this.#stand(lot.id, this.#shareOf(lot.id));
     this.#blocks.instanceMatrix.needsUpdate = true;
+  }
+
+  #shareOf(id: number): number {
+    return this.#left[id]! > 0 ? 1 : 0.06;
   }
 
   #stand(id: number, share: number): void {
@@ -114,12 +134,22 @@ export class City {
 
   crumble(lot: number, _face: number, _power: number): void {
     const at = LOTS[lot]!;
+    this.#left[lot] = 0;
     this.#stand(lot, 0.06);
     this.#blocks.instanceMatrix.needsUpdate = true;
     this.#effects.puff({ x: at.x, y: at.h * 0.3, z: at.z, size: Math.max(at.w, at.d) });
   }
 
-  clear(_eye: Vector3, _subject: Vector3, _wide: number): void {}
+  clear(eye: Vector3, subject: Vector3, wide: number): void {
+    for (const lot of LOTS) {
+      const blocks = lot.kind !== "rail" && between(eye, subject, lot, wide);
+      if (blocks === this.#hidden.has(lot.id)) continue;
+      if (blocks) this.#hidden.add(lot.id);
+      else this.#hidden.delete(lot.id);
+      this.#stand(lot.id, blocks ? 0.06 : this.#shareOf(lot.id));
+      this.#blocks.instanceMatrix.needsUpdate = true;
+    }
+  }
 
   step(_secs: number, _eye: Vector3): void {}
 }
