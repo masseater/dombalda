@@ -1,22 +1,217 @@
 import { Blueprint } from "#/forge/index.ts";
-import type { Draft } from "#/forge/index.ts";
+import type { Draft, Piece, V3 } from "#/forge/index.ts";
+import {
+  HEAD,
+  NAPE,
+  NECK,
+  neck,
+  sleeve,
+  TAIL,
+  tailOne,
+  tailThree,
+  tailTwo,
+  telescope,
+  wreckingBall,
+} from "./gear/wrecker/booms.ts";
+import { crawler, WHEELS } from "./gear/wrecker/crawler.ts";
+import {
+  BITE,
+  BITE_WIDE,
+  cab,
+  HINGE,
+  mandible,
+  searchlight,
+  skull,
+  snout,
+} from "./gear/wrecker/crusher.ts";
+import {
+  beacon,
+  deck,
+  finA,
+  finB,
+  finC,
+  finD,
+  FOLD,
+  scaffold,
+  sheet,
+  snag,
+} from "./gear/wrecker/junk.ts";
+import { ANKLE, hock, KNEE, PINS, shin, thigh, thighCover, TOE } from "./gear/wrecker/leg.ts";
+import { bucket, digger, ELBOW, forearm, WRIST } from "./gear/wrecker/mini.ts";
+import { paintsOf } from "./gear/wrecker/paints.ts";
+import { between, ram } from "./gear/wrecker/parts.ts";
+import {
+  backbone,
+  ballast,
+  crown,
+  DATUM,
+  house,
+  pelvis,
+  stacks,
+  tank,
+} from "./gear/wrecker/trunk.ts";
+
+const sum = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const gap = (a: V3, b: V3): V3 => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+
+const SINK = 1;
+const lower = ([x, y, z]: V3): V3 => [x, y - SINK, z];
+const HIPS: V3 = [-1, 13.6, 0];
+const HIP: V3 = [-1, 13.6, 4.9];
+const KNEE_AT = sum(HIP, KNEE);
+const HOCK_AT = sum(KNEE_AT, ANKLE);
+const FOOT_AT = sum(HOCK_AT, TOE);
+const TORSO: V3 = lower(DATUM);
+const SKULL = 1.14;
+const tailAt = (n: number): V3 => [...TAIL[n]!, 0];
 
 const draft: Draft = (k) => {
   const b = new Blueprint("kaitai", k);
-  const main = k.paint({ color: 0xd9a21b, rough: 0.6 });
-  const dark = k.paint({ color: 0x24272b, rough: 0.7 });
-  b.joint("head", "root", [6, 21, 0]).joint("tail", "root", [-7, 13, 0]);
-  b.pair("arm", "root", [1, 18, 11]).pair("foot", "root", [-2, 8, 4]);
-  b.put("root", k.block(9, 12, 15, main, 0.4).at(0, 14, 0));
-  b.put("head", k.block(7, 5, 6, main, 0.3));
-  b.put("tail", k.block(9, 3, 3, dark, 0.3).at(-3, 0, 0));
-  b.both("arm", k.block(6, 18, 5, main, 0.3).at(0, -8, 0));
-  b.both("foot", k.block(6, 8, 5, dark, 0.3).at(0, -4, 0));
-  b.spot("head", "head", [0, 2, 0]).spot("jaw", "head", [4, -2, 0]);
-  b.spot("chest", "root", [4, 15, 0]).spot("back", "root", [-4, 19, 0]);
-  b.spot("fistR", "armR", [0, -16, 0]).spot("fistL", "armL", [0, -16, 0]);
-  b.spot("footR", "footR", [0, -8, 0]).spot("footL", "footL", [0, -8, 0]);
-  return b.spot("tail", "tail", [-7, 0, 0]);
+  b.wear = 0.62;
+  const p = paintsOf(k);
+  const at = (bone: string) => b.joints.find((joint) => joint.name === bone)!.at;
+  const lay = (bone: string, ...pieces: (Piece | null | false | undefined)[]) => {
+    const [x, y, z] = at(bone);
+    b.put(bone, ...pieces.map((piece) => piece && piece.copy().at(-x, -y, -z)));
+  };
+  const trunk = (bone: string, ...pieces: Piece[]) =>
+    lay(bone, ...pieces.map((piece) => piece.copy().at(0, -SINK, 0)));
+  const twin = (piece: Piece, z: number) =>
+    piece
+      .copy()
+      .at(0, 0, z)
+      .add(piece.copy().at(0, 0, -z));
+
+  b.joint("hips", "root", HIPS).joint("torso", "hips", TORSO);
+  b.pair("thigh", "hips", HIP).pair("shin", "thigh", KNEE_AT);
+  b.pair("hock", "shin", HOCK_AT).pair("foot", "hock", FOOT_AT);
+  b.pair("over", "foot", FOOT_AT).pair("under", "foot", FOOT_AT);
+  b.pair("fore", "foot", sum(FOOT_AT, WHEELS.fore));
+  b.pair("hind", "foot", sum(FOOT_AT, WHEELS.hind));
+  b.both("thigh", thigh(k, p)).both("shin", shin(k, p)).both("hock", hock(k, p));
+  const track = crawler(k, p);
+  b.both("foot", track.frame).both("over", track.over).both("under", track.under);
+  b.both("fore", track.fore).both("hind", track.hind);
+  trunk("hips", pelvis(k, p));
+
+  const legRam = (name: string, from: string, start: V3, to: string, end: V3, bore: number) => {
+    const way = gap(start, end);
+    const { barrel, rod } = ram(k, p, { long: Math.hypot(...way), bore });
+    b.pair(name, from, start).pair(name + "Rod", to, end);
+    b.both(name, between(barrel, [0, 0, 0], way));
+    b.both(name + "Rod", between(rod, [0, 0, 0], way));
+  };
+  legRam("quad", "thigh", sum(HIP, PINS.quad), "shin", sum(KNEE_AT, PINS.crest), 0.52);
+  legRam("ham", "hips", lower([-4.6, 13.7, 3.6]), "thigh", sum(HIP, PINS.ham), 0.5);
+  legRam("calf", "shin", sum(KNEE_AT, PINS.calf), "hock", sum(HOCK_AT, PINS.spur), 0.34);
+
+  const ramPair = (
+    name: string,
+    [from, start]: [string, V3],
+    [to, end]: [string, V3],
+    [bore, half]: [number, number],
+    guard = false,
+  ) => {
+    const way = gap(start, end);
+    const { barrel, rod } = ram(k, p, { long: Math.hypot(...way), bore, guard });
+    b.joint(name, from, start).joint(name + "Rod", to, end);
+    const pose = (piece: Piece) => {
+      const aimed = between(piece, [0, 0, 0], way);
+      return half > 0 ? twin(aimed, half) : aimed;
+    };
+    b.put(name, pose(barrel)).put(name + "Rod", pose(rod));
+  };
+
+  trunk("torso", backbone(k, p), stacks(k, p));
+  b.joint("neck", "torso", NECK).joint("nape", "neck", NAPE);
+  lay("neck", neck(k, p));
+  lay("nape", sleeve(k, p));
+  ["nape", "reach1", "reach2", "reach3", "reach4"].reduce((parent, name, nth) => {
+    if (nth === 0) return name;
+    const spot: V3 = [HEAD[0] - 0.75 + nth * 0.14, HEAD[1], 0];
+    b.joint(name, parent, spot).put(name, telescope(k, p, nth - 1));
+    return name;
+  });
+  const big = (spot: V3): V3 => [spot[0] * SKULL, spot[1] * SKULL, spot[2] * SKULL];
+  const inHead = (spot: V3) => sum(HEAD, big(spot));
+  b.joint("head", "reach4", HEAD);
+  b.joint("upper", "head", inHead(HINGE.upper)).joint("jaw", "head", inHead(HINGE.jaw));
+  const own = (piece: Piece, [x, y, z]: V3) => piece.at(-x, -y, -z).grow(SKULL);
+  b.put(
+    "head",
+    skull(k, p).grow(SKULL),
+    cab(k, p).turn(0, 5, 0).at(3.15, 0.12, -2.72).grow(SKULL),
+    searchlight(k, p).turn(0, -7, 0).turn(0, 0, -6).at(3.0, 1.55, 2.55).grow(SKULL),
+  );
+  b.put("upper", own(snout(k, p), HINGE.upper)).put("jaw", own(mandible(k, p), HINGE.jaw));
+  ramPair("bite", ["head", inHead(BITE.head)], ["jaw", inHead(BITE.jaw)], [0.5, BITE_WIDE * SKULL]);
+  ramPair("throat", ["torso", [5.4, 13.2, 0]], ["neck", [4.95, 18.2, 0]], [0.44, 1.75], true);
+
+  const paws: [string, number, V3][] = [
+    ["R", p.orange, [6.1, 11.6, 2.25]],
+    ["L", p.yellow, [5.9, 11.9, -2.25]],
+  ];
+  for (const [side, paint, root] of paws) {
+    const [arm, stick, scoop] = ["arm", "stick", "bucket"].map((name) => name + side) as [
+      string,
+      string,
+      string,
+    ];
+    b.joint(arm, "torso", root).joint(stick, arm, sum(root, ELBOW));
+    b.joint(scoop, stick, sum(root, sum(ELBOW, WRIST)));
+    b.put(arm, digger(k, p, paint)).put(stick, forearm(k, p, paint));
+    b.put(scoop, bucket(k, p, paint));
+    b.spot("fist" + side, scoop, [0, -0.8, 0]);
+  }
+
+  b.joint("tail1", "torso", tailAt(0)).joint("tail2", "tail1", tailAt(1));
+  b.joint("tail3", "tail2", tailAt(2)).joint("chain", "tail3", tailAt(3));
+  lay("tail1", tailOne(k, p));
+  lay("tail2", tailTwo(k, p));
+  lay("tail3", tailThree(k, p));
+  const { chain, ball, drop } = wreckingBall(k, p);
+  b.joint("ball", "chain", sum(tailAt(3), [0, -drop, 0]));
+  b.put("chain", chain).put("ball", ball.at(0, drop, 0));
+
+  b.joint("ballast", "torso", [-6.5, 14.8, 0]).joint("crown", "torso", [-6.5, 17.3, 0]);
+  b.joint("houseR", "torso", [0, 16, 3]).joint("houseL", "torso", [0, 16, -3]);
+  b.joint("tankR", "torso", [2.6, 12.6, 2.8]).joint("tankL", "torso", [2.6, 12.6, -2.8]);
+  trunk("ballast", ballast(k, p));
+  trunk("crown", crown(k, p));
+  trunk("houseR", house(k, p, 1));
+  trunk("houseL", house(k, p, -1).flip("z"));
+  trunk("tankR", tank(k, p, 1));
+  trunk("tankL", tank(k, p, -1).flip("z"));
+
+  b.pair("cover", "thigh", HIP);
+  b.put("coverR", thighCover(k, p, 1)).put("coverL", thighCover(k, p, -1).flip("z"));
+
+  b.joint("finA", "neck", [2.3, 19.1, 0.1]).put("finA", finA(k, p).grow(1.2).turn(0, 0, 42));
+  b.joint("finB", "torso", [0.6, 18.0, -0.6]).put("finB", finB(k, p).grow(1.3).turn(0, -8, 27));
+  b.joint("finC", "torso", [-5.4, 18.3, 0.3]).put("finC", finC(k, p).grow(1.3).turn(0, 6, 29));
+  b.joint("finD", "tail1", [-10.6, 17.2, 0]).put("finD", finD(k, p).grow(1.35).turn(0, -5, 34));
+  b.joint("sheet", "torso", [0.3, 17.5, 4.8]);
+  lay("sheet", scaffold(k, p));
+  ["sheet", "sheetA", "sheetB", "sheetC"].reduce((parent, name, nth) => {
+    if (nth === 0) return name;
+    b.joint(name, parent, [0.35, 20.5 - (nth - 1) * FOLD, 5.02]);
+    b.put(name, sheet(k, p, (nth - 1) as 0 | 1 | 2));
+    return name;
+  });
+  b.joint("deck", "torso", [-6.5, 18.4, 0]).joint("beacon", "crown", [-5.2, 18.4, 4.6]);
+  lay("deck", deck(k, p));
+  b.put("beacon", beacon(k, p));
+  b.joint("snag", "torso", [-8.2, 14.0, -5.6]).put("snag", snag(k, p).turn(0, -24, 0));
+
+  b.spot("head", "head", [2.6, 2.6, 0]).spot("jaw", "upper", [4.6, -1.8, 0]);
+  b.spot("chest", "torso", [7.2, -1.2, 0]).spot("back", "torso", [-1.5, 3.4, 0]);
+  b.spot("footR", "footR", [1.2, -1.75, 0]).spot("footL", "footL", [1.2, -1.75, 0]);
+  b.spot("tail", "ball", [0, -1.45, 0]);
+
+  b.stage("ballast").stage("coverR", "tankL").stage("tail2").stage("coverL", "tankR");
+  b.stage("tail3").stage("houseL").stage("houseR", "crown");
+  b.stage("finB", "finD").stage("sheet", "finA").stage("finC", "deck", "snag");
+  return b;
 };
 
 export default draft;

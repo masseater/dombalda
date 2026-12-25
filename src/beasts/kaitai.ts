@@ -1,4 +1,943 @@
-import type { Mover } from "./motion.ts";
-import { Plain } from "./plain.ts";
+import { Euler, Quaternion, Vector3 } from "three/webgpu";
+import {
+  level,
+  Pendulum,
+  Piston,
+  reach,
+  score,
+  Settle,
+  Spring,
+  Stride,
+  Swing,
+  track,
+} from "#/cast/index.ts";
+import type { Key, Limb, Rig, Step } from "#/cast/index.ts";
+import type { Effects } from "#/effects/index.ts";
+import { chase, clamp, ease, mix, TAU, wrapTurn } from "#/math.ts";
+import { MARK } from "#/rules/index.ts";
+import type { Motion, Mover } from "./motion.ts";
+import { inward } from "./space.ts";
+import type { Stance } from "./stance.ts";
 
-export const kaitai: Mover = (rig, effects) => new Plain(rig, effects);
+const CALM = {
+  x: 0,
+  y: 0,
+  z: 0,
+  pitch: 0,
+  roll: 0,
+  yaw: 0,
+  jack: 0,
+  bow: 0,
+  tilt: 0,
+  waist: 0,
+  neck: 0,
+  nape: 0,
+  look: 0,
+  nod: 0,
+  cock: 0,
+  jaw: 0,
+  snout: 0,
+  tail: 0,
+  curl: 0,
+  whip: 0,
+  paws: 0,
+  dig: 0,
+  scoop: 0,
+  fins: 0,
+  aim: 0,
+  far: 0,
+  loose: 0,
+};
+type Posture = typeof CALM;
+type Moves = Partial<Record<keyof Posture, string>>;
+
+const CRUSH: Moves = {
+  x: "0:0 0.08:-2.2:out 0.2:2.6:in 0.3:1.2 0.42:0",
+  y: "0:0 0.08:-2.6:out 0.2:-1.4 0.27:-2.4 0.42:0",
+  pitch: "0:0 0.08:0.1 0.2:-0.14:in 0.27:-0.2 0.42:0",
+  waist: "0:0 0.08:-0.22 0.2:0.2:in 0.28:0.26 0.42:0",
+  neck: "0:0 0.09:0.5:out 0.2:-0.55:in 0.27:-0.66 0.42:0",
+  nape: "0:0 0.09:-0.1 0.2:0.18:in 0.42:0",
+  nod: "0:0 0.09:0.42:out 0.2:-0.2:in 0.27:-0.34 0.42:0",
+  cock: "0:0 0.09:0.35 0.17:1.05 0.28:0.9 0.42:0",
+  look: "0:0 0.09:-0.12 0.2:0.05 0.26:0.16 0.32:-0.08 0.42:0",
+  jaw: "0:0 0.09:0.95:out 0.165:1.0 0.2:0.02:in 0.42:0",
+  snout: "0:0 0.09:0.42:out 0.165:0.46 0.2:0:in 0.42:0",
+  tail: "0:0 0.08:-0.12 0.2:0.3 0.3:0.2 0.42:0",
+  whip: "0:0 0.09:0.25 0.24:-0.4 0.42:0",
+  paws: "0:0 0.1:0.5 0.2:-0.4 0.42:0",
+};
+
+const RIP: Moves = {
+  x: "0:0 0.08:-1.4:out 0.2:2.8:in 0.3:0.6 0.44:0",
+  y: "0:0 0.09:-4.0:out 0.2:0.4:in 0.28:0.9 0.44:0",
+  pitch: "0:0 0.09:-0.24:out 0.2:0.2:in 0.28:0.28 0.44:0",
+  waist: "0:0 0.08:0.2 0.2:-0.2:in 0.28:-0.28 0.44:0",
+  neck: "0:0 0.09:-0.55:out 0.2:0.1:in 0.28:0.42 0.44:0",
+  nape: "0:0 0.09:-0.2 0.2:0.1 0.44:0",
+  nod: "0:0 0.09:-0.4:out 0.2:0.42:in 0.28:0.66 0.44:0",
+  cock: "0:0 0.09:-0.4 0.16:-1.0 0.24:-0.9 0.32:-0.3 0.44:0",
+  look: "0:0 0.09:0.14 0.2:0 0.26:-0.2 0.33:0.1 0.44:0",
+  jaw: "0:0 0.09:0.9:out 0.165:1.0 0.2:0.02:in 0.44:0",
+  snout: "0:0 0.09:0.3:out 0.165:0.4 0.2:0:in 0.44:0",
+  tail: "0:0 0.09:0.3 0.22:-0.3 0.3:-0.2 0.44:0",
+  whip: "0:0 0.09:-0.25 0.24:0.4 0.44:0",
+  paws: "0:0 0.1:-0.4 0.2:0.7 0.44:0",
+};
+
+const LASH: Moves = {
+  y: "0:0 0.08:-2.8:out 0.3:-2.0 0.42:-3.0 0.68:0",
+  pitch: "0:0 0.08:-0.06 0.3:0.1 0.68:0",
+  roll: "0:0 0.12:0.12 0.3:-0.16 0.46:-0.1 0.68:0",
+  yaw: "0:0 0.07:-0.42 0.3:3.0:in 0.5:5.7:out 0.68:6.2832",
+  waist: "0:0 0.07:-0.3 0.22:0.3 0.34:-0.1 0.68:0",
+  neck: "0:0 0.12:-0.35 0.4:-0.3 0.68:0",
+  look: "0:0 0.07:0.35 0.24:0.7 0.4:0.5 0.68:0",
+  jaw: "0:0 0.12:0.35 0.3:0.75 0.45:0.3 0.68:0",
+  tail: "0:0 0.1:0.22 0.3:-0.1:in 0.4:-0.08 0.68:0",
+  whip: "0:0 0.12:0.8 0.22:0.9 0.32:-0.5:in 0.45:-0.7 0.68:0",
+  curl: "0:0 0.12:0.1 0.3:-0.06 0.68:0",
+};
+
+const SNATCH: Moves = {
+  x: "0:0 0.13:-3.4:out 0.32:2.4:in 0.42:1.2 0.6:-3.0 0.74:0.8 0.92:0",
+  y: "0:0 0.13:-2.6:out 0.32:-1.6 0.6:-3.0 0.76:0.3 0.92:0",
+  pitch: "0:0 0.13:0.12 0.32:-0.13:in 0.44:-0.08 0.6:0.15 0.92:0",
+  neck: "0:0 0.13:0.42:out 0.3:-0.36:in 0.5:-0.3 0.62:0.3 0.92:0",
+  nod: "0:0 0.13:0.3 0.3:0 0.62:0.3 0.92:0",
+  jaw: "0:0 0.12:1.0:out 0.29:1.05 0.325:0.04:in 0.92:0",
+  snout: "0:0 0.12:0.4:out 0.29:0.45 0.325:0:in 0.92:0",
+  aim: "0:0 0.12:0 0.18:1 0.6:1 0.76:0",
+  far: "0:0 0.13:0 0.32:1:in 0.36:1 0.62:0 0.92:0",
+  tail: "0:0 0.13:-0.15 0.34:0.34 0.6:-0.2 0.92:0",
+  whip: "0:0 0.13:0.2 0.34:-0.2 0.62:0.15 0.92:0",
+  paws: "0:0 0.13:0.7 0.32:-0.5 0.6:0.5 0.92:0",
+};
+
+const SPIN: Moves = {
+  y: "0:0 0.16:-2.8:out 0.3:-2.2 1.52:-2.2 1.66:-3.0 1.84:0",
+  jack: "0:0 0.12:-0.5 0.3:2.3:out 1.46:2.3 1.62:-0.5:in 1.84:0",
+  waist: "0:0 0.18:-0.75:out 0.42:0.7:in 1.46:11.866:even 1.66:12.866:out 1.84:12.566",
+  neck: "0:0 0.18:0.1 0.36:-0.62 1.45:-0.62 1.7:0.2 1.84:0",
+  nape: "0:0 0.36:0.1 1.45:0.1 1.84:0",
+  jaw: "0:0 0.18:0.2 0.4:0.8 1.4:0.7 1.7:0.1 1.84:0",
+  tail: "0:0 0.18:0.1 0.36:-0.12 1.45:-0.1 1.66:0.25 1.84:0",
+  curl: "0:0 0.36:0.16 1.45:0.16 1.84:0",
+  paws: "0:0 0.18:0.3 0.4:1.0 1.45:0.9 1.84:0",
+  scoop: "0:0 0.4:-0.8 1.45:-0.8 1.84:0",
+};
+
+const BLAST: Moves = {
+  x: "0:0 0.12:-1.0 0.3:1.6:in 0.6:-1.4 0.76:0.6 1.28:0.8 1.36:-2.4:out 1.95:0",
+  y: "0:0 0.12:0.7:out 0.3:-5.6:in 0.4:-5.0 0.62:0.9 0.76:-2.2:in 1.28:-3.0 1.38:-5.4:out 1.62:-3.2 1.95:0",
+  pitch:
+    "0:0 0.12:0.14 0.3:-0.42:in 0.42:-0.38 0.62:0.3 0.69:0.34 0.8:0.02:in 1.28:-0.08 1.36:0.12:out 1.95:0",
+  neck: "0:0 0.12:0.25 0.3:0.1:in 0.42:0.2 0.6:0.4 0.7:0.5 0.84:-0.5 1.28:-0.6 1.95:0",
+  nod: "0:0 0.3:0.2 0.44:0 0.6:0.85 0.7:0.95 0.84:0 1.28:-0.05 1.36:0.2 1.95:0",
+  jaw: "0:0 0.12:0.5 0.3:0.05:in 0.45:0.2 0.58:1.15:out 0.72:1.2 0.84:0.12:in 1.28:0.05 1.36:0.6 1.6:0.1 1.95:0",
+  snout: "0:0 0.45:0 0.58:0.4 0.72:0.45 0.84:0 1.95:0",
+  tail: "0:0 0.26:0.3 0.5:0.8 0.57:0.9 0.66:-1.05:in 0.84:-0.62 1.0:-0.6 1.28:-0.4 1.95:0",
+  curl: "0:0 0.5:0.5 0.57:0.6 0.66:-0.3:in 0.9:0 1.95:0",
+  paws: "0:0 0.12:1.0:out 0.3:-0.6:in 0.42:-0.6 0.62:0.8 0.84:0.1 1.95:0",
+  dig: "0:0 0.12:0.5 0.3:0.9:in 0.42:0.9 0.62:0 1.95:0",
+  fins: "0:0 0.45:0 0.6:1.0:out 1.4:0.8 1.95:0",
+};
+
+const POUNCE: Moves = {
+  y: "0:0 0.09:-4.8:out 0.18:0.4:in 0.6:0 0.72:-0.4 0.77:-5.6:out 0.88:-3.4",
+  pitch: "0:0 0.09:-0.16 0.2:0.34 0.44:0.08 0.7:-0.1 0.77:-0.2:out 0.88:-0.1",
+  neck: "0:0 0.09:0.2 0.24:-0.35 0.6:-0.3 0.77:-0.5 0.88:-0.2",
+  jaw: "0:0 0.09:0.05 0.3:0.8 0.68:0.9 0.77:0.1:in 0.88:0.25",
+  snout: "0:0 0.3:0.3 0.68:0.35 0.77:0:in",
+  tail: "0:0 0.09:0.2 0.24:-0.35 0.5:0.1 0.66:0.3 0.76:-0.3:in 0.88:-0.1",
+  curl: "0:0 0.24:-0.15 0.6:0.15 0.78:-0.25 0.88:0",
+  paws: "0:0 0.2:0.9 0.7:1.1 0.78:-0.6 0.88:0",
+};
+
+const TUMBLE: Moves = {
+  loose: "0:0 0.08:1 9:1",
+  y: "0:0 0.12:1.5 9:1.5",
+  jaw: "0:0 0.06:0.9:out 9:0.7",
+  neck: "0:0 0.08:0.5:out 0.4:-0.3 9:-0.3",
+  tail: "0:0 0.1:-0.7:out 0.45:0.5 9:0.5",
+  curl: "0:0 0.12:-0.6 0.5:0.6 9:0.6",
+  paws: "0:0 0.1:1.2 9:1.2",
+};
+
+const FLOORED: Moves = {
+  loose: "0:1 0.34:1 0.5:0 9:0",
+  x: "0:0 0.4:0 0.75:0",
+  y: "0:-6.4 0.06:-8.6:in 0.13:-7.6:out 0.2:-8.5:in 0.36:-8.2 0.52:-6.0 0.75:-1.0 0.9:0",
+  roll: "0:0.7 0.08:1.12:in 0.16:1.0 0.34:1.08 0.54:0.4 0.72:-0.08 0.9:0",
+  pitch: "0:0.1 0.12:-0.06 0.5:0.12 0.75:-0.08 0.9:0",
+  neck: "0:-0.2 0.1:-0.7 0.34:-0.5 0.6:0.3 0.9:0",
+  nod: "0:0 0.12:-0.5 0.4:0.2 0.9:0",
+  jaw: "0:0.6 0.09:0.1:in 0.2:0.5 0.4:0.15 0.62:0.7 0.9:0",
+  tail: "0:0.3 0.12:-0.4:in 0.4:0.1 0.62:0.35 0.9:0",
+  paws: "0:1 0.12:0.2 0.42:0.9 0.9:0",
+};
+
+const RUIN: Moves = {
+  y: "0:0 0.12:0.7 0.3:-1.6 0.44:-1.2 0.92:-9.0:in 1.04:-8.3:out 1.18:-9.0:in 2.4:-9.5",
+  x: "0:0 0.12:-1.2 0.92:1.4 2.4:1.6",
+  pitch: "0:0 0.12:0.2:out 0.4:0.06 0.92:-0.16:in 1.06:-0.1 2.4:-0.18",
+  roll: "0:0 0.4:0.1 0.92:-0.06 1.5:-0.14 2.4:-0.17",
+  bow: "0:0 0.6:0.05 0.96:-0.2:in 2.4:-0.24",
+  neck: "0:0 0.14:0.6:out 0.5:0.35 1.12:-1.06:in 1.24:-0.96:out 1.38:-1.08:in 2.4:-1.12",
+  nape: "0:0 0.5:0.1 1.12:0.5:in 2.4:0.42",
+  nod: "0:0 0.14:0.9:out 0.6:0.5 1.12:-0.06:in 2.4:-0.04",
+  cock: "0:0 0.5:0.2 1.12:0.1 1.6:0.24 2.4:0.26",
+  jaw: "0:0 0.14:1.1:out 0.6:0.8 1.1:0.55 1.17:0.05:in 1.3:0.5:out 1.44:0.04:in 1.54:0.2:out 1.66:0.04:in 3:0.04",
+  tail: "0:0 0.14:0.6:out 0.5:0.4 1.0:-0.5:in 1.1:-0.42 2.4:-0.5",
+  curl: "0:0 0.3:0.3 1.05:-0.2:in 2.4:-0.2",
+  paws: "0:0 0.2:1.3 0.9:-0.2 2.4:-0.7",
+  fins: "0:0 0.9:-1.2 2.4:-1.6",
+};
+
+const scored = (moves: Moves) =>
+  new Map(Object.entries(moves).map(([name, text]) => [name as keyof Posture, score(text)]));
+
+const DEEDS = {
+  attack0: scored(CRUSH),
+  attack1: scored(RIP),
+  attack2: scored(LASH),
+  a: scored(SNATCH),
+  b: scored(SPIN),
+  ult: scored(BLAST),
+  leap: scored(POUNCE),
+  flung: scored(TUMBLE),
+  down: scored(FLOORED),
+  dead: scored(RUIN),
+};
+type Deed = keyof typeof DEEDS;
+type Scene = Deed | "calm" | "held" | "stun";
+
+const LEGS = (["R", "L"] as const).map((side): Limb & { side: string } => ({
+  side,
+  upper: "thigh" + side,
+  lower: "shin" + side,
+  end: "hock" + side,
+  bend: new Vector3(1, 0, 0),
+}));
+const AHEAD = new Vector3(1, 0, 0);
+const HEEL = -2.6;
+const TOE = 4.4;
+const PIN = 1.8;
+const SHANK = 3.58;
+const SHANK_REST = 2.2669;
+const PITCH = 0.585;
+const ROUND = 0.931;
+const MOUTH = 7.6;
+const STACKS = [
+  [-3.6, 5.1, 0.75],
+  [-2.6, 5.7, 0.75],
+  [-1.3, 5.5, 0.75],
+] as const;
+const TAIL_LAG = [0.42, 0.34, 0.3] as const;
+const RAMS = [
+  ["quadR", "quadRodR"],
+  ["quadL", "quadRodL"],
+  ["hamR", "hamRodR"],
+  ["hamL", "hamRodL"],
+  ["calfR", "calfRodR"],
+  ["calfL", "calfRodL"],
+  ["bite", "biteRod"],
+  ["throat", "throatRod"],
+] as const;
+const WHIMS = [
+  [0, 0, 0],
+  [0.7, 0.5, -0.5],
+  [-0.35, -0.4, 0.7],
+  [0.35, -0.7, 0.3],
+  [0.1, 0.6, -0.8],
+] as const;
+
+interface Paw {
+  bones: readonly [string, string, string];
+  sway: string;
+  goal: readonly [number, number, number];
+  swing: Swing;
+  wait: number;
+}
+
+const bent = new Euler();
+const spun = new Quaternion();
+
+class Kaitai implements Motion {
+  readonly #rig: Rig;
+  readonly #effects: Effects;
+  readonly #stride = new Stride(
+    [
+      { name: "R", x: 1.1, z: 4.5 },
+      { name: "L", x: 1.1, z: -4.5 },
+    ],
+    {
+      long: (speed) => 9 + speed * 0.8,
+      duty: (speed) => clamp(0.68 - speed * 0.0076, 0.34, 0.66),
+      lift: 4.4,
+      wake: 7,
+      tuck: 0.72,
+      trail: 1.7,
+      leash: 9.8,
+    },
+  );
+  readonly #rams: readonly Piston[];
+  readonly #ball = new Pendulum();
+  readonly #ease = new Settle<Posture>(0.045, ["yaw", "waist"]);
+  readonly #sink = new Spring(95, 0.42);
+  readonly #rock = new Swing(75, 0.3);
+  readonly #snap = new Swing(130, 0.3);
+  readonly #lag = new Spring(16, 1);
+  readonly #lean = new Spring(60, 0.6);
+  readonly #proud = new Spring(22, 0.7);
+  readonly #run = new Spring(70, 1);
+  readonly #gaze = new Swing(240, 0.75);
+  readonly #sides = [new Spring(60, 0.3), new Spring(46, 0.26), new Spring(38, 0.22)];
+  readonly #ups = [new Spring(70, 0.32), new Spring(54, 0.28), new Spring(44, 0.24)];
+  readonly #belts = new Map([
+    ["R", 0],
+    ["L", 0],
+  ]);
+  readonly #paws: readonly Paw[];
+  readonly #look = new Vector3();
+  readonly #near = new Vector3();
+  #secs = 0;
+  #scene: Scene = "calm";
+  #at = 0;
+  #was = -1;
+  #face: number | undefined;
+  #turn = 0;
+  #scan = 0;
+  #leak = 3;
+  #slack = 0;
+  #smoke = 0;
+  #roll = 11;
+  #tumble = 0;
+  #aloft = false;
+
+  constructor(rig: Rig, effects: Effects) {
+    this.#rig = rig;
+    this.#effects = effects;
+    this.#rams = RAMS.map(([barrel, rod]) => new Piston(rig, barrel, rod));
+    this.#paws = ["R", "L"].map((side) => ({
+      bones: ["arm" + side, "stick" + side, "bucket" + side],
+      sway: side,
+      goal: WHIMS[0],
+      swing: new Swing(52, 0.42),
+      wait: 1,
+    }));
+  }
+
+  reset(): void {
+    this.#stride.reset();
+    this.#ball.reset();
+    this.#ease.reset();
+    this.#face = undefined;
+    this.#scene = "calm";
+  }
+
+  flinch(face: number, power: number): void {
+    const way = wrapTurn(face - (this.#face ?? face));
+    const push = clamp(power / 70, 0.25, 2.2);
+    const [ahead, side] = [Math.cos(way), Math.sin(way)];
+    this.#rock.kick(ahead * push * -1.5, side * push * 0.9, side * push * 1.5);
+    this.#snap.kick(ahead * push * 5, side * push * 6, side * push * 4);
+    this.#sink.kick(-push * 9);
+    this.#ups.forEach((spring, i) => {
+      spring.kick(push * (1.6 + i));
+    });
+    this.#sides.forEach((spring, i) => {
+      spring.kick(-side * push * (1.4 + i));
+    });
+    this.#slack = Math.max(this.#slack, 0.5 * push);
+  }
+
+  pose(stance: Stance, secs: number): void {
+    this.#secs += secs;
+    this.#enter(stance, secs);
+    const speed = Math.hypot(stance.vx, stance.vz) / stance.size;
+    this.#turned(stance, secs);
+    const steps = this.#stepped(stance, secs);
+    const posture = this.#posture(stance, speed, secs);
+    this.#body(posture, secs);
+    this.#neck(stance, posture);
+    this.#tail(stance, posture, secs);
+    this.#hands(posture, secs);
+    this.#legs(stance, posture, steps, secs);
+    for (const ram of this.#rams) ram.aim();
+    this.#hang(stance, secs);
+    this.#cloth(speed);
+    this.#breathes(stance, speed, secs);
+    this.#deeds(stance);
+    this.#lamps(stance);
+    this.#was = this.#at;
+  }
+
+  #dice(): number {
+    this.#roll = (Math.imul(this.#roll, 1664525) + 1013904223) | 0;
+    return (this.#roll >>> 8) / 16777216;
+  }
+
+  #sceneOf({ act, step, marks, fallen, out }: Stance): Scene {
+    if (out > 0 || fallen > 0) return "dead";
+    if (marks & MARK.flung) return "flung";
+    if (marks & MARK.down) return "down";
+    if (marks & MARK.held) return "held";
+    if (marks & MARK.stun) return "stun";
+    if (act === "none") return "calm";
+    return act === "attack" ? (["attack0", "attack1", "attack2"] as const)[step % 3]! : act;
+  }
+
+  #enter(stance: Stance, secs: number): void {
+    const scene = this.#sceneOf(stance);
+    const timed = scene === "flung" || scene === "down" || scene === "held" || scene === "stun";
+    if (scene !== this.#scene) {
+      this.#scene = scene;
+      this.#was = -1;
+      this.#at = 0;
+    } else if (timed || scene === "calm") this.#at += secs;
+    if (scene === "dead") this.#at = stance.fallen;
+    else if (!timed && scene !== "calm") this.#at = stance.since;
+  }
+
+  #hits(at: number): boolean {
+    return this.#was < at && this.#at >= at;
+  }
+
+  #turned({ face }: Stance, secs: number): void {
+    const gone = wrapTurn(face - (this.#face ?? face));
+    this.#face = face;
+    if (secs > 0) this.#turn = chase(this.#turn, gone / secs, 14, secs);
+  }
+
+  #stepped(stance: Stance, secs: number): readonly Step[] {
+    const { size, lift } = stance;
+    const flying = lift > 0.5 || this.#scene === "flung" || this.#scene === "down";
+    const yaw = this.#scene === "attack2" ? track(this.#at, DEEDS.attack2.get("yaw")!) : 0;
+    const walker = { ...stance, face: stance.face + yaw };
+    if (flying) {
+      this.#aloft = true;
+      return this.#stride.steps;
+    }
+    if (this.#aloft) {
+      this.#aloft = false;
+      this.#stride.stand(walker, size);
+      this.#sink.kick(-26);
+    } else this.#stride.step(walker, size, secs);
+    for (const step of this.#stride.steps) if (step.struck) this.#trod(stance, step);
+    return this.#stride.steps;
+  }
+
+  #trod(stance: Stance, { at }: Step): void {
+    const { size, vx, vz } = stance;
+    const speed = Math.hypot(vx, vz) / size;
+    const heavy = clamp(0.45 + speed / 60, 0.45, 1.3) * size;
+    this.#sink.kick(-4.5 * heavy);
+    this.#ups.forEach((spring, i) => {
+      spring.kick(-0.28 * heavy * (1 + i * 0.4));
+    });
+    this.#effects.puff({
+      x: at.x,
+      y: 0.6,
+      z: at.z,
+      size: 6.5 * heavy,
+      driftX: -vx * 0.12,
+      driftY: 1.5,
+      driftZ: -vz * 0.12,
+      secs: 1.3,
+      tone: "earth",
+    });
+    this.#effects.thud(at.x, at.z, heavy);
+    if (speed > 30) this.#effects.scar({ x: at.x, z: at.z, size: 5.5 * size, kind: "crack" });
+  }
+
+  #posture(stance: Stance, speed: number, secs: number): Posture {
+    const { full, vx, vz, face } = stance;
+    const scene = this.#scene;
+    const pose: Posture = { ...CALM };
+    const run = this.#run.to(clamp(speed / 40, 0, 1.15), secs);
+    const proud = this.#proud.to(full >= 0.75 ? 1 : 0, secs);
+    const weak = clamp((0.5 - full) * 2.4, 0, 1);
+    const breath = Math.sin(this.#secs * 2.1);
+    const { phase } = this.#stride;
+    const duty = clamp(0.68 - speed * 0.0076, 0.34, 0.66);
+    const once = (phase - duty / 2) * TAU;
+    const going = Math.min(1, run * 1.2);
+    pose.y = -0.5 + breath * 0.14 + proud * 0.7 - weak * 1.5;
+    pose.y += going * (-1.0 - 0.8 * Math.cos(once * 2));
+    pose.z = going * 0.75 * Math.cos(once);
+    pose.pitch = -0.1 * run + going * 0.025 * Math.cos(once * 2 + 0.7);
+    pose.roll = going * -0.035 * Math.cos(once);
+    pose.yaw = going * -0.12 * Math.cos(phase * TAU);
+    pose.tilt = going * 0.075 * Math.cos(once);
+    pose.waist = going * 0.17 * Math.cos(phase * TAU);
+    pose.bow = proud * 0.1 - weak * 0.08 + breath * 0.01;
+    pose.neck = proud * 0.2 - weak * 0.3 - run * 0.14;
+    pose.neck += going * 0.11 * Math.sin(once * 2 + 0.4) + breath * 0.012;
+    pose.nape = -proud * 0.06;
+    pose.nod = proud * 0.06 - weak * 0.12;
+    pose.tail = proud * 0.16 - weak * 0.14 + going * 0.06 * Math.cos(once * 2 + 1.6);
+    pose.curl = proud * 0.1 + going * 0.06 * Math.cos(once * 2 + 0.5);
+    pose.whip =
+      going * 0.3 * Math.sin(phase * TAU + 0.5) + (1 - going) * 0.12 * Math.sin(this.#secs * 0.9);
+    pose.jaw = 0.05 + run * 0.14 + proud * (0.1 + 0.05 * breath);
+    pose.snout = proud * 0.05;
+    pose.paws = run * 0.45 + going * 0.12 * Math.sin(once * 2);
+    pose.fins = proud;
+    const ahead = (vx * Math.cos(face) + vz * Math.sin(face)) / stance.size;
+    const rush = clamp(ahead - this.#lag.to(ahead, secs), -40, 40);
+    const lean = this.#lean.to(rush, secs);
+    pose.pitch += clamp(lean * -0.0085, -0.24, 0.2);
+    pose.y -= Math.abs(lean) * 0.045;
+    pose.x += clamp(lean * -0.07, -1.8, 1.8);
+    pose.roll += clamp(this.#turn * speed * 0.0021, -0.3, 0.3);
+    this.#scans(stance, pose, 1 - Math.min(1, run * 0.6), secs);
+    this.#leaks(pose, secs);
+    if (scene === "stun") this.#dazed(pose);
+    else if (scene === "held") this.#struggles(pose);
+    else if (scene !== "calm") this.#acts(pose, DEEDS[scene]);
+    return this.#ease.into(pose, scene, secs);
+  }
+
+  #acts(pose: Posture, moves: ReadonlyMap<keyof Posture, readonly Key[]>): void {
+    const dead = this.#scene === "dead" || this.#scene === "down" || this.#scene === "flung";
+    const calm = dead ? 1 - ease(this.#at * 5) : 1 - 0.35 * ease(this.#at * 8);
+    for (const name in pose) {
+      const key = name as keyof Posture;
+      const keys = moves.get(key);
+      if (dead || key === "neck" || key === "nod" || key === "whip") pose[key] *= calm;
+      if (keys) pose[key] += track(this.#at, keys);
+    }
+  }
+
+  #dazed(pose: Posture): void {
+    const at = this.#at;
+    const dip = ease(at * 9) * (1 - ease((at - 0.3) * 4));
+    pose.neck -= dip * 0.45;
+    pose.nod -= dip * 0.35;
+    pose.look += dip * 0.5 * Math.sin(at * 15);
+    pose.cock += dip * 0.4 * Math.cos(at * 13);
+    pose.roll += dip * 0.09 * Math.sin(at * 11);
+    pose.y -= dip * 1.6;
+    pose.jaw += dip * 0.4;
+    pose.tail -= dip * 0.35;
+  }
+
+  #struggles(pose: Posture): void {
+    const at = this.#secs;
+    pose.pitch += 0.25 + 0.1 * Math.sin(at * 17);
+    pose.roll += 0.16 * Math.sin(at * 13);
+    pose.neck += 0.3 * Math.sin(at * 11);
+    pose.look += 0.5 * Math.sin(at * 9);
+    pose.jaw += 0.45 + 0.4 * Math.sin(at * 19);
+    pose.whip += 0.9 * Math.sin(at * 10);
+    pose.tail += 0.4;
+    pose.paws += 0.8 * Math.sin(at * 21);
+    pose.y += 1.2;
+  }
+
+  #scans(stance: Stance, pose: Posture, free: number, secs: number): void {
+    this.#scan -= secs;
+    const { prey } = stance;
+    if (this.#scan <= 0) {
+      this.#scan = 0.5 + this.#dice() * 1.5;
+      this.#look.set(
+        (this.#dice() - 0.5) * 1.1,
+        (this.#dice() - 0.45) * 0.36,
+        (this.#dice() - 0.5) * 0.5,
+      );
+    }
+    const goal = this.#near.copy(this.#look).multiplyScalar(free);
+    if (prey) {
+      const at = inward(stance, prey, new Vector3());
+      goal.x = clamp(Math.atan2(at.z, Math.max(4, at.x)), -0.7, 0.7) * 0.8;
+      goal.y = clamp((at.y - 17) / Math.max(14, Math.hypot(at.x, at.z)), -0.3, 0.3);
+      goal.z *= 0.4;
+    }
+    const { x, y, z } = this.#gaze.to(goal.x, goal.y, goal.z, secs);
+    pose.look += x;
+    pose.nod += y;
+    pose.cock += z;
+  }
+
+  #leaks(pose: Posture, secs: number): void {
+    this.#leak -= secs;
+    if (this.#leak < 0) {
+      this.#slack += secs * 0.26;
+      if (this.#leak < -0.9) {
+        this.#leak = 2.5 + this.#dice() * 4;
+        this.#snap.kick(0.8, 0, 0);
+        this.#slack = 0;
+      }
+    } else this.#slack = chase(this.#slack, 0, 9, secs);
+    pose.jaw += this.#slack;
+  }
+
+  #bend(name: string, pitch: number, yaw: number, roll: number): void {
+    this.#rig.bones[name]!.quaternion.setFromEuler(bent.set(roll, -yaw, pitch, "YZX"));
+  }
+
+  #body(pose: Posture, secs: number): void {
+    const { bones } = this.#rig;
+    const rock = this.#rock.to(0, 0, 0, secs);
+    const sink = clamp(this.#sink.to(0, secs), -5, 3);
+    const shiver = Math.sin(this.#secs * 71) * 0.02 + Math.sin(this.#secs * 53) * 0.014;
+    if (this.#scene === "flung") this.#tumble += secs * 5.2;
+    else this.#tumble = this.#scene === "down" ? this.#tumble : 0;
+    const flip = this.#scene === "flung" ? this.#tumble : 0;
+    bones.hips!.position.x += pose.x;
+    bones.hips!.position.y += pose.y + sink;
+    bones.hips!.position.z += pose.z;
+    this.#bend(
+      "hips",
+      pose.pitch + rock.x * 0.6 - Math.sin(flip) * 0.55,
+      pose.yaw + rock.y,
+      pose.roll + rock.z + Math.sin(flip * 0.8) * 0.5,
+    );
+    bones.torso!.position.y += pose.jack + shiver;
+    this.#bend(
+      "torso",
+      pose.bow + rock.x * 0.4,
+      pose.waist + rock.y * 0.5,
+      pose.tilt + rock.z * 0.5,
+    );
+    for (const [name, share] of [
+      ["finA", 0.3],
+      ["finB", 0.36],
+      ["finC", 0.4],
+      ["finD", 0.44],
+    ] as const)
+      bones[name]!.rotation.z = -share * pose.fins + shiver * 0.6 * pose.fins;
+  }
+
+  #neck(stance: Stance, pose: Posture): void {
+    const { bones } = this.#rig;
+    const snap = this.#snap.value;
+    const steady = this.#scene === "attack2" || this.#scene === "b" ? 0 : 1;
+    const look = pose.look - steady * wrapTurn(pose.yaw + pose.waist) * 0.8;
+    this.#bend("neck", pose.neck + snap.x * 0.02, look * 0.34, pose.cock * 0.12);
+    this.#bend("nape", pose.nape, look * 0.26, pose.cock * 0.2);
+    const held = pose.pitch + pose.bow + pose.neck + pose.nape;
+    const nod = pose.nod - held * 0.9 + snap.x * 0.04;
+    this.#bend(
+      "head",
+      nod,
+      look * 0.4 + snap.y * 0.03,
+      pose.cock * 0.68 - pose.roll * 0.8 - pose.tilt * 0.8,
+    );
+    bones.upper!.rotation.z = pose.snout;
+    bones.jaw!.rotation.z = -clamp(pose.jaw + Math.abs(snap.x) * 0.02, 0, 1.25);
+    if (pose.aim > 0) this.#extends(stance, pose);
+  }
+
+  #extends(stance: Stance, pose: Posture): void {
+    const rig = this.#rig;
+    const { bones } = rig;
+    const from = rig.place("nape").at;
+    const goal = new Vector3(78 / stance.size, 14, 0);
+    if (stance.prey) inward(stance, stance.prey, goal);
+    const way = goal.sub(from);
+    const need = Math.max(0, way.length() - MOUTH - 4);
+    const live = this.#at > 0.32 && stance.prey ? Math.max(need, 0) : need * pose.far;
+    const far = stance.prey ? Math.min(live, 70) : need * pose.far;
+    const turn = new Quaternion().setFromUnitVectors(AHEAD, way.normalize());
+    const { turn: held } = rig.place("nape");
+    level(rig, "nape", held.slerp(turn, pose.aim));
+    const each = (far * pose.aim) / 4;
+    const long = Math.max(1, (each + 0.6) / 3.0);
+    bones.reach1!.position.x += each;
+    bones.reach1!.scale.x = long;
+    for (const name of ["reach2", "reach3", "reach4"]) bones[name]!.position.x += each / long;
+    bones.head!.scale.x = 1 / long;
+    this.#bend("head", pose.nod * (1 - pose.aim), 0, pose.cock);
+  }
+
+  #tail(_: Stance, pose: Posture, secs: number): void {
+    const { bones } = this.#rig;
+    const spin = this.#scene === "b" ? 0.5 : 1;
+    const gone = this.#turn * secs * spin;
+    const yaw = this.#scene === "b" ? 0.2 : 0;
+    ["tail1", "tail2", "tail3"].forEach((name, i) => {
+      const side = this.#sides[i]!;
+      side.value = clamp(side.value + gone * TAIL_LAG[i]!, -0.85, 0.85);
+      side.to(pose.whip * (0.3 + i * 0.05) + yaw, secs);
+      const up = this.#ups[i]!.to(pose.tail * (0.46 - i * 0.08) + pose.curl * i * 0.42, secs);
+      bones[name]!.quaternion.setFromEuler(bent.set(0, side.value, -up, "YZX"));
+    });
+  }
+
+  #hands(pose: Posture, secs: number): void {
+    const { bones } = this.#rig;
+    const busy = this.#scene !== "calm";
+    this.#paws.forEach((paw, i) => {
+      paw.wait -= secs;
+      if (paw.wait <= 0) {
+        paw.wait = 0.4 + this.#dice() * 2.2;
+        paw.goal = WHIMS[Math.floor(this.#dice() * WHIMS.length)]!;
+      }
+      const free = busy ? 0.15 : 1;
+      const [raise, stick, scoop] = paw.goal;
+      const [arm, fore, hand] = paw.bones;
+      const { x, y, z } = paw.swing.to(
+        raise * free + pose.paws * (0.8 + i * 0.12),
+        stick * free + pose.dig,
+        scoop * free + pose.scoop,
+        secs,
+      );
+      const away = (i ? -1 : 1) * (0.12 + 0.18 * Math.sin(this.#secs * (1.3 + i * 0.4)) * free);
+      this.#bend(arm, x * 0.75, away, 0);
+      bones[fore]!.rotation.z = y * 0.8;
+      bones[hand]!.rotation.z = z * 0.9;
+    });
+  }
+
+  #legs(stance: Stance, pose: Posture, steps: readonly Step[], secs: number): void {
+    const { size, face, lift } = stance;
+    const scene = this.#scene;
+    const low = Math.max(0, -this.#rig.bones.hips!.position.y + 12.6);
+    LEGS.forEach((limb, i) => {
+      const step = steps[i]!;
+      const at = inward(stance, step.at, this.#near);
+      let yaw = wrapTurn(step.face - face);
+      let heel = 0;
+      let fold = SHANK_REST + low * 0.05;
+      if (step.swing > 0) {
+        heel = track(step.swing, [
+          [0, 0.7],
+          [0.3, 1.25],
+          [0.72, 0.1],
+          [0.9, -0.22],
+          [1, 0],
+        ]);
+        fold = track(step.swing, [
+          [0, 1.4],
+          [0.32, 0.85],
+          [0.75, 1.9],
+          [1, 2.2],
+        ]);
+      } else if (this.#stride.going) {
+        const push = ease((step.stay - 0.5) * 2);
+        heel = push * 0.7;
+        fold = mix(2.2, 1.4, ease((step.stay - 0.25) * 1.33));
+      }
+      if (lift > 0.5 || scene === "flung" || scene === "down" || pose.loose > 0) {
+        const air = this.#aerial(scene, i);
+        const loose = scene === "leap" ? 1 : pose.loose;
+        at.lerp(air.at, scene === "leap" ? 1 : loose);
+        yaw *= 1 - loose;
+        heel = mix(heel, air.heel, loose);
+        fold = mix(fold, air.fold, loose);
+      } else if (scene === "attack2" && i === 0) {
+        const up = track(this.#at, [
+          [0, 0],
+          [0.1, 3.4],
+          [0.34, 3.0],
+          [0.46, 0, "in"],
+        ]);
+        at.y = Math.max(at.y, up);
+        heel = up * 0.12;
+      }
+      this.#leg(limb, i, at, yaw, heel, fold, pose);
+      this.#belt(limb.side, step, stance, secs);
+    });
+    if (scene === "attack2" && this.#hits(0.46)) this.#stamps(stance, steps[0]!.at, 8 * size);
+  }
+
+  #aerial(scene: Scene, i: number): { at: Vector3; heel: number; fold: number } {
+    const side = i ? -1 : 1;
+    const t = this.#at - i * 0.035;
+    if (scene === "leap") {
+      const x = track(t, [
+        [0.08, -4.5],
+        [0.3, -2.5],
+        [0.52, 5.5],
+        [0.72, 4.2 - i * 2.4],
+      ]);
+      const y = track(t, [
+        [0.08, -1.0],
+        [0.28, 5.0],
+        [0.54, 4.2],
+        [0.72, 0],
+      ]);
+      return {
+        at: new Vector3(x, y, side * 4.2),
+        heel: track(t, [
+          [0.08, 1.1],
+          [0.3, 1.0],
+          [0.56, -0.35],
+          [0.72, -0.1],
+        ]),
+        fold: track(t, [
+          [0.08, 1.2],
+          [0.3, 1.0],
+          [0.56, 2.1],
+          [0.72, 2.25],
+        ]),
+      };
+    }
+    const kick = Math.sin(this.#secs * 9 + i * 2.4);
+    const away = this.#scene === "down" ? 1 : 0;
+    return {
+      at: new Vector3(
+        3.5 + kick * 3 - i * 4,
+        5.5 - away * 1.5 + side * away * 2.5 + kick * 1.6,
+        side * (5 + away * 2),
+      ),
+      heel: 0.5 + kick * 0.3,
+      fold: 1.6,
+    };
+  }
+
+  #leg(
+    limb: Limb & { side: string },
+    i: number,
+    at: Vector3,
+    yaw: number,
+    heel: number,
+    fold: number,
+    pose: Posture,
+  ): void {
+    const rig = this.#rig;
+    const pivot = heel >= 0 ? TOE : HEEL;
+    const [c, s] = [Math.cos(heel), Math.sin(heel)];
+    const [ahead, up] = [pivot - pivot * c + PIN * s, pivot * s + PIN * c];
+    const hockX = ahead + SHANK * Math.cos(fold);
+    const hockY = up + SHANK * Math.sin(fold);
+    const [cy, sy] = [Math.cos(yaw), Math.sin(yaw)];
+    const goal = new Vector3(at.x + hockX * cy, at.y + hockY, at.z + hockX * sy);
+    const out = (i ? -1 : 1) * (0.12 + pose.loose * 0.2 + Math.max(0, -pose.y - 5) * 0.09);
+    const side = new Vector3(Math.cos(yaw * 0.5 + out), 0.12, Math.sin(yaw * 0.5 + out));
+    reach(rig, limb, goal, side);
+    level(rig, limb.end, spun.setFromEuler(bent.set(0, -yaw, fold - SHANK_REST, "YZX")).clone());
+    level(rig, "foot" + limb.side, spun.setFromEuler(bent.set(0, -yaw, -heel, "YZX")).clone());
+  }
+
+  #belt(side: string, step: Step, stance: Stance, secs: number): void {
+    const { bones } = this.#rig;
+    const digs = this.#stride.going && step.swing <= 0 ? 7 + ease(step.stay * 2 - 1) * 16 : 0;
+    const spins = step.swing > 0 ? 18 * (1 - step.swing) : 0;
+    const gone = (this.#belts.get(side) ?? 0) + step.slid + (digs + spins) * secs;
+    this.#belts.set(side, gone);
+    const along = gone - Math.floor(gone / PITCH) * PITCH;
+    bones["over" + side]!.position.x += along;
+    bones["under" + side]!.position.x -= along;
+    bones["fore" + side]!.rotation.z = -along / ROUND;
+    bones["hind" + side]!.rotation.z = -along / ROUND;
+    const quick = Math.abs(step.slid) / Math.max(secs, 1 / 240);
+    if (quick < 9 || step.swing > 0 || this.#dice() > secs * 22) return;
+    const back = -Math.sign(step.slid) * 3 * stance.size;
+    this.#effects.puff({
+      x: step.at.x + Math.cos(step.face) * back,
+      y: 0.5,
+      z: step.at.z + Math.sin(step.face) * back,
+      size: 5 * stance.size,
+      driftX: Math.cos(step.face) * back * 2,
+      driftZ: Math.sin(step.face) * back * 2,
+      secs: 1.2,
+      tone: "earth",
+    });
+    this.#effects.scar({
+      x: step.at.x,
+      z: step.at.z,
+      size: 4 * stance.size,
+      face: step.face,
+      kind: "drag",
+    });
+  }
+
+  #stamps({ size }: Stance, at: Vector3, wide: number): void {
+    this.#effects.puff({ x: at.x, y: 1, z: at.z, size: wide, secs: 1.6, tone: "earth" });
+    this.#effects.scar({ x: at.x, z: at.z, size: wide, kind: "crack" });
+    this.#effects.thud(at.x, at.z, 2.4 * size);
+    this.#sink.kick(-14);
+  }
+
+  #hang(stance: Stance, secs: number): void {
+    const { bones, object } = this.#rig;
+    const { size } = stance;
+    const hook = bones.chain!.getWorldPosition(new Vector3());
+    const long = 4.5 * size;
+    const at = this.#ball.step(hook, { long, round: 1.7 * size, pull: 170, drag: 1.7 }, secs);
+    const way = new Vector3().subVectors(at, hook);
+    const far = Math.max(way.length(), 0.5);
+    way.applyQuaternion(object.quaternion.clone().invert()).normalize();
+    const turn = new Quaternion().setFromUnitVectors(new Vector3(0, -1, 0), way);
+    level(this.#rig, "chain", turn);
+    bones.chain!.scale.y = clamp(far / long, 0.4, 1.05);
+    bones.ball!.scale.y = 1 / bones.chain!.scale.y;
+    if (this.#scene === "attack2" && this.#at > 0.12 && this.#at < 0.46)
+      this.#effects.trail(this.#ball, at, 3.2 * size, "dust");
+    if (this.#scene === "b" && this.#at > 0.3 && this.#at < 1.5)
+      this.#effects.trail(this.#ball, at, 3 * size, "dust");
+  }
+
+  #cloth(speed: number): void {
+    const { bones } = this.#rig;
+    const wind = clamp(0.12 + speed * 0.012, 0, 0.7);
+    ["sheetA", "sheetB", "sheetC"].forEach((name, i) => {
+      const wave = Math.sin(this.#secs * (5 + speed * 0.12) - i * 1.1) * (0.12 + wind * 0.3);
+      bones[name]!.rotation.set(-(wind * (0.35 + i * 0.12) + wave), 0, wave * 0.1);
+    });
+  }
+
+  #breathes(stance: Stance, speed: number, secs: number): void {
+    const roars =
+      (this.#scene === "ult" && this.#at > 0.5 && this.#at < 0.8) ||
+      (this.#scene === "b" && this.#at > 0.2 && this.#at < 0.5);
+    if (this.#scene === "dead" && this.#at > 1) return;
+    const every = roars ? 0.05 : speed > 20 ? 0.17 : this.#proud.value > 0.5 ? 0.3 : 0.9;
+    this.#smoke -= secs;
+    if (this.#smoke > 0) return;
+    this.#smoke = every;
+    const [x, y, z] = STACKS[Math.floor(this.#dice() * 3)]!;
+    const at = this.#rig.bones.torso!.localToWorld(new Vector3(x, y, z));
+    const big = roars ? 6 : speed > 20 ? 3 : 2;
+    this.#effects.puff({
+      x: at.x,
+      y: at.y,
+      z: at.z,
+      size: big * stance.size,
+      driftX: stance.vx * 0.25,
+      driftY: roars ? 26 : 11,
+      driftZ: stance.vz * 0.25,
+      secs: roars ? 1.7 : 1.1,
+      tone: "smoke",
+    });
+  }
+
+  #deeds(stance: Stance): void {
+    const { size } = stance;
+    const spot = (name: string) => this.#rig.spot(name, new Vector3());
+    if (this.#scene === "attack0" || this.#scene === "attack1") {
+      if (this.#hits(0.2)) this.#clanks(spot("jaw"), 9);
+    } else if (this.#scene === "a") {
+      if (this.#hits(0.32)) this.#clanks(spot("jaw"), 22);
+    } else if (this.#scene === "ult") {
+      if (this.#hits(0.3))
+        for (const name of ["fistR", "fistL"]) this.#stamps(stance, spot(name), 7 * size);
+      if (this.#hits(0.77)) this.#stamps(stance, spot("tail"), 11 * size);
+      if (this.#hits(1.32))
+        for (const { at } of this.#stride.steps) this.#stamps(stance, at, 9 * size);
+    } else if (this.#scene === "down") {
+      if (this.#hits(0.07)) this.#stamps(stance, spot("chest"), 13 * size);
+    } else if (this.#scene === "dead") {
+      if (this.#hits(0.92)) this.#stamps(stance, spot("chest"), 18 * size);
+      if (this.#hits(1.16)) this.#stamps(stance, spot("jaw"), 11 * size);
+    }
+  }
+
+  #clanks({ x, y, z }: Vector3, count: number): void {
+    this.#effects.sparks({ x, y, z, dirY: 0.5, spread: 1.3, speed: 34, count, size: 1 });
+  }
+
+  #lamps({ fallen }: Stance): void {
+    const { bright } = this.#rig.coat;
+    if (this.#scene === "dead") {
+      const flicker = Math.sin(fallen * 61) + Math.sin(fallen * 37) > fallen * 2.4 - 0.6 ? 1 : 0.05;
+      bright.value = fallen > 1.15 ? 0 : flicker;
+    } else if (this.#scene === "stun") bright.value = Math.sin(this.#secs * 47) > 0 ? 1 : 0.2;
+    else bright.value = 1;
+  }
+}
+
+export const kaitai: Mover = (rig, effects) => new Kaitai(rig, effects);
