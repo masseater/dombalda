@@ -42,7 +42,7 @@ const REACH = 230;
 const JUMP = 40;
 const FOOT = 9;
 const STING = { per: 170, fades: 3.2 } as const;
-const PUNCH = { hit: -1.5, full: 200, ult: 1.9 } as const;
+const PUNCH = { hit: -1.5, full: 200, ult: 1.9, dodge: 1.3 } as const;
 
 const bodiesOf = (heroes: readonly (Seen | undefined)[]) =>
   heroes.flatMap((hero) =>
@@ -141,6 +141,7 @@ export class Stage {
         this.chase.punch(PUNCH.hit * Math.min(1, cue.harm / PUNCH.full));
       if (cue.kind === "release" && cue.act === "ult" && cue.by === own)
         this.chase.punch(PUNCH.ult);
+      if (cue.kind === "dodge" && cue.by === own) this.chase.punch(PUNCH.dodge);
     }
   }
 

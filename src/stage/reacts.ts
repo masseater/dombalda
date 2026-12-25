@@ -25,6 +25,7 @@ const BLOWS = { full: 260, light: 0.6, last: 1.5 } as const;
 const STOPS = { least: 34, base: 0.05, per: 1500, most: 0.17, heavy: 1.4 } as const;
 const JOLT = { snap: 0.1, light: 0.5, heavy: 1.1 } as const;
 const GREW = { ring: 17, crack: 11, thud: 2.2 } as const;
+const DODGED = { still: 0.1, ring: 13, gust: 15, drift: 34 } as const;
 
 export class Reacts {
   readonly #with: Players;
@@ -54,6 +55,7 @@ export class Reacts {
       if (mouth && cue.lot === NOBODY) litter.eaten(cue.x, cue.z, mouth);
       crowd.fed(cue.by, cue.mass);
     } else if (cue.kind === "grow") this.#grew(cue);
+    else if (cue.kind === "dodge") this.#dodged(cue);
     else if (cue.kind === "zap") this.#zapped(cue);
     else if (cue.kind === "pop") fixtures.wreck(cue.to, cue.x, cue.z);
     else if (cue.kind === "fall") this.#fell(cue);
@@ -152,6 +154,17 @@ export class Reacts {
     effects.scar({ x, z, size: GREW.crack * size, kind: "crater" });
     effects.rubble({ ...this.#burst(x, z, 1, 16), size });
     effects.thud(x, z, GREW.thud * size);
+  }
+
+  #dodged({ by, from, x, z, face }: Told<"dodge">): void {
+    const { crowd, effects } = this.#with;
+    for (const id of [by, from]) if (id < CREW_IDS) crowd.freeze(id, DODGED.still);
+    const hero = this.#hero(by);
+    const [tall, size] = hero ? [tallOf(hero), sizeOf(hero.mass)] : [27, 1];
+    const { ring, gust, drift } = DODGED;
+    effects.shock(x, tall * 0.4, z, ring * size);
+    const [driftX, driftZ] = [Math.cos(face) * drift, Math.sin(face) * drift];
+    effects.puff({ x, y: tall * 0.25, z, size: gust * size, driftX, driftZ });
   }
 
   #zapped({ by, to, x, z }: Told<"zap">): void {
