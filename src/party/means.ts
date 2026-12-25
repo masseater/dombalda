@@ -5,7 +5,6 @@ import type { Kept, Means } from "./party.ts";
 
 const TOKEN = "dombalda.token";
 const KEPT = "dombalda.kept";
-const BEAT = 100;
 
 interface Stored {
   edition: number;
@@ -33,9 +32,16 @@ export function browserMeans(): Means {
     token: tokenLeft(),
     clock: () => performance.now(),
     every: (beat) => {
-      const timer = setInterval(beat, BEAT);
+      const pulse = new Worker(new URL("./pulse.worker.ts", import.meta.url), { type: "module" });
+      pulse.addEventListener("message", beat);
       return () => {
-        clearInterval(timer);
+        pulse.terminate();
+      };
+    },
+    parting: (part) => {
+      addEventListener("pagehide", part);
+      return () => {
+        removeEventListener("pagehide", part);
       };
     },
     stove: apart,

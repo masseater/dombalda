@@ -15,6 +15,9 @@ const plays: Record<string, (stand: Stand) => Promise<void>> = {
   alone,
   start,
   late: (stand) => finale(stand, Number(values.left)),
+  far: async (stand) => {
+    await Promise.all([lead(stand, "手元"), follow(stand, "手元")]);
+  },
 };
 const chosen = word
   ? [(stand: Stand) => (values.part === "0" ? lead(stand, word) : follow(stand, word))]

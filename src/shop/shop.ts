@@ -333,7 +333,7 @@ export class Shop {
     if (before?.held && !card.held && this.#rooms.at(-1) instanceof Rest) this.#resume();
     if (card.stage === "gather") {
       if (!this.#reading) this.#gather(host, card);
-    } else if (this.#match) this.#match.update(card);
+    } else if (before && before.stage !== "gather") this.#match?.update(card);
     else void this.#begin(host);
   }
 
@@ -429,6 +429,8 @@ export class Shop {
 
   async #begin(host: Host): Promise<void> {
     const errand = ++this.#errand;
+    const rested = this.#card!.held;
+    if (!rested) host.ask({ kind: "hold", on: true });
     await this.#noren.drop();
     if (errand !== this.#errand) return;
     this.#clear();
@@ -459,7 +461,8 @@ export class Shop {
     this.#noren.lift("away");
     this.#sound.enter("match");
     this.#awake.keep(true);
-    if (this.#card!.held) this.#rest();
+    if (rested) this.#rest();
+    else host.ask({ kind: "hold", on: false });
   }
 
   #rest(): void {

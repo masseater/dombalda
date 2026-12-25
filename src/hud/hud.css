@@ -1413,12 +1413,11 @@
 
 .link {
   position: absolute;
-  top: calc(118 * var(--u) + var(--safe-top));
-  left: 50%;
+  top: calc(14 * var(--u) + var(--safe-top));
+  right: calc(62 * var(--u) + var(--safe-right));
   padding: calc(4 * var(--u)) calc(10 * var(--u));
   color: var(--paper);
   background: var(--ink);
-  transform: translateX(-50%);
 }
 
 .link:empty {
@@ -1426,6 +1425,10 @@
 }
 
 .link.lost {
+  top: calc(118 * var(--u) + var(--safe-top));
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
   font: calc(17 * var(--u)) / 1.2 var(--head);
   color: var(--ink);
   background: var(--yolk);
@@ -1624,7 +1627,13 @@
 }
 
 .hud[data-shape="tall"] .link {
+  top: calc(114 * var(--u) + var(--safe-top));
+  right: calc(6 * var(--u) + var(--safe-right));
+}
+
+.hud[data-shape="tall"] .link.lost {
   top: calc(174 * var(--u) + var(--safe-top));
+  right: auto;
 }
 
 .hud[data-shape="low"] .rail {

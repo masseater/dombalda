@@ -130,14 +130,19 @@ export class Hud {
     if (touched) this.#stand("stick", boxOf(stick));
     else this.#stand("base", boxOf(this.#tray.root));
     const eave = boxOf(this.#rail.root);
+    const chart = boxOf(this.#chart.root);
+    const shape = shapeOf(width, height);
     this.#water = {
       eave,
       left: keep,
-      top: eave.bottom + keep,
+      top: (shape === "tall" ? chart : eave).bottom + keep,
       right: width - keep,
       bottom: touched && width < height ? boxOf(stick).top : height - keep,
       nooks: [
-        boxOf(this.#chart.root),
+        chart,
+        ...(shape === "wide"
+          ? [{ left: width - 150 * this.#unit, top: 0, right: width, bottom: 200 * this.#unit }]
+          : []),
         touched
           ? {
               left: Math.min(...dishes.map((dish) => dish.left)),
@@ -192,8 +197,8 @@ export class Hud {
     const { me } = scene;
     mark(this.root, "down", me !== undefined && me.out > 0);
     label(this.#brim, "done", me && me.out <= 0 && !over ? doneOf(me.done) : "raw");
-    if (!lag || this.#link.classList.contains("lost")) return;
-    write(this.#link, lag.ping > SLOW ? Math.round(lag.ping).toString() + "ms" : "");
+    if (this.#link.classList.contains("lost")) return;
+    write(this.#link, lag && lag.ping > SLOW ? Math.round(lag.ping).toString() + "ms" : "");
   }
 
   close(): void {

@@ -62,11 +62,11 @@ export async function finale(stand: Stand, left: number): Promise<void> {
   await stand.timed("友だちが読み直して席へ戻る", friend.sees(".match", 40));
   await stand.marks(friend);
   await stand.ticking(host, friend, other);
-  await host.close();
   const heirs = [friend, other].map((each) =>
-    each.until("引き継がない", 20, (save) => save.host !== 0),
+    each.until("引き継がない", 30, (save) => save.host !== 0),
   );
-  await stand.timed("主が抜けて、友だちの1人が続きを受け持つ", Promise.race(heirs));
+  void host.page.goto("about:blank");
+  await stand.timed("主がページを閉じて、友だちの1人が続きを受け持つ", Promise.race(heirs));
   await stand.ticking(friend, other);
   const receipts = [friend.sees(".receipt", 150), other.sees(".receipt", 150)];
   await stand.timed("決着", Promise.all(receipts));

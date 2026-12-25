@@ -107,6 +107,10 @@ export class Table {
     }));
   }
 
+  get stage(): Stage {
+    return this.#stage;
+  }
+
   static resume(text: string, clock: () => number, held = false): Table | undefined {
     const kept = reread(text) as Kept;
     if (kept.edition !== EDITION) return undefined;
@@ -373,7 +377,7 @@ export class Table {
       this.#remind();
       return;
     }
-    if (this.#held) {
+    if (this.#held && this.#ticked > 0) {
       this.#began = now - this.#ticked * STEP;
       this.#remind();
       return;

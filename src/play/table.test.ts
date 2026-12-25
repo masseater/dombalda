@@ -139,6 +139,19 @@ test("1人のときだけ試合を止められ、友だちが戻ると動き出�
   expect(host.seen.world!.tick).toBe(tick + TICKS);
 });
 
+test("始まった瞬間に止めても最初の場面だけは届き、画面の支度がすんでから動き出せる", () => {
+  const { beat, sit } = served();
+  const host = sit("a");
+  host.guest.ask({ kind: "ready" });
+  beat(1 / TICKS);
+  host.guest.ask({ kind: "hold", on: true });
+  beat(3);
+  expect(host.seen.world!.tick).toBe(1);
+  host.guest.ask({ kind: "hold", on: false });
+  beat(1);
+  expect(host.seen.world!.tick).toBe(1 + TICKS);
+});
+
 test("途中の試合を文字にして別の机で開くと、同じ場面から続き、戻った人が自分の具を動かせる", () => {
   const { beat, sit, save } = served();
   const host = sit("a");

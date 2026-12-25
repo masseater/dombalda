@@ -1,21 +1,10 @@
-import { readable, struct, text, u32, u8, union, Writer } from "#/wire/index.ts";
-import type { Codec, TypeOf } from "#/wire/index.ts";
+import { readable, text, Writer } from "#/wire/index.ts";
+import type { Codec } from "#/wire/index.ts";
 import { EDITION } from "./edition.ts";
-import { OPCODE, parcelOf } from "./room.ts";
-import type { Parcel } from "./room.ts";
+import { CLAIM, OPCODE, parcelOf, TALK } from "./room.ts";
+import type { Claim, Parcel, Talk } from "./room.ts";
 
 const TOKEN = text(36);
-
-const CLAIM = struct({ company: u8, tick: u32 });
-export type Claim = TypeOf<typeof CLAIM>;
-
-const TALK = union({
-  lost: struct({ seat: u8 }),
-  here: struct({}),
-  rest: struct({}),
-  yield: struct({}),
-});
-export type Talk = TypeOf<typeof TALK>;
 
 function heard<T>(parcel: Parcel, codec: Codec<T>): T | undefined {
   return readable(parcel, (from) => {

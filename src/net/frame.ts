@@ -23,6 +23,7 @@ export type Note = TypeOf<typeof NOTE>;
 const UNNOTED: Note = { round: 0, echo: 0, kept: 0xff, missed: 0, settled: 0xff, early: 0 };
 
 const HEAD = struct({ seat: u8, tick: u32, at: u32, back: u8 });
+export const FRAME = [NOTE.form, HEAD.form];
 
 export interface Frame {
   readonly epoch: number;

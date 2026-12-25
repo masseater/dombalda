@@ -62,6 +62,7 @@ export class Seat {
     await page.addInitScript(record);
     await page.addInitScript(
       ([light, token, left]) => {
+        if (!location.host) return;
         localStorage.setItem("dombalda.taste", light);
         if (!left || sessionStorage.getItem("dombalda.token")) return;
         sessionStorage.setItem("dombalda.token", token);

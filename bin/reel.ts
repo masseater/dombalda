@@ -1,17 +1,17 @@
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Page } from "playwright-core";
 import { launch, serve } from "#/darkroom/index.ts";
 import { Pace, storyboard } from "#/reel/index.ts";
-import type { Cut, Score } from "#/reel/index.ts";
+import type { Cut } from "#/reel/index.ts";
+import { cueSheet } from "#/score/index.ts";
 
 const { values } = parseArgs({
   options: {
     out: { type: "string", default: "out/reel" },
-    score: { type: "string", default: "/mnt/project-files/dombalda/sound/trailer.json" },
     only: { type: "string" },
     part: { type: "string", default: "0" },
     parts: { type: "string", default: "1" },
@@ -152,8 +152,7 @@ function joined(cuts: readonly Cut[], song: string): string {
   return file;
 }
 
-const score = JSON.parse(readFileSync(values.score, "utf8")) as Score;
-const cuts = storyboard(score);
+const cuts = storyboard(cueSheet());
 mkdirSync(values.out, { recursive: true });
 if (values.song) {
   console.log(joined(cuts, values.song));

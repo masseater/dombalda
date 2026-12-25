@@ -1,13 +1,19 @@
-import { afterEach, expect, test } from "vite-plus/test";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 import { codeOf } from "#/friends/index.ts";
 import type { Crowd, Meeting, Peer, Sight } from "#/friends/index.ts";
 import { claimWith } from "#/net/index.ts";
 import type { Gone } from "#/net/index.ts";
 import { Kitchen, Session } from "#/play/index.ts";
 import type { Scene } from "#/play/index.ts";
-import { idle, TICKS } from "#/rules/index.ts";
+import { diceOf, idle, TICKS } from "#/rules/index.ts";
 import { Party } from "./party.ts";
 import type { Kept, Means } from "./party.ts";
+
+vi.mock(import("#/wire/index.ts"), async (original) => ({
+  ...(await original()),
+  deflated: async (text) => await Promise.resolve(new TextEncoder().encode(text)),
+  inflated: async (bytes) => await Promise.resolve(new TextDecoder().decode(bytes)),
+}));
 
 const STEP = 1000 / TICKS;
 const LAG = 60;
@@ -22,15 +28,20 @@ interface Member {
 class Town {
   now = 0;
   sight: Sight | undefined;
-  readonly #beats = new Set<() => void>();
-  readonly #kitchens = new Set<Kitchen>();
+  readonly asleep = new Set<Player>();
+  readonly #beats = new Map<() => void, Player>();
+  readonly #kitchens = new Map<Kitchen, Player>();
   readonly #rooms = new Map<string, Member[]>();
   readonly #cuts: [number, number][] = [];
-  #mail: { due: number; open: () => void }[] = [];
+  #mail: { due: number; to: number; open: () => void }[] = [];
   #ids = 0;
 
-  later(open: () => void): void {
-    this.#mail.push({ due: this.now + LAG, open });
+  #later(to: Member, open: () => void): void {
+    this.#mail.push({ due: this.now + LAG, to: to.id, open });
+  }
+
+  #opens({ due, to }: { due: number; to: number }): boolean {
+    return due <= this.now && ![...this.asleep].some((player) => player.crowd?.id === to);
   }
 
   cut(one: Player, other: Player): () => void {
@@ -51,14 +62,14 @@ class Town {
   #link(from: Member, to: Member): void {
     const carry = (parcel: Uint8Array<ArrayBuffer>) => {
       if (!from.here || this.#apart(from, to)) return;
-      this.later(() => {
+      this.#later(to, () => {
         const back = to.peers.get(from);
         if (to.here && back) to.meeting.told(back, parcel);
       });
     };
     const peer = { id: to.id, send: carry, toss: carry };
     from.peers.set(to, peer);
-    this.later(() => {
+    this.#later(from, () => {
       if (from.here) from.meeting.came(peer);
     });
   }
@@ -81,7 +92,7 @@ class Town {
       close: () => {
         me.here = false;
         for (const other of me.peers.keys())
-          this.later(() => {
+          this.#later(other, () => {
             const peer = other.peers.get(me);
             other.peers.delete(me);
             if (peer) other.meeting.went(peer);
@@ -90,13 +101,13 @@ class Town {
     };
   }
 
-  every(beat: () => void): () => void {
-    this.#beats.add(beat);
+  every(player: Player, beat: () => void): () => void {
+    this.#beats.set(beat, player);
     return () => this.#beats.delete(beat);
   }
 
-  heat(kitchen: Kitchen): () => void {
-    this.#kitchens.add(kitchen);
+  heat(player: Player, kitchen: Kitchen): () => void {
+    this.#kitchens.set(kitchen, player);
     return () => this.#kitchens.delete(kitchen);
   }
 
@@ -108,11 +119,12 @@ class Town {
   async pass(secs: number): Promise<void> {
     for (let turn = Math.round(secs * TICKS); turn > 0; turn--) {
       this.now += STEP;
-      const due = this.#mail.filter((mail) => mail.due <= this.now);
-      this.#mail = this.#mail.filter((mail) => mail.due > this.now);
+      const due = this.#mail.filter((mail) => this.#opens(mail));
+      this.#mail = this.#mail.filter((mail) => !due.includes(mail));
       for (const mail of due) mail.open();
-      for (const kitchen of this.#kitchens) kitchen.beat();
-      if (turn % 3 === 0) for (const beat of this.#beats) beat();
+      for (const [kitchen, player] of this.#kitchens) if (!this.asleep.has(player)) kitchen.beat();
+      if (turn % 3 === 0)
+        for (const [beat, player] of this.#beats) if (!this.asleep.has(player)) beat();
       await new Promise(setImmediate);
     }
   }
@@ -126,6 +138,7 @@ class Player {
   crowd: Crowd | undefined;
   why: Gone | undefined;
   scene: Scene | undefined;
+  part = () => {};
   #stops: (() => void)[] = [];
 
   constructor(town: Town, token: string) {
@@ -136,7 +149,7 @@ class Player {
   #means(): Means {
     const town = this.#town;
     const every = (beat: () => void) => {
-      const stop = town.every(beat);
+      const stop = town.every(this, beat);
       this.#stops.push(stop);
       return stop;
     };
@@ -144,6 +157,10 @@ class Player {
       token: this.#token,
       clock: () => town.now,
       every,
+      parting: (part) => {
+        this.part = part;
+        return () => (this.part = () => {});
+      },
       stove: () => {
         let serve: Parameters<ReturnType<Means["stove"]>["onDish"]>[0] = () => {};
         const kitchen = new Kitchen(
@@ -152,7 +169,7 @@ class Player {
           },
           () => town.now,
         );
-        const cool = town.heat(kitchen);
+        const cool = town.heat(this, kitchen);
         const stop = () => {
           cool();
           serve = () => {};
@@ -183,7 +200,7 @@ class Player {
       session?.hold(card.held);
     });
     this.#stops.push(
-      this.#town.every(() => {
+      this.#town.every(this, () => {
         this.scene = session?.frame(this.#town.now) ?? this.scene;
       }),
     );
@@ -273,6 +290,36 @@ test("主が急に消えると、友だちの1人が数秒で続きを受け持�
   const seen = second.scene!.tick;
   await town.pass(2);
   expect(second.scene!.tick - seen).toBeGreaterThan(1.8 * TICKS);
+});
+
+test("主がページを閉じると、知らせが届いて1秒ほどで続きが始まる", async () => {
+  const { town, host, friends } = await gathered(2);
+  const [first, second] = friends as [Player, Player];
+  await town.pass(3);
+  const { tick } = second;
+  host.part();
+  host.vanish();
+  await town.pass(3);
+  expect(first.party.hosting).toBe(true);
+  expect(second.manned).toEqual([1, 2]);
+  expect(second.tick).toBeGreaterThan(tick + 0.5 * TICKS);
+});
+
+test("眠っていた主の端末が起きると、友だちが続けていた試合へ座り直す", async () => {
+  const { town, host, friends } = await gathered(2);
+  const [first, second] = friends as [Player, Player];
+  await town.pass(3);
+  town.asleep.add(host);
+  await town.until(() => first.manned.length === 2 && second.manned.length === 2);
+  await town.pass(10);
+  const { tick } = second;
+  town.asleep.delete(host);
+  await town.until(() => host.manned.length === 3 && second.manned.length === 3);
+  expect(host.party.hosting).toBe(false);
+  expect(first.party.hosting).toBe(true);
+  expect(second.party.hosting).toBe(false);
+  expect(second.tick).toBeGreaterThan(tick);
+  expect(Math.abs(host.tick - second.tick)).toBeLessThan(4);
 });
 
 test("主が席を立つと、その瞬間の続きを友だちが受け持つ", async () => {
@@ -388,6 +435,46 @@ test("線が切れて2つに分かれた試合は、つながり直すと1つに
   expect(Math.abs(friend.tick - host.tick)).toBeLessThan(4);
 });
 
+test("主が席を外している間に来た友だちは待ち、主が戻るとそのまま入る", async () => {
+  const town = new Town();
+  const host = new Player(town, "host").cook();
+  const inviting = host.party.invite();
+  await town.pass(0.2);
+  const code = await inviting;
+  town.asleep.add(host);
+  const friend = new Player(town, "friend").visit(code);
+  await town.pass(25);
+  expect(friend.why).toBeUndefined();
+  town.asleep.delete(host);
+  await town.until(() => friend.manned.length === 2);
+  expect(friend.manned).toEqual([0, 1]);
+});
+
+test("友だちの線から壊れた荷物が続けて届いても、試合は止まらない", async () => {
+  const { town, code, host, friends } = await gathered(1);
+  const [friend] = friends as [Player];
+  const dice = diceOf(3);
+  const peers: Peer[] = [];
+  town.meet(code, { came: (peer) => peers.push(peer), told: () => {}, went: () => {} });
+  await town.pass(0.3);
+  expect(peers).toHaveLength(2);
+  const { tick } = host;
+  for (let round = 0; round < 60; round++) {
+    for (const peer of peers)
+      for (let left = 8; left > 0; left--) {
+        const size = Math.floor(dice.next() * dice.next() * 200);
+        const parcel = Uint8Array.from({ length: size }, () => Math.floor(dice.next() * 256));
+        if (size > 0) parcel[0] = Math.floor(dice.next() * 12);
+        peer.send(parcel);
+      }
+    await town.pass(0.05);
+  }
+  expect(host.why).toBeUndefined();
+  expect(friend.manned).toEqual([0, 1]);
+  expect(host.tick).toBeGreaterThan(tick + 2.5 * TICKS);
+  expect(Math.abs(host.tick - friend.tick)).toBeLessThan(4);
+});
+
 test("入れないときは、理由を分けて伝える", async () => {
   const { town, code } = await gathered(2);
   const refused = async (word: string, secs: number, sight?: Sight) => {
@@ -400,7 +487,7 @@ test("入れないときは、理由を分けて伝える", async () => {
   const other = codeOf(Uint8Array.of(1, 2, 3, 4));
   expect(await refused("AAAAC", 0.2)).toBe("typo");
   expect(await refused(code, 1)).toBe("full");
-  expect(await refused(other, 13)).toBe("unknown");
+  expect(await refused(other, 41)).toBe("unknown");
   expect(await refused(other, 9, "calling")).toBe("relay");
   expect(await refused(other, 16, "meeting")).toBe("blocked");
   const old = codeOf(Uint8Array.of(4, 3, 2, 1));

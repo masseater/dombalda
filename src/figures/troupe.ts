@@ -41,8 +41,8 @@ export class Troupe {
   readonly #hashi: Hashi;
   readonly #ladle: Ladle;
 
-  constructor(turn: () => number) {
-    this.#posts = new Posts(turn);
+  constructor(turn: () => number, yaw: () => number) {
+    this.#posts = new Posts(yaw);
     this.#hashi = new Hashi(turn);
     this.#ladle = new Ladle(turn);
     this.root.add(this.#mobs.root, this.#posts.root, this.#hashi.root, this.#ladle.root);
