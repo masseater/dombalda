@@ -9,7 +9,18 @@ import {
   powerOf,
   ticks,
 } from "#/rules/index.ts";
-import type { Area, Blow, Camp, Fighter, Help, Patch, Slot, Spot, Throw } from "#/rules/index.ts";
+import type {
+  Act,
+  Area,
+  Blow,
+  Camp,
+  Fighter,
+  Help,
+  Patch,
+  Slot,
+  Spot,
+  Throw,
+} from "#/rules/index.ts";
 import { COOLS } from "./body.ts";
 import type { Body, BodyVerbs } from "./body.ts";
 import { afflict, has, hurtHero, hurtMob, hurtPost, mightOf } from "./combat.ts";
@@ -70,6 +81,7 @@ export function strikeArea(
   blow: Blow,
   at: Spot,
   power: number,
+  act: Act = "none",
 ): number {
   let struck = 0;
   const felt = by ? sting(by, blow) : blow;
@@ -79,8 +91,8 @@ export function strikeArea(
     if (!inside(area, at, foe.x, foe.z, HERO_BODY.radius)) continue;
     struck += 1;
     const face = area.form === "disc" ? Math.atan2(foe.z - at.z, foe.x - at.x) : at.face;
-    hurtHero(world, foe, felt.harm * power, by, from, felt.heavy ?? false);
-    afflict(foe, felt, by, face);
+    hurtHero(world, foe, felt.harm * power, by, from, felt.heavy ?? false, act);
+    afflict(foe, felt, by, face, act);
   }
   for (const mob of world.mobs) {
     if (mob.side === side || mob.health <= 0) continue;
@@ -92,7 +104,7 @@ export function strikeArea(
     if (!by || post.side === side || post.hp <= 0 || post.shut) continue;
     if (!inside(area, at, post.x, post.z, POST_BODY[post.post].radius)) continue;
     struck += 1;
-    hurtPost(world, post, felt.harm * power * POST_BODY.hero, by, from);
+    hurtPost(world, post, felt.harm * power * POST_BODY.hero, by, from, act);
   }
   return struck;
 }
@@ -104,6 +116,7 @@ export function shootFrom(world: World, by: Hero, spec: Throw): void {
     side: by.side,
     shot: spec.shot,
     by: by.id,
+    act: by.act,
     x: by.x,
     z: by.z,
     atX: by.x,
@@ -131,6 +144,7 @@ function layFrom(world: World, by: Hero, spec: Patch): void {
     zone: spec.zone,
     form: spec.area.form,
     by: by.id,
+    act: by.act,
     x: at.x,
     z: at.z,
     face: at.face,
@@ -182,6 +196,7 @@ export function verbsOf(world: World): BodyVerbs {
         blow,
         at ?? { x: by.x, z: by.z, face: by.face },
         mightWhile(world, by),
+        own(by).act,
       ),
     aid: (by, area, help, at) =>
       aidArea(world, own(by), area, help, at ?? { x: by.x, z: by.z, face: by.face }),

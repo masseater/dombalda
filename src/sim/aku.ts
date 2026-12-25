@@ -30,6 +30,7 @@ function slam(world: World, beast: Mob, at: { x: number; z: number }): void {
     zone: "awa",
     form: area.form,
     by: beast.id,
+    act: "none",
     x: at.x,
     z: at.z,
     face: 0,

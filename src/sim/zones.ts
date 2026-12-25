@@ -6,7 +6,8 @@ import type { World, Zone } from "./world.ts";
 
 function touch(world: World, zone: Zone, part: Pick<Zone["spec"], "blow" | "help">): void {
   const by = zone.by < MOB_IDS ? world.heroes[zone.by] : undefined;
-  if (part.blow) strikeArea(world, by, zone.side, zone.spec.area, part.blow, zone, zone.power);
+  if (part.blow)
+    strikeArea(world, by, zone.side, zone.spec.area, part.blow, zone, zone.power, zone.act);
   if (part.help && by) aidArea(world, by, zone.spec.area, part.help, zone);
 }
 

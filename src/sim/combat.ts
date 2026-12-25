@@ -19,7 +19,7 @@ import {
   WILD,
   xpTo,
 } from "#/rules/index.ts";
-import type { Blow, Camp, Side } from "#/rules/index.ts";
+import type { Act, Blow, Camp, Side } from "#/rules/index.ts";
 import { interrupt } from "./body.ts";
 import { alive, cue, freshId, reachable } from "./world.ts";
 import type { Hero, Mob, Post, World } from "./world.ts";
@@ -66,7 +66,7 @@ export function cheapen(hero: Hero): void {
   hero.price = Math.round(base + (hero.price - base) * (1 - PRICE.fall));
 }
 
-export function felled(world: World, hero: Hero, by: Hero | undefined): void {
+export function felled(world: World, hero: Hero, by: Hero | undefined, act: Act): void {
   const price = hero.price;
   interrupt(hero);
   hero.hp = 0;
@@ -106,6 +106,7 @@ export function felled(world: World, hero: Hero, by: Hero | undefined): void {
     ago: 0,
     to: hero.id,
     by: by?.id ?? 0xff,
+    act,
     aid,
     price,
     streak: by?.streak ?? 0,
@@ -121,12 +122,13 @@ export function hurtHero(
   by: Hero | undefined,
   from: number,
   heavy: boolean,
+  act: Act,
 ): void {
   if (!alive(hero) || hero.dive > 0 || harm <= 0) return;
   const cover = hero.wardLeft > 0 ? world.heroes[hero.wardBy] : undefined;
   const moved = cover && reachable(cover) ? hero.ward : 0;
-  if (cover && moved > 0) wound(world, cover, harm * moved, by, from, false);
-  wound(world, hero, harm * (1 - moved), by, from, heavy);
+  if (cover && moved > 0) wound(world, cover, harm * moved, by, from, false, act);
+  wound(world, hero, harm * (1 - moved), by, from, heavy, act);
 }
 
 function wound(
@@ -136,6 +138,7 @@ function wound(
   by: Hero | undefined,
   from: number,
   heavy: boolean,
+  act: Act,
 ): void {
   const done = doneOf(hero.done);
   let dealt = harm * (kitOf(hero.hero).crust?.[done] ?? 1);
@@ -159,6 +162,7 @@ function wound(
     ago: 0,
     by: from,
     to: hero.id,
+    act,
     harm: dealt,
     heavy,
     x: hero.x,
@@ -175,7 +179,7 @@ function wound(
           killer = world.heroes[id];
         }
     }
-    felled(world, hero, killer);
+    felled(world, hero, killer, act);
   }
 }
 
@@ -221,6 +225,7 @@ export function hurtPost(
   harm: number,
   by: Hero | undefined,
   from: number,
+  act: Act,
 ): void {
   if (post.hp <= 0 || post.shut) return;
   const dealt = Math.max(1, Math.round(guardedHarm(world, post, harm)));
@@ -233,6 +238,7 @@ export function hurtPost(
       ago: 0,
       by: from,
       to: post.id,
+      act,
       harm: dealt,
       heavy: false,
       x: post.x,
@@ -261,7 +267,13 @@ export function hurtPost(
   }
 }
 
-export function afflict(hero: Hero, blow: Blow, by: Hero | undefined, face: number): void {
+export function afflict(
+  hero: Hero,
+  blow: Blow,
+  by: Hero | undefined,
+  face: number,
+  act: Act,
+): void {
   if (!alive(hero) || hero.dive > 0) return;
   if (by)
     by.snared +=
@@ -291,6 +303,7 @@ export function afflict(hero: Hero, blow: Blow, by: Hero | undefined, face: numb
     hero.burn = blow.burn.harm / ticks(blow.burn.secs);
     hero.burnLeft = ticks(blow.burn.secs);
     hero.burnBy = by?.id ?? NOBODY;
+    hero.burnAct = act;
   }
   if (blow.push && hero.steelLeft === 0) {
     const secs = blow.push.secs;

@@ -10,18 +10,18 @@ import {
   PHASES,
   POSTS,
   SHOTS,
+  SIDES,
   SPICES,
+  WILD,
   WINNERS,
   ZONES,
 } from "./names.ts";
-import type { Camp, Side } from "./names.ts";
-import type { Field } from "#/wire/index.ts";
 import type { Cue } from "./cues.ts";
 
 const place = fixed(250);
 const tenth = fixed(10);
-const side = u8 as Field<Side>;
-const camp = u8 as Field<Camp>;
+const side = choice(SIDES);
+const camp = choice([...SIDES, WILD]);
 
 export const HERO = record({
   id: u8,
@@ -160,15 +160,16 @@ export const OWN = record({
 });
 export type OwnState = TypeOf<typeof OWN>;
 
-export interface Tally {
-  dealt: number;
-  taken: number;
-  healed: number;
-  toPosts: number;
-  painted: number;
-  snared: number;
-  stewed: number;
-}
+export const TALLY = record({
+  dealt: u32,
+  taken: u32,
+  healed: u32,
+  toPosts: u32,
+  painted: u32,
+  snared: u32,
+  stewed: u32,
+});
+export type Tally = TypeOf<typeof TALLY>;
 
 export interface Snapshot {
   tick: number;

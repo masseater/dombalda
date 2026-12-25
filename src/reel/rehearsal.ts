@@ -1,5 +1,5 @@
 import { Brain } from "#/brains/index.ts";
-import { blankOwn, OPCODE, packFrame, SideFeed } from "#/net/index.ts";
+import { Feed } from "#/net/index.ts";
 import { Guest, Session } from "#/play/index.ts";
 import { AKA, idle, KEY, TICKS } from "#/rules/index.ts";
 import type { HeroId, Intent, Side, Slot, TemperId } from "#/rules/index.ts";
@@ -45,7 +45,7 @@ export class Rehearsal implements Shown {
   readonly #drama: Drama;
   readonly #bout: Bout;
   readonly #brains: readonly (Brain | undefined)[];
-  readonly #feed: SideFeed;
+  readonly #feed: Feed;
   readonly #guest: Guest;
   #now = 0;
 
@@ -53,7 +53,7 @@ export class Rehearsal implements Shown {
     const you = drama.you ?? 0;
     this.#drama = drama;
     this.side = drama.parts[you]!.side;
-    this.#feed = new SideFeed(this.side);
+    this.#feed = new Feed(this.side);
     this.#guest = new Guest(() => this.#now);
     this.#bout = new Bout({
       seed: drama.seed,
@@ -66,7 +66,6 @@ export class Rehearsal implements Shown {
     this.session = new Session(
       this.#guest,
       {
-        kind: "room",
         stage: "play",
         temper: "keen",
         you,
@@ -124,11 +123,8 @@ export class Rehearsal implements Shown {
     const { world } = this.#bout;
     while (world.tick < Math.floor(now / STEP + 1e-6)) {
       this.#bout.step(world.heroes.map((_, id) => this.#intent(id)));
-      const frame = packFrame(this.#feed.next(world), blankOwn(), blankOwn());
-      const parcel = new Uint8Array(frame.length + 1);
-      parcel[0] = OPCODE.frame;
-      parcel.set(frame, 1);
-      this.#guest.hear(parcel);
+      this.#feed.put(world, world.tick * STEP);
+      this.#guest.hear(this.#feed.whole(this.session.you));
     }
   }
 }

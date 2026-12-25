@@ -3,7 +3,7 @@ import type { Door } from "#/friends/index.ts";
 import { Match } from "#/match/index.ts";
 import { Dials, Front, Gather, Receipt } from "#/menus/index.ts";
 import type { Taste } from "#/menus/index.ts";
-import type { RoomCard } from "#/net/index.ts";
+import type { Gone, RoomCard } from "#/net/index.ts";
 import { Guest, House } from "#/play/index.ts";
 import type { Host } from "#/play/index.ts";
 import { AKA, POT } from "#/rules/index.ts";
@@ -14,6 +14,17 @@ import { Showcase } from "./showcase.ts";
 import { keepTaste, tasteLeft, tokenLeft } from "./kept.ts";
 
 type Screen = Front | Gather | Receipt;
+
+const FAREWELLS: Record<Gone, string> = {
+  typo: "合言葉が違う",
+  unknown: "この合言葉の鍋はない",
+  full: "鍋は満席",
+  over: "その試合は終わった",
+  left: "鍋の主が席を立った",
+  relay: "呼び出しの回線につながらない",
+  blocked: "この回線では鍋に届かない。別の回線で試す",
+  version: "鍋の版が違う。読み直してください",
+};
 
 export class Shop {
   readonly #root: HTMLElement;
@@ -154,7 +165,7 @@ export class Shop {
   #enter(host: Host): void {
     this.#host = host;
     host.onGone((why) => {
-      if (this.#host === host) this.#front(why);
+      if (this.#host === host) this.#front(FAREWELLS[why]);
     });
     host.onRoom((card) => {
       if (this.#host !== host) return;

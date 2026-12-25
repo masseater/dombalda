@@ -13,6 +13,7 @@ import {
   ticks,
 } from "#/rules/index.ts";
 import type {
+  Act,
   Arena,
   Blow,
   Cue,
@@ -44,6 +45,7 @@ export interface Hero extends HeroState, OwnState, Tally {
   burn: number;
   burnLeft: number;
   burnBy: number;
+  burnAct: Act;
   ward: number;
   wardLeft: number;
   wardBy: number;
@@ -76,6 +78,7 @@ export interface Mob extends MobState {
 }
 
 export interface Shot extends ShotState {
+  act: Act;
   atX: number;
   atZ: number;
   left: number;
@@ -89,6 +92,7 @@ export interface Shot extends ShotState {
 }
 
 export interface Zone extends ZoneState {
+  act: Act;
   spec: Patch;
   power: number;
   prime: boolean;
@@ -204,6 +208,7 @@ function heroOf(seat: Seat, id: number, arena: Arena, order: number): Hero {
     burn: 0,
     burnLeft: 0,
     burnBy: NOBODY,
+    burnAct: "none",
     ward: 0,
     wardLeft: 0,
     wardBy: NOBODY,

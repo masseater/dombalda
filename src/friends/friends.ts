@@ -1,12 +1,14 @@
-import type { Ear, Link, Parcel, Visitor } from "#/net/index.ts";
-import { CREW } from "#/rules/index.ts";
+import { EDITION, goneFor, knockIn, knockWith } from "#/net/index.ts";
+import type { Ear, Gone, Link, Parcel, Visitor } from "#/net/index.ts";
 
 const APP = "masseater.github.io/dombalda";
-const CHANNEL = { negotiated: true, id: 77 } as const;
+const SURE = { negotiated: true, id: 77 } as const;
+const FAST = { negotiated: true, id: 78, ordered: false, maxRetransmits: 0 } as const;
+const CROWD = 8;
+const CLOGGED = 16_384;
 const LETTERS = "ACDEFHJKLMNPRTUVWXY3479";
-const TOKEN = /^[0-9a-f-]{36}$/;
 const PATIENCE = 25_000;
-const KNOCK = 400;
+const KNOCK_EVERY = 400;
 
 export interface Door {
   readonly code: string;
@@ -28,7 +30,7 @@ async function enter(code: string) {
       appId: APP,
       password: code,
       identity: "none",
-      maxUsers: CREW,
+      maxUsers: CROWD,
       relayConfig: relays ? { urls: relays.split(",") } : { warnOnRelayFailure: false },
     },
     code,
@@ -36,22 +38,29 @@ async function enter(code: string) {
 }
 
 function piped(connection: RTCPeerConnection, hear: (parcel: Parcel) => void) {
-  const channel = connection.createDataChannel("pot", CHANNEL);
-  channel.binaryType = "arraybuffer";
-  channel.addEventListener("message", ({ data }: MessageEvent<string | ArrayBuffer>) => {
-    hear(typeof data === "string" ? data : new Uint8Array(data));
-  });
+  const open = (name: string, how: RTCDataChannelInit) => {
+    const channel = connection.createDataChannel(name, how);
+    channel.binaryType = "arraybuffer";
+    channel.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
+      if (data instanceof ArrayBuffer) hear(new Uint8Array(data));
+    });
+    return channel;
+  };
+  const sure = open("sure", SURE);
+  const fast = open("fast", FAST);
   const link: Link = {
     send: (parcel) => {
-      if (channel.readyState !== "open") return;
-      if (typeof parcel === "string") channel.send(parcel);
-      else channel.send(parcel);
+      if (sure.readyState === "open") sure.send(parcel);
+    },
+    toss: (parcel) => {
+      if (fast.readyState === "open" && fast.bufferedAmount < CLOGGED) fast.send(parcel);
     },
     close: () => {
-      channel.close();
+      sure.close();
+      fast.close();
     },
   };
-  return { channel, link };
+  return { sure, link };
 }
 
 export async function openDoor(sit: (token: string, link: Link) => Ear): Promise<Door> {
@@ -62,11 +71,17 @@ export async function openDoor(sit: (token: string, link: Link) => Ear): Promise
       const connection = room.getPeers()[peerId]?.connection;
       if (!connection) return;
       let ear: Ear | undefined;
-      const { channel, link } = piped(connection, (parcel) => {
-        if (ear) ear.hear(parcel);
-        else if (typeof parcel === "string" && TOKEN.test(parcel)) ear = sit(parcel, link);
+      const { sure, link } = piped(connection, (parcel) => {
+        if (ear) {
+          ear.hear(parcel);
+          return;
+        }
+        const knock = knockIn(parcel);
+        if (!knock) return;
+        if (knock.edition === EDITION) ear = sit(knock.token, link);
+        else link.send(goneFor("version"));
       });
-      channel.addEventListener("close", () => {
+      sure.addEventListener("close", () => {
         ear?.leave();
       });
     },
@@ -83,27 +98,26 @@ export async function openDoor(sit: (token: string, link: Link) => Ear): Promise
 export async function visit(code: string, token: string, visitor: Visitor): Promise<void> {
   const room = await enter(code);
   let waiting = 0;
-  const wait = (why: string) => {
+  const wait = (why: Gone) => {
     window.clearTimeout(waiting);
     waiting = window.setTimeout(() => {
       void room.leave();
       visitor.leave(why);
     }, PATIENCE);
   };
-  wait("その合言葉の鍋は見つからない");
+  wait("unknown");
   room.onPeerJoin(
     ({ peerId }) => {
       const connection = room.getPeers()[peerId]?.connection;
       if (!connection) return;
       let seated = false;
-      const { channel, link } = piped(connection, (parcel) => {
+      const { sure, link } = piped(connection, (parcel) => {
+        if (knockIn(parcel)) return;
         if (!seated) {
           seated = true;
           window.clearTimeout(waiting);
           visitor.join({
-            send: (sent) => {
-              link.send(sent);
-            },
+            ...link,
             close: () => {
               void room.leave();
             },
@@ -112,13 +126,13 @@ export async function visit(code: string, token: string, visitor: Visitor): Prom
         visitor.hear(parcel);
       });
       const knocking = window.setInterval(() => {
-        if (seated || channel.readyState === "closed") window.clearInterval(knocking);
-        else link.send(token);
-      }, KNOCK);
-      channel.addEventListener("close", () => {
+        if (seated || sure.readyState === "closed") window.clearInterval(knocking);
+        else link.send(knockWith({ edition: EDITION, token }));
+      }, KNOCK_EVERY);
+      sure.addEventListener("close", () => {
         if (!seated) return;
         visitor.lose();
-        wait("鍋の主が席を立った");
+        wait("left");
       });
     },
     { replay: true },

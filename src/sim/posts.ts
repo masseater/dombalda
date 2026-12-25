@@ -75,6 +75,7 @@ export function stepPosts(world: World): void {
       side: post.side,
       shot: "boil",
       by: post.id,
+      act: "none",
       x: post.x,
       z: post.z,
       atX: post.x,

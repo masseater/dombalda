@@ -38,7 +38,7 @@ export type {
   Spice,
   TemperId,
 } from "./names.ts";
-export { FLOW, HERO, MOB, OWN, POST, SHOT, ZONE } from "./state.ts";
+export { FLOW, HERO, MOB, OWN, POST, SHOT, TALLY, ZONE } from "./state.ts";
 export type {
   FlowState,
   HeroState,
