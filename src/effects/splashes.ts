@@ -1,12 +1,12 @@
 import { Group } from "three/webgpu";
 import { clamp, mix, TAU } from "#/math.ts";
-import { Flock, SOUPS, Stance } from "#/flock/index.ts";
+import { Flock, Stance } from "#/flock/index.ts";
 import { ball, joined, placed, skin } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 import { diceOf } from "#/rules/index.ts";
 import type { Camp } from "#/rules/index.ts";
 
-const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: -1.5 };
+const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: true };
 const RATE = 13;
 
 interface Pose {
@@ -88,11 +88,10 @@ interface Drop {
 
 export class Splashes {
   readonly root = new Group();
-  readonly #poses = POSES.map((pose) => new Flock(crown(pose, 7), 26, SOUPS));
+  readonly #poses = POSES.map((pose) => new Flock(crown(pose, 7), 26));
   readonly #drops = new Flock(
     ball(1, () => RESIN, 12),
     220,
-    SOUPS,
   );
   #splashes: Splash[] = [];
   #flying: Drop[] = [];

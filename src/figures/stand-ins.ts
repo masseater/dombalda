@@ -21,7 +21,7 @@ function tofu(): Cast {
   const coat = cooked(0xfaf6ea, 0xf2dfb4, 0.9);
   return joined([
     placed(
-      block([1.25, 1.35, 1.25], () => coat, 0.2),
+      block([1.25, 1.35, 1.25], 0.2, () => coat),
       { at: [0, 1, 0] },
     ),
     headband(1.55, () => 1.26, Math.PI, FLOW),

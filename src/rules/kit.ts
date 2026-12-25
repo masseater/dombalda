@@ -1,3 +1,4 @@
+import type { Done } from "./cues.ts";
 import type { Form, HeroId, ShotKind, Side, Slot, ZoneKind } from "./names.ts";
 
 export interface Area {
@@ -21,12 +22,14 @@ export interface Blow {
   burn?: { harm: number; secs: number };
   push?: { far: number; secs: number };
   cook?: number;
+  tag?: number;
 }
 
 export interface Help {
   heal?: number;
   guard?: { amount: number; secs: number };
   haste?: { share: number; secs: number };
+  ward?: { share: number; secs: number };
   cook?: number;
 }
 
@@ -66,6 +69,7 @@ export interface Patch {
   every?: { secs: number; blow?: Blow; help?: Help };
   follow?: boolean;
   blocks?: number;
+  cage?: boolean;
   paint?: number;
 }
 
@@ -76,6 +80,7 @@ export interface Verbs {
   lay(by: Fighter, spec: Patch): void;
   rush(by: Fighter, face: number, far: number, secs: number): void;
   hop(by: Fighter, x: number, z: number, secs: number): void;
+  carry(by: Fighter, area: Area, to: { x: number; z: number }): void;
   vanish(by: Fighter, secs: number): void;
   steel(by: Fighter, share: number, secs: number): void;
   haste(by: Fighter, share: number, secs: number): void;
@@ -112,6 +117,7 @@ export interface Kit {
   trait: string;
   line: string;
   worth?: number;
+  crust?: Partial<Record<Done, number>>;
   body: { hp: number; hpUp: number; pace: number; high: number };
   cook: { secs: number; keep: number; over: number };
   attack: readonly Move[];

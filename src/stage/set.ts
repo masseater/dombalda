@@ -8,7 +8,7 @@ import { Troupe } from "#/figures/index.ts";
 import { PALETTE } from "#/gloss/index.ts";
 import type { Scene } from "#/play/index.ts";
 import { Garnish, vessel } from "#/pot/index.ts";
-import { MARK, TICKS, tint } from "#/rules/index.ts";
+import { MARK, TICKS } from "#/rules/index.ts";
 import type { Arena } from "#/rules/index.ts";
 
 export class Set {
@@ -20,14 +20,13 @@ export class Set {
   readonly #before = new Map<string, { x: number; z: number }>();
 
   constructor(arena: Arena, turn: () => number) {
-    this.space.background = new Color(PALETTE.wall);
+    this.space.background = new Color(PALETTE.gloom);
     this.#broth = new Broth(arena);
     this.#troupe = new Troupe(turn);
     this.#garnish = new Garnish(arena);
     this.#effects = new Effects(turn, (ripple) => {
       if (ripple.power > 0) this.#broth.splash(ripple.x, ripple.z, ripple.size, ripple.power);
-      if (ripple.side !== undefined)
-        this.#broth.dye(ripple.x, ripple.z, ripple.size, tint(ripple.side));
+      if (ripple.side !== undefined) this.#broth.pour(ripple.x, ripple.z, ripple.size, ripple.side);
     });
     this.space.add(
       this.#broth.mesh,

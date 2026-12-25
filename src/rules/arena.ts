@@ -34,6 +34,7 @@ export interface Timetable {
   hashiEvery: number;
   aku: number;
   akuEvery: number;
+  akuShime: number;
   tender: number;
   shime: number;
   end: number;
@@ -67,6 +68,7 @@ export const POT: Arena = {
     hashiEvery: 65,
     aku: 150,
     akuEvery: 120,
+    akuShime: 45,
     tender: 150,
     shime: 480,
     end: 600,

@@ -7,7 +7,7 @@ import { diceOf } from "#/rules/index.ts";
 import type { MobState } from "#/rules/index.ts";
 import { Flock, Stance } from "#/flock/index.ts";
 
-const CLOTH: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: -0.12 };
+const CLOTH: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 0.12, dyed: true };
 const WOOD: Coat = { raw: paintOf(0xdcb878), done: paintOf(0xdcb878), shine: 0.4 };
 
 function pennant(pole: number, wide: number, high: number): Cast {

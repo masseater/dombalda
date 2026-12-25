@@ -20,7 +20,7 @@ import {
 } from "three/tsl";
 import { chase, clamp, mix, TAU } from "#/math.ts";
 import { coated, f1, f3, lit, mixPaint, paintOf } from "#/gloss/index.ts";
-import { block, geometryOf, joined, placed, skin, tube } from "#/mold/index.ts";
+import { block, geometryOf, joined, kneaded, placed, skin, tube } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 import { AKA, SHIRO } from "#/rules/index.ts";
 import type { PostKind, PostState, Side } from "#/rules/index.ts";
@@ -31,7 +31,7 @@ const plain = (hex: number, shine: number): Coat => {
   const paint = paintOf(hex);
   return { raw: paint, done: paint, shine };
 };
-const CLOTH: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: -0.12 };
+const CLOTH: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 0.12, dyed: true };
 
 function bagCast(): Cast {
   const fold = (a: number, v: number) => Math.sin(a * 11 + Math.sin(a * 3) * 1.4) * 0.16 * v ** 2;
@@ -106,12 +106,18 @@ function crease(x: number, y: number, z: number): number {
   );
 }
 
-const wrinkled = (share: number) => (x: number, y: number, z: number) =>
-  1 - crease(x * 1.9, y * 1.9, z * 1.9) * share;
+const wrinkled = (cast: Cast, share: number) =>
+  kneaded(cast, ([x, y, z]) => {
+    const size = 1 - crease(x, y, z) * share;
+    return [x * size, y * size, z * size];
+  });
 
 function wrapCast(): Cast {
   const foil = plain(0xb9b7ac, 2.1);
-  const body = block([2.05, 1.9, 2.05], () => foil, 0.16, wrinkled(1));
+  const body = wrinkled(
+    block([2.05, 1.9, 2.05], 0.16, () => foil),
+    1,
+  );
   const ears = [0, 1, 2, 3].map((at) =>
     placed(
       skin({
@@ -146,7 +152,7 @@ function wrapCast(): Cast {
 
 function cubeCast(): Cast {
   const coat = (): Coat => plain(0x9a4a1e, 1.3);
-  const body = block([1.9, 1.85, 1.9], coat, 0.22, wrinkled(0.4));
+  const body = wrinkled(block([1.9, 1.85, 1.9], 0.22, coat), 0.4);
   const petals = [0, 1, 2, 3].map((at) =>
     placed(
       skin({

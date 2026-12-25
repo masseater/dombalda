@@ -1,12 +1,12 @@
 import { Group, Vector3 } from "three/webgpu";
 import { TAU } from "#/math.ts";
-import { Flock, SOUPS, Stance } from "#/flock/index.ts";
+import { Flock, Stance } from "#/flock/index.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
 import { ball, joined, placed, skin } from "#/mold/index.ts";
 import type { Cast, Coat, Point } from "#/mold/index.ts";
 import type { ShotState } from "#/rules/index.ts";
 
-const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: -1.5 };
+const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: true };
 const solid = (hex: number, shine: number): Coat => {
   const paint = paintOf(hex);
   return { raw: paint, done: paint, shine };
@@ -76,7 +76,7 @@ const AHEAD = new Vector3(1, 0, 0);
 export class Shots {
   readonly root = new Group();
   readonly #flocks = {
-    boil: new Flock(blob(), 24, SOUPS),
+    boil: new Flock(blob(), 24),
     yolk: new Flock(
       joined([
         ball(0.36, () => solid(0xf09018, 1.4), 14),

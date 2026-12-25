@@ -1,10 +1,10 @@
 import { Group } from "three/webgpu";
-import { Flock, SOUPS, Stance } from "#/flock/index.ts";
+import { Flock, Stance } from "#/flock/index.ts";
 import { joined, placed, ball, skin } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 import type { Side } from "#/rules/index.ts";
 
-const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: -1.5 };
+const RESIN: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 1.5, dyed: true };
 const RATE = 16;
 
 function arc(from: number, to: number, thick: number): Cast {
@@ -49,7 +49,7 @@ interface Sweep {
 export class Sweeps {
   readonly root = new Group();
   readonly #poses = [arc(-1, 0.2, 0.17), arc(-0.8, 0.9, 0.21), arc(0.1, 1, 0.1)].map(
-    (cast) => new Flock(cast, 12, SOUPS),
+    (cast) => new Flock(cast, 12),
   );
   #sweeps: Sweep[] = [];
   readonly #stance = new Stance();

@@ -55,7 +55,7 @@ export type Phase = (typeof PHASES)[number];
 export const WINNERS = ["none", "aka", "shiro", "draw"] as const;
 export const HASHI = ["away", "seek", "lock", "snap", "lift"] as const;
 export const LADLE = ["away", "aim", "pour"] as const;
-export const CALLS = ["none", "come", "back", "push", "thanks"] as const;
+export const CALLS = ["none", "come", "back", "push", "thanks", "aye"] as const;
 export type Call = (typeof CALLS)[number];
 export const FORMS = ["disc", "lane", "fan"] as const;
 export type Form = (typeof FORMS)[number];
@@ -91,6 +91,7 @@ export const MARK = {
   unseen: 128,
   steel: 256,
   held: 512,
+  ward: 1024,
 } as const;
 
 export const NOBODY = 0xffff;
