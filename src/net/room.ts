@@ -13,7 +13,7 @@ import {
 } from "#/wire/index.ts";
 import type { Codec, TypeOf } from "#/wire/index.ts";
 
-export const OPCODE = { knock: 1, gone: 2, room: 3, ask: 4, order: 5, frame: 6 } as const;
+export const OPCODE = { knock: 1, gone: 2, room: 3, ask: 4, order: 5, frame: 6, save: 7 } as const;
 
 export const GONE = [
   "typo",
@@ -65,6 +65,7 @@ export const ASK = union({
   again: struct({}),
   hold: struct({ on: flag }),
   name: struct({ name: NAME }),
+  leave: struct({}),
 });
 export type Ask = TypeOf<typeof ASK>;
 
@@ -75,6 +76,13 @@ export function parcelOf<T>(code: number, codec: Codec<T>, value: T): Parcel {
   out.uint(1, code);
   codec.write(out, value);
   return out.done();
+}
+
+export function saveIn(pressed: Parcel): Parcel {
+  const parcel = new Uint8Array(1 + pressed.length);
+  parcel[0] = OPCODE.save;
+  parcel.set(pressed, 1);
+  return parcel;
 }
 
 export function goneFor(why: Gone): Parcel {

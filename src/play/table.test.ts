@@ -7,10 +7,13 @@ import { Guest } from "./guest.ts";
 
 const STEP = 1000 / TICKS;
 
-function served() {
-  const table = new Table({ seed: 5, temper: "plain" });
+function served(kept?: string) {
   let clock = 0;
+  const table = kept
+    ? Table.resume(kept, () => clock)!
+    : new Table({ seed: 5, temper: "plain" }, () => clock);
   return {
+    save: () => table.save(),
     beat: (secs: number) => {
       for (let left = Math.round(secs * TICKS); left > 0; left--) {
         clock += STEP;
@@ -134,4 +137,49 @@ test("1人のときだけ試合を止められ、友だちが戻ると動き出�
   expect(host.seen.card!.held).toBe(false);
   beat(1);
   expect(host.seen.world!.tick).toBe(tick + TICKS);
+});
+
+test("途中の試合を文字にして別の机で開くと、同じ場面から続き、戻った人が自分の具を動かせる", () => {
+  const { beat, sit, save } = served();
+  const host = sit("a");
+  const friend = sit("b");
+  host.guest.ask({ kind: "ready" });
+  friend.guest.ask({ kind: "ready" });
+  beat(150);
+  const kept = save();
+  const { world } = host.seen;
+  const next = served(kept);
+  const back = next.sit("b");
+  expect(JSON.parse(next.save())).toEqual({
+    ...(JSON.parse(kept) as object),
+    chairs: expect.anything() as unknown,
+    host: friend.seen.card!.you,
+  });
+  expect(back.seen.card!.you).toBe(friend.seen.card!.you);
+  next.beat(1 / TICKS);
+  expect(back.seen.world!.tick).toBe(world!.tick + 1);
+  expect(back.seen.world!.heroes.map((hero) => hero.price)).toEqual(
+    world!.heroes.map((hero) => hero.price),
+  );
+  next.beat(480);
+  expect(back.seen.card!.stage).toBe("over");
+});
+
+test("集まっている間に切れた席は少しの間だけ取っておき、決めた友だちだけで始められる", () => {
+  const { beat, sit } = served();
+  const host = sit("a");
+  const friend = sit("b");
+  const { you } = friend.seen.card!;
+  friend.guest.close();
+  const back = sit("b");
+  expect(back.seen.card!.you).toBe(you);
+  sit("c").guest.close();
+  beat(9);
+  const manned = () => host.seen.card!.seats.filter((seat) => seat.human).map((seat) => seat.id);
+  expect(manned()).toEqual([host.seen.card!.you, you]);
+  back.guest.close();
+  host.guest.ask({ kind: "ready" });
+  beat(1);
+  expect(host.seen.card!.stage).toBe("play");
+  expect(manned()).toEqual([host.seen.card!.you, you]);
 });

@@ -291,7 +291,8 @@ export class Shop {
   #cook(hurry: boolean): void {
     const usual: Usual = usualLeft() ?? { hero: "ebi", temper: "easy", side: AKA };
     this.#host?.close();
-    const house = new House({ seed: Math.floor(Math.random() * 1e9), temper: usual.temper });
+    const plan = { seed: Math.floor(Math.random() * 1e9), temper: usual.temper };
+    const house = new House({ kind: "cook", plan }, tokenLeft());
     if (usual.side === SHIRO) house.host.ask({ kind: "side" });
     house.host.ask({ kind: "hero", hero: usual.hero });
     this.#house = house;
