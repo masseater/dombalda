@@ -42,6 +42,7 @@ export class Flock {
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
+    this.mesh.visible = false;
     this.mesh.count = 0;
   }
 

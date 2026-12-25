@@ -234,30 +234,30 @@ export class Waves {
     );
   }
 
+  #rows(each: (from: number, to: number) => void): void {
+    for (let j = 1; j < N - 1; j++) each(j * N + this.#from[j]!, j * N + this.#to[j]!);
+  }
+
   #ripple(): void {
     const high = this.#high;
     const pace = this.#pace;
-    for (let j = 1; j < N - 1; j++) {
-      const end = j * N + this.#to[j]!;
-      for (let at = j * N + this.#from[j]!; at <= end; at++) {
+    this.#rows((from, to) => {
+      for (let at = from; at <= to; at++) {
         const pull = high[at - 1]! + high[at + 1]! + high[at - N]! + high[at + N]! - 4 * high[at]!;
         pace[at] = (pace[at]! + pull * SPRING) * CALM;
       }
-    }
-    for (let j = 1; j < N - 1; j++) {
-      const end = j * N + this.#to[j]!;
-      for (let at = j * N + this.#from[j]!; at <= end; at++)
-        high[at] = (high[at]! + pace[at]!) * 0.995;
-    }
+    });
+    this.#rows((from, to) => {
+      for (let at = from; at <= to; at++) high[at] = (high[at]! + pace[at]!) * 0.995;
+    });
   }
 
   #soak(): void {
     const dye = this.#dye;
     const goal = this.#goal;
     const flow = this.#flow;
-    for (let j = 1; j < N - 1; j++) {
-      const end = j * N + this.#to[j]!;
-      for (let at = j * N + this.#from[j]!; at <= end; at++) {
+    this.#rows((from, to) => {
+      for (let at = from; at <= to; at++) {
         const c = dye[at]!;
         const spread = dye[at - 1]! + dye[at + 1]! + dye[at - N]! + dye[at + N]! - 4 * c;
         const wish = c + spread * 0.17 + 0.2 * c * (1 - c * c) + 0.16 * (goal[at]! - c);
@@ -266,7 +266,7 @@ export class Waves {
         dye[at] = after;
         flow[at] = rush < -1 ? -1 : rush > 1 ? 1 : rush;
       }
-    }
+    });
     const { radius } = this.#arena;
     const tide = this.#tide;
     if (tide && tide.age < RUSH) {
@@ -371,9 +371,8 @@ export class Waves {
     const shade = this.#shade;
     const slope = 1 / (this.#cell * 2);
     const tilt = slope / STEEP;
-    for (let j = 1; j < N - 1; j++) {
-      const end = j * N + this.#to[j]!;
-      for (let at = j * N + this.#from[j]!; at <= end; at++) {
+    this.#rows((from, end) => {
+      for (let at = from; at <= end; at++) {
         const to = at * 4;
         const c = dye[at]!;
         const gx = (dye[at + 1]! - dye[at - 1]!) * slope;
@@ -390,7 +389,7 @@ export class Waves {
         drifts[to + 1] = (gz / steep) * 127.5 + 127.5;
         drifts[to + 2] = flow[at]! * 127.5 + 127.5;
       }
-    }
+    });
     sea.map.needsUpdate = true;
     drift.map.needsUpdate = true;
   }

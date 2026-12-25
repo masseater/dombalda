@@ -243,7 +243,7 @@ export class Shop {
     this.#dolly.cut();
     this.#attract = new Attract(this.#dolly);
     this.#fit();
-    await this.#stage.dress(POT, AKA);
+    await this.#stage.dress(POT, AKA, true);
     if (errand !== this.#errand) return;
     const front = new Front(
       {

@@ -1,4 +1,5 @@
 import { LinearSRGBColorSpace, WebGPURenderer } from "three/webgpu";
+import type { Object3D } from "three/webgpu";
 import { befriend } from "#/effects/index.ts";
 import type { Aim } from "#/effects/index.ts";
 import { LAMP } from "#/gloss/index.ts";
@@ -18,11 +19,16 @@ export type Grade = "auto" | "fine" | "light";
 
 const ARRIVE = 0.3;
 const HEAVE = 2.8;
+const SPARE = 6;
+const RUSH = 30;
 
 export class Stage {
   readonly renderer: WebGPURenderer;
   #eye = new Eye(AKA);
   #set: Set | undefined;
+  #front = Promise.resolve();
+  #whole = Promise.resolve();
+  #waiting = 0;
   #size = { width: 1, height: 1 };
   #grade: Grade = "auto";
   #pace = new Pace(1);
@@ -49,17 +55,53 @@ export class Stage {
     ]);
   }
 
-  async dress(arena: Arena, side: Side): Promise<void> {
-    this.#set?.close();
-    const eye = new Eye(side);
-    eye.tremor.share = this.#sway;
-    this.#eye = eye;
+  async dress(arena: Arena, side: Side, hurried = false): Promise<void> {
+    this.#eye = new Eye(side);
+    this.#eye.tremor.share = this.#sway;
     this.#finale = undefined;
-    this.#set = new Set(arena, eye, ({ x, z, power }) => {
-      eye.jolt(x, z, power);
-    });
+    this.#gaze = 0;
+    if (this.#set?.arena === arena) this.#set.renew();
+    else this.#build(arena);
     this.#lay();
-    await this.renderer.compileAsync(this.#set.space, eye.camera);
+    this.#waiting++;
+    await (hurried ? this.#front : this.#whole);
+    this.#waiting--;
+  }
+
+  #build(arena: Arena): void {
+    const set = new Set(arena, () => this.#eye);
+    this.#set = set;
+    this.#front = this.#worked(set.cast()).then(() => this.#compiled(set.space));
+    this.#whole = this.#front
+      .then(() => this.#worked(set.furnish()))
+      .then(() => this.#compiled(set.space));
+  }
+
+  async #worked(job: Generator<void>): Promise<void> {
+    let since = performance.now();
+    while (!job.next().done) {
+      if (performance.now() - since < (this.#waiting > 0 ? RUSH : SPARE)) continue;
+      await new Promise((resolve) => {
+        if (this.#waiting > 0) setTimeout(resolve);
+        else requestAnimationFrame(resolve);
+      });
+      since = performance.now();
+    }
+  }
+
+  async #compiled(space: Object3D): Promise<void> {
+    const hidden: Object3D[] = [];
+    const culled: Object3D[] = [];
+    space.traverse((each) => {
+      if (!each.visible) hidden.push(each);
+      if (each.frustumCulled) culled.push(each);
+      each.visible = true;
+      each.frustumCulled = false;
+    });
+    const compiled = this.renderer.compileAsync(space, this.#eye.camera);
+    for (const each of hidden) each.visible = false;
+    for (const each of culled) each.frustumCulled = true;
+    await compiled;
   }
 
   grade(grade: Grade): void {
@@ -92,9 +134,13 @@ export class Stage {
   }
 
   play(scene: Scene, secs: number, focus: { x: number; z: number } | Shot, aim?: Aim): void {
-    this.#set?.play(scene, Math.min(0.1, secs), aim);
     for (const cue of scene.cues)
       if (cue.kind === "fall" && (cue.by === scene.you || cue.to === scene.you)) this.#eye.punch();
+    this.#look(scene, secs, focus);
+    this.#set?.play(scene, Math.min(0.1, secs), aim);
+  }
+
+  #look(scene: Scene, secs: number, focus: { x: number; z: number } | Shot): void {
     if ("far" in focus) {
       this.#eye.hold(focus, secs);
       return;
