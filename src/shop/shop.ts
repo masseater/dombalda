@@ -25,7 +25,7 @@ import { cook, resume, visit } from "#/party/index.ts";
 import type { Party } from "#/party/index.ts";
 import type { Host, Scene } from "#/play/index.ts";
 import { AKA, HEROES, POT, SHIRO } from "#/rules/index.ts";
-import { Sound } from "#/sound/index.ts";
+import { CREDITS, Sound } from "#/sound/index.ts";
 import { Stage } from "#/stage/index.ts";
 import { Attract } from "./attract.ts";
 import { Awake } from "./awake.ts";
@@ -262,11 +262,12 @@ export class Shop {
         settings: () => {
           this.#overlay(
             (close) =>
-              new Rest("音と画面", this.#form(), {
-                resume: close,
-                invite: undefined,
-                leave: undefined,
-              }),
+              new Rest(
+                "音と画面",
+                this.#form(),
+                { resume: close, invite: undefined, leave: undefined },
+                CREDITS,
+              ),
           );
         },
       },

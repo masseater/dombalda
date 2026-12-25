@@ -519,7 +519,7 @@
 
 .ask {
   display: grid;
-  grid-template-columns: calc(92 * var(--u)) 1fr;
+  grid-template-columns: minmax(min-content, calc(92 * var(--u))) 1fr;
   align-items: center;
   border-top: 1px solid var(--edge) !important;
 }
@@ -527,6 +527,7 @@
 .ask legend {
   float: left;
   padding: 0;
+  white-space: nowrap;
 }
 
 .ask-row {
@@ -570,6 +571,17 @@
   border: calc(2.6 * var(--u)) solid var(--aka);
   border-radius: 46% 54% 42% 58% / 60% 44% 56% 40%;
   rotate: -3deg;
+}
+
+.survey-credits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.2em;
+  justify-content: end;
+  margin: 0;
+  padding: 0;
+  font-size: max(12px, calc(12 * var(--u)));
+  list-style: none;
 }
 
 .ticket {
@@ -741,6 +753,10 @@
 .receipt-head .logo {
   height: calc(30 * var(--u));
   margin: calc(-6 * var(--u)) calc(-8 * var(--u));
+}
+
+.receipt-head time {
+  white-space: nowrap;
 }
 
 .receipt-result {
@@ -1072,6 +1088,10 @@
 
   .receipt .stamps {
     width: 88%;
+  }
+
+  .receipt-head .logo {
+    height: calc(24 * var(--u));
   }
 
   .receipt-result h2 {
