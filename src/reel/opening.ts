@@ -2,6 +2,7 @@ import { AKA, SHIRO } from "#/rules/index.ts";
 import type { HeroId, Side } from "#/rules/index.ts";
 import { EAST, faceOf, swung, wayOf } from "./cut.ts";
 import type { Cut } from "./cut.ts";
+import { lit } from "./lamp.ts";
 import { MOMENTS } from "./moments.ts";
 import type { Drama } from "./rehearsal.ts";
 import { onset } from "./score.ts";
@@ -130,7 +131,7 @@ export function opening(score: Score): Cut[] {
   const white = red + third - second;
   const clash = onset(score, "charge", 1);
   return [
-    glide(first, second, AKA),
+    { ...glide(first, second, AKA), lamp: lit(first, (second - first) / 4) },
     glide(second, red, SHIRO),
     charge(red, white, AKA, ["negi", "ebi", "tofu"]),
     charge(white, clash, SHIRO, ["shiitake", "kani", "gyu"]),

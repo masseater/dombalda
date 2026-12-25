@@ -11,7 +11,7 @@ export const MOCHI: Kit = {
   reading: "もち",
   trait: "捕まえて離さない",
   line: "煮えるほど伸びる。つかんで引き寄せ、ふくらんで弾ける",
-  body: { hp: 1290, hpUp: 106, pace: 7.5, high: 3.8 },
+  body: { hp: 1445, hpUp: 118, pace: 7.5, high: 3.8 },
   cook: { secs: 22, keep: 1, over: 0.8 },
   attack: [
     {
@@ -27,7 +27,7 @@ export const MOCHI: Kit = {
       area: PAT,
       uses: ["poke"],
       release: (verbs, by) => {
-        verbs.strike(by, PAT, { harm: 56 });
+        verbs.strike(by, PAT, { harm: 65 });
       },
     },
     {
@@ -46,7 +46,7 @@ export const MOCHI: Kit = {
         verbs.strike(
           by,
           POUND,
-          { harm: 106, heavy: true, slow: { share: 0.25, secs: 0.8 } },
+          { harm: 118, heavy: true, slow: { share: 0.25, secs: 0.8 } },
           { x: by.aimX, z: by.aimZ, face: 0 },
         );
         verbs.splash(by, by.aimX, by.aimZ, 2.2);
@@ -124,7 +124,7 @@ export const MOCHI: Kit = {
         area: PUFF,
         arm: 1.45,
         follow: true,
-        blow: { harm: 236, heavy: true, stun: 0.9 },
+        blow: { harm: 260, heavy: true, stun: 0.9 },
         paint: 6,
       });
     },

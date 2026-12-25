@@ -177,27 +177,34 @@ function fillings(): Cast {
 }
 
 export function hamaguri({ prop, fling, splash, jolt }: Workshop): Repertoire {
-  const lump = prop(24, 1, [clod()]);
-  const heat = prop(6, 9, [simmer(0.2), simmer(0.5), simmer(0.8), simmer(1)]);
-  const jet = prop(6, 13, [
-    jetting(0.6, 0.2, 0, 7, 0.15),
-    jetting(1.5, 0.34, 0.06, 9, 0.12),
-    jetting(1.85, 0.62, 0.28, 10, 0.1),
-    joined([
-      jetting(1.4, 0.82, 0.66, 10, 0.085),
-      crest(arc(0, TAU, 0.74), { high: 0.2, deep: 0.1, claws: 14, ends: () => 1 }, 72),
-    ]),
-    joined([
-      crest(arc(0, TAU, 0.86), { high: 0.3, deep: 0.12, claws: 16, ends: () => 1 }, 72),
-      around(9, (at, turn) =>
-        knob([Math.cos(turn) * 0.7, 0.3 + (at % 3) * 0.2, Math.sin(turn) * 0.7], 0.06, RESIN),
-      ),
-    ]),
-    crest(arc(0, TAU, 0.92), { high: 0.12, deep: 0.1, claws: 16, ends: () => 1 }, 72),
+  const lump = prop(24, 1, [() => clod()]);
+  const heat = prop(6, 9, [
+    () => simmer(0.2),
+    () => simmer(0.5),
+    () => simmer(0.8),
+    () => simmer(1),
   ]);
-  const fence = prop(48, 1, [clam()]);
-  const bowl = prop(4, 1, [rim()]);
-  const relish = prop(4, 1, [fillings()]);
+  const jet = prop(6, 13, [
+    () => jetting(0.6, 0.2, 0, 7, 0.15),
+    () => jetting(1.5, 0.34, 0.06, 9, 0.12),
+    () => jetting(1.85, 0.62, 0.28, 10, 0.1),
+    () =>
+      joined([
+        jetting(1.4, 0.82, 0.66, 10, 0.085),
+        crest(arc(0, TAU, 0.74), { high: 0.2, deep: 0.1, claws: 14, ends: () => 1 }, 72),
+      ]),
+    () =>
+      joined([
+        crest(arc(0, TAU, 0.86), { high: 0.3, deep: 0.12, claws: 16, ends: () => 1 }, 72),
+        around(9, (at, turn) =>
+          knob([Math.cos(turn) * 0.7, 0.3 + (at % 3) * 0.2, Math.sin(turn) * 0.7], 0.06, RESIN),
+        ),
+      ]),
+    () => crest(arc(0, TAU, 0.92), { high: 0.12, deep: 0.1, claws: 16, ends: () => 1 }, 72),
+  ]);
+  const fence = prop(48, 1, [() => clam()]);
+  const bowl = prop(4, 1, [() => rim()]);
+  const relish = prop(4, 1, [() => fillings()]);
   const stance = new Stance();
   return {
     shots: {
@@ -224,7 +231,7 @@ export function hamaguri({ prop, fling, splash, jolt }: Workshop): Repertoire {
             .turn(Math.PI - turn)
             .turn(1.3 + Math.sin(at * 2.1) * 0.08, Z)
             .size(1.16, 0.72, 0.98);
-          fence.flocks[0]!.add(stance.matrix, play.side, play.done);
+          fence.at(0)?.add(stance.matrix, play.side, play.done);
         }
       },
     },

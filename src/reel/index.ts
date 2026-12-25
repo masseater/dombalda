@@ -2,6 +2,8 @@ export { Broadcast } from "./broadcast.ts";
 export type { Match } from "./broadcast.ts";
 export type { Caption } from "./captions.ts";
 export { EyeTrack } from "./eye-track.ts";
+export { glowAt } from "./lamp.ts";
+export type { Glow } from "./lamp.ts";
 export type { Track } from "./eye-track.ts";
 export { Pace } from "./pace.ts";
 export { Rehearsal, trialOf } from "./rehearsal.ts";

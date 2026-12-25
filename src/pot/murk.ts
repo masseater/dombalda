@@ -14,8 +14,9 @@ import {
   smoothstep,
   vec3,
 } from "three/tsl";
-import { BufferAttribute, BufferGeometry, DoubleSide, MeshBasicNodeMaterial } from "three/webgpu";
-import { f1, f3, flat, paintOf, paints } from "#/gloss/index.ts";
+import { BufferAttribute, BufferGeometry, FrontSide } from "three/webgpu";
+import type { MeshBasicNodeMaterial } from "three/webgpu";
+import { f1, f3, flat, lampPower, paintOf, paints, seen } from "#/gloss/index.ts";
 import type { F1, F3, Paint } from "#/gloss/index.ts";
 import { plain } from "#/mold/index.ts";
 import type { Coat, Point } from "#/mold/index.ts";
@@ -24,20 +25,22 @@ export interface Glow {
   at: Point;
   paint: Paint;
   reach: number;
+  lamp?: boolean;
 }
 
 function litBy(glows: readonly Glow[]): F3 {
   const normal = normalize(normalWorld);
   return f3(
     glows
-      .map(({ at, paint, reach }) => {
+      .map(({ at, paint, reach, lamp }) => {
         const toward = vec3(...at).sub(positionWorld);
         const far = length(toward);
         const face = max(dot(normal, toward.div(far)), 0)
           .mul(0.86)
           .add(0.14);
         const near = float(1).sub(far.div(reach)).clamp(0, 1);
-        return flat(paint).mul(face).mul(near.mul(near));
+        const light = flat(paint).mul(face).mul(near.mul(near));
+        return lamp ? light.mul(lampPower) : light;
       })
       .reduce((sum, each) => sum.add(each), vec3(0.032, 0.028, 0.023)),
   );
@@ -45,10 +48,7 @@ function litBy(glows: readonly Glow[]): F3 {
 
 export function murky(glows: readonly Glow[]): MeshBasicNodeMaterial {
   const { raw, loose } = paints();
-  const material = new MeshBasicNodeMaterial();
-  material.colorNode = raw.mul(mix(litBy(glows), vec3(1, 1, 1), loose));
-  material.side = DoubleSide;
-  return material;
+  return seen(f3(raw.mul(mix(litBy(glows), vec3(1, 1, 1), loose))));
 }
 
 export function seam(value: F1, pitch: number, thick: number): F1 {
@@ -109,9 +109,7 @@ export function walls(
   shape.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
   shape.setIndex(faces);
   shape.computeBoundingSphere();
-  const material = new MeshBasicNodeMaterial();
-  material.colorNode = paint.mul(litBy(glows));
-  return { shape, material };
+  return { shape, material: seen(f3(paint.mul(litBy(glows))), FrontSide) };
 }
 
 export function bright(hex: number): Coat {

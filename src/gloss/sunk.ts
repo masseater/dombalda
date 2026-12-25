@@ -1,18 +1,16 @@
-import {
-  CanvasTexture,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  RepeatWrapping,
-} from "three/webgpu";
+import { RepeatWrapping } from "three/webgpu";
+import type { DataTexture } from "three/webgpu";
 import { TAU } from "#/math.ts";
 import { diceOf } from "#/rules/index.ts";
 import type { Dice } from "#/rules/index.ts";
+import { pictured } from "./picture.ts";
+import type { Pen } from "./picture.ts";
 
 const SIDE = 1024;
 
-type Draw = (pen: CanvasRenderingContext2D, dice: Dice) => void;
+type Draw = (pen: Pen, dice: Dice) => void;
 
-const oval = (pen: CanvasRenderingContext2D, x: number, y: number, a: number, b: number) => {
+const oval = (pen: Pen, x: number, y: number, a: number, b: number) => {
   pen.beginPath();
   pen.ellipse(x, y, a, b, 0, 0, TAU);
 };
@@ -92,14 +90,7 @@ const curdSkin: Draw = (pen) => {
 
 const LAID: readonly Draw[] = [noodle, kelp, enoki, curdSkin, leek, carrot, leek, enoki, leek];
 
-let map: CanvasTexture | undefined;
-
-export function sunkMap(): CanvasTexture {
-  if (map) return map;
-  const canvas = document.createElement("canvas");
-  canvas.width = SIDE;
-  canvas.height = SIDE;
-  const pen = canvas.getContext("2d")!;
+function strewn(pen: Pen): void {
   const dice = diceOf(23);
   for (let at = 0; at < 118; at++) {
     const x = dice.next() * SIDE;
@@ -115,12 +106,14 @@ export function sunkMap(): CanvasTexture {
         pen.restore();
       }
   }
-  map = new CanvasTexture(canvas);
-  map.colorSpace = "srgb";
+}
+
+let map: DataTexture | undefined;
+
+export function sunkMap(): DataTexture {
+  if (map) return map;
+  map = pictured(SIDE, SIDE, strewn);
   map.wrapS = RepeatWrapping;
   map.wrapT = RepeatWrapping;
-  map.magFilter = LinearFilter;
-  map.minFilter = LinearMipmapLinearFilter;
-  map.anisotropy = 4;
   return map;
 }

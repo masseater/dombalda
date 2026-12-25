@@ -2,6 +2,9 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
+import { linePath, record } from "./booth.ts";
+import { LINES } from "./lines.ts";
+import type { LineId } from "./lines.ts";
 import { CASES, JARS } from "./shelf.ts";
 import type { CaseId, JarId } from "./shelf.ts";
 
@@ -40,8 +43,9 @@ function digest(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-export function jarPath(id: JarId): string {
-  return join(root, "jars", id + extname(JARS[id].url));
+export function jarPath(id: JarId | LineId): string {
+  if (id in LINES) return linePath(root, id as LineId);
+  return join(root, "jars", id + extname(JARS[id as JarId].url));
 }
 
 export async function stock(): Promise<void> {
@@ -56,4 +60,5 @@ export async function stock(): Promise<void> {
     if (digest(bytes) !== sha256) throw new Error(`${id} の要約値が違う ${digest(bytes)}`);
     writeFileSync(path, bytes);
   }
+  await record(root);
 }

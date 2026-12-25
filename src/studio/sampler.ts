@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 import { jarPath, recordings } from "./larder.ts";
+import type { LineId } from "./lines.ts";
 import type { CaseId, JarId } from "./shelf.ts";
 import { middle, strayOf, strength, strikeOf, takeFrom } from "./takes.ts";
 import type { Take } from "./takes.ts";
@@ -123,7 +124,7 @@ interface Shape {
 export type Voicing = Shape &
   (
     | { from: CaseId; folder: string; like?: RegExp }
-    | { jar: JarId; at: readonly number[]; pitch?: number }
+    | { jar: JarId | LineId; at: readonly number[]; pitch?: number }
   );
 
 interface Zone {
@@ -144,7 +145,7 @@ function kept(path: string): Take {
   return take;
 }
 
-export function recorded(jar: JarId): { data: Float32Array; rate: number } {
+export function recorded(jar: JarId | LineId): { data: Float32Array; rate: number } {
   const take = kept(jarPath(jar));
   return { data: middle(take), rate: take.rate };
 }

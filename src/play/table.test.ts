@@ -101,7 +101,7 @@ test("切れた客の具はCPUが引き継ぎ、同じ札で戻ると続きを�
   expect(along).toBeGreaterThan(2);
 });
 
-test("終わったあとに「もう一杯」で、同じ具のまま集まり直して次を始められる", () => {
+test("終わったあとに「もう一杯」で、同じ具のまま集まり直し、前の試合の場面を引きずらずに次を始められる", () => {
   const { beat, sit } = served();
   const host = sit("a");
   host.guest.ask({ kind: "ready" });
@@ -113,9 +113,12 @@ test("終わったあとに「もう一杯」で、同じ具のまま集まり�
   host.guest.ask({ kind: "again" });
   expect(host.seen.card!.stage).toBe("gather");
   expect(host.seen.card!.seats[0]!.hero).toBe(hero);
+  const heard: number[] = [];
+  host.guest.onFrame(({ sheet }) => heard.push(sheet.tick));
   host.guest.ask({ kind: "ready" });
   beat(2);
   expect(host.seen.card!.stage).toBe("play");
+  expect(heard[0]).toBe(1);
 });
 
 test("1人のときだけ試合を止められ、友だちが戻ると動き出す", () => {

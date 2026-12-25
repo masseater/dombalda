@@ -9,8 +9,9 @@ export const HAMAGURI: Kit = {
   name: "蛤",
   reading: "はまぐり",
   trait: "だしで味方を治す",
-  line: "煮えると口が開き、濃いだしで味方を治す。生のうちは殻が固い",
-  body: { hp: 1080, hpUp: 88, pace: 7.7, high: 3.2 },
+  line: "だしを吹いて味方をいちばん治す。生のうちは殻が固い",
+  crust: { raw: 0.8 },
+  body: { hp: 990, hpUp: 82, pace: 7.7, high: 3.2 },
   cook: { secs: 18, keep: 1.5, over: 0.6 },
   attack: [
     {
@@ -30,7 +31,7 @@ export const HAMAGURI: Kit = {
           speed: 24,
           reach: 8.5,
           radius: 0.65,
-          blow: { harm: 52 },
+          blow: { harm: 47 },
         });
       },
     },
@@ -53,8 +54,8 @@ export const HAMAGURI: Kit = {
         area: SPOUT,
         at: { x: by.aimX, z: by.aimZ, face: 0 },
         arm: 0.4,
-        blow: { harm: 92, heavy: true },
-        help: { heal: by.prime ? 150 : 92 },
+        blow: { harm: 82, heavy: true },
+        help: { heal: by.prime ? 82 : 54 },
         paint: 3.8,
       });
     },
@@ -75,7 +76,7 @@ export const HAMAGURI: Kit = {
     uses: ["help", "escape"],
     release: (verbs, by) => {
       verbs.steel(by, 0.7, 1.2);
-      verbs.aid(by, SHELL, { guard: { amount: by.prime ? 230 : 150, secs: 3.5 } });
+      verbs.aid(by, SHELL, { guard: { amount: by.prime ? 160 : 105, secs: 3.5 } });
     },
   },
   ult: {
@@ -100,7 +101,7 @@ export const HAMAGURI: Kit = {
         every: {
           secs: 0.5,
           blow: { harm: 18, slow: { share: 0.25, secs: 0.6 } },
-          help: { heal: 34, cook: 4 },
+          help: { heal: 17, cook: 4 },
         },
         paint: 6.5,
       });

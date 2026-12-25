@@ -3,8 +3,11 @@ import type { Strike } from "#/score/index.ts";
 import {
   blank,
   crestOf,
+  dress,
   drive,
+  echo,
   gainOf,
+  hall,
   lay,
   limit,
   loudest,
@@ -13,7 +16,7 @@ import {
   samples,
   tone,
 } from "#/studio/index.ts";
-import type { Band, JarId, Wave } from "#/studio/index.ts";
+import type { Band, JarId, LineId, Wave } from "#/studio/index.ts";
 
 export interface Trim {
   db?: number;
@@ -26,7 +29,7 @@ export interface Trim {
 }
 
 export interface Cut extends Trim {
-  jar: JarId;
+  jar: JarId | LineId;
   at: number;
   secs: number;
   pitch?: number;
@@ -45,6 +48,7 @@ export interface Dish {
   db?: number;
   dirt?: number;
   loop?: number;
+  spoken?: boolean;
 }
 
 const EVEN = 0.1;
@@ -52,6 +56,13 @@ const LOUD = -14;
 const CEILING = -1.5;
 const REACH = 0.1;
 const FAINT = 0.012;
+const RING = 0.34;
+const SHOP = hall({ secs: 0.38, bright: 6500, dark: 2400, near: 0.8, before: 0.008, seed: 41 });
+const FAR = -20;
+const SPOKEN = {
+  drive: 1.2,
+  squeeze: { over: -26, ratio: 4, attack: 0.003, release: 0.07, knee: 8 },
+};
 
 function cutFrom({ jar, at, secs, pitch = 0, bend = 0 }: Cut): Float32Array {
   const { data, rate } = recorded(jar);
@@ -118,13 +129,21 @@ function trimmed(data: Float32Array): Float32Array {
   return data.slice(Math.max(0, first - samples(0.001)));
 }
 
-export function brewed({ layers, db = 0, dirt = 0, loop }: Dish): Float32Array {
-  const secs = Math.max(...layers.map((layer) => (layer.late ?? 0) + layer.secs));
-  const wave = blank(samples(secs));
+function called(wave: Wave): Wave {
+  const voice = dress(wave, SPOKEN);
+  lay(voice, echo(voice, SHOP), 0, gainOf(FAR));
+  return voice;
+}
+
+export function brewed({ layers, db = 0, dirt = 0, loop, spoken = false }: Dish): Float32Array {
+  const ring = spoken ? RING : 0;
+  const secs = Math.max(...layers.map((layer) => (layer.late ?? 0) + layer.secs)) + ring;
+  const mixed = blank(samples(secs));
   for (const layer of layers) {
     const data = laid(layer);
-    lay(wave, [data, data], samples(layer.late ?? 0));
+    lay(mixed, [data, data], samples(layer.late ?? 0));
   }
+  const wave = spoken ? called(mixed) : mixed;
   tone(wave, [{ kind: "high", hz: 38 }]);
   if (dirt > 0) drive(wave, dirt);
   for (let pass = 0; pass < 3; pass++) {

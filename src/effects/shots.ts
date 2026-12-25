@@ -19,8 +19,8 @@ function blob(size: number, coat = () => RESIN): Cast {
 }
 
 export function common({ prop }: Workshop): Repertoire {
-  const boil = prop(24, 1, [blob(0.52)]);
-  const yolk = prop(40, 1, [blob(0.36, () => graded(0xf09018, 0xf5a82a, 0.5, 1.8))]);
+  const boil = prop(24, 1, [() => blob(0.52)]);
+  const yolk = prop(40, 1, [() => blob(0.36, () => graded(0xf09018, 0xf5a82a, 0.5, 1.8))]);
   return {
     shots: {
       boil: (play) => {

@@ -37,10 +37,6 @@
   object-fit: contain;
 }
 
-.photo:not([src]) {
-  visibility: hidden;
-}
-
 .pencil {
   position: absolute;
   top: 0;
@@ -268,10 +264,11 @@
   letter-spacing: 0.1em;
 }
 
-.machine-note {
+.front .machine-note {
   position: absolute;
-  bottom: calc(100% + 6 * var(--u));
+  top: calc(100% + 8 * var(--u));
   right: 0;
+  text-wrap: balance;
   padding: calc(6 * var(--u)) calc(12 * var(--u));
   background: var(--paper);
   border: calc(1.5 * var(--u)) solid var(--ink);
@@ -522,7 +519,7 @@
 
 .ask {
   display: grid;
-  grid-template-columns: calc(92 * var(--u)) 1fr;
+  grid-template-columns: minmax(min-content, calc(92 * var(--u))) 1fr;
   align-items: center;
   border-top: 1px solid var(--edge) !important;
 }
@@ -530,6 +527,7 @@
 .ask legend {
   float: left;
   padding: 0;
+  white-space: nowrap;
 }
 
 .ask-row {
@@ -575,6 +573,17 @@
   rotate: -3deg;
 }
 
+.survey-credits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.2em;
+  justify-content: end;
+  margin: 0;
+  padding: 0;
+  font-size: max(12px, calc(12 * var(--u)));
+  list-style: none;
+}
+
 .ticket {
   justify-items: center;
   width: min(100%, calc(330 * var(--u)));
@@ -591,6 +600,19 @@
   text-indent: 0.1em;
   user-select: text;
   -webkit-user-select: text;
+}
+
+[data-state="calling"] .ticket-code {
+  animation: calling 1.5s steps(5) infinite;
+}
+
+@keyframes calling {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
 }
 
 [data-state="failed"] .ticket-code {
@@ -733,6 +755,10 @@
   margin: calc(-6 * var(--u)) calc(-8 * var(--u));
 }
 
+.receipt-head time {
+  white-space: nowrap;
+}
+
 .receipt-result {
   display: flex;
   gap: calc(16 * var(--u));
@@ -844,7 +870,7 @@
   display: grid;
   align-items: end;
   justify-items: center;
-  padding: calc(40 * var(--u));
+  padding: calc(16 * var(--u)) calc(16 * var(--u)) 17vh;
 }
 
 .notice {
@@ -860,6 +886,10 @@
 @media (max-aspect-ratio: 9/10) {
   .room {
     --u: clamp(0.86px, min(100vw / 390, 100dvh / 700), 1.6px);
+  }
+
+  .closed {
+    padding-bottom: 20vh;
   }
 
   .machine {
@@ -885,8 +915,11 @@
     left: calc(10 * var(--u));
   }
 
-  .machine-note {
+  .front .machine-note {
+    top: auto;
     right: calc(10 * var(--u));
+    bottom: calc(100% + 6 * var(--u));
+    max-width: calc(100% - 98 * var(--u));
   }
 
   .gather .tanzaku {
@@ -976,6 +1009,21 @@
     min-width: calc(62 * var(--u));
   }
 
+  .vend-back {
+    top: auto;
+    bottom: calc(16 * var(--u) + var(--safe-bottom));
+  }
+
+  .closed {
+    align-items: center;
+    justify-items: end;
+    padding: calc(16 * var(--u));
+  }
+
+  .notice {
+    width: calc(50vw - 56 * var(--u));
+  }
+
   .gather .machine {
     right: calc(10 * var(--u) + var(--safe-right));
     width: calc(486 * var(--u));
@@ -984,7 +1032,7 @@
   .gather .tanzaku {
     right: calc(504 * var(--u) + var(--safe-right));
     padding-top: calc(0.4em + var(--safe-top));
-    font-size: calc(30 * var(--u));
+    font-size: max(29px, calc(30 * var(--u)));
   }
 
   .dishes {
@@ -1024,6 +1072,11 @@
     grid-row: 1 / 5;
   }
 
+  [data-state="failed"] .ticket {
+    grid-template-columns: 1fr;
+    width: min(100%, calc(330 * var(--u)));
+  }
+
   .receipt-desk {
     width: min(100%, calc(780 * var(--u)));
   }
@@ -1035,6 +1088,10 @@
 
   .receipt .stamps {
     width: 88%;
+  }
+
+  .receipt-head .logo {
+    height: calc(24 * var(--u));
   }
 
   .receipt-result h2 {

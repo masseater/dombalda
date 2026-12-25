@@ -6,6 +6,7 @@ import { held } from "./prop.ts";
 import { pulsed, shifted } from "./repertoire.ts";
 import type { Effect, Repertoire, Workshop } from "./repertoire.ts";
 import { arc, around, crest, domed, knob, lace, leading } from "./sculpts.ts";
+import type { Recipe } from "./sculpts.ts";
 
 const surge = (v: number) => domed(v) * mix(0.66, 1, v);
 
@@ -22,20 +23,21 @@ function scraps(from: number, to: number, radius: number): Cast {
   );
 }
 
-function swing(wide: number, way: 1 | -1): Cast[] {
+function swing(wide: number, way: 1 | -1): Recipe[] {
   const [from, to] = [-wide * way, wide * way];
   return [
-    crest(arc(from, from * 0.1, 0.62), { high: 0.36, deep: 0.17, curl: 0.6, claws: 4 }, 26),
-    crest(arc(from, to, 0.7), { high: 0.62, deep: 0.23, claws: 8, ends: surge }, 52),
-    joined([
-      crest(arc(from * 0.2, to, 0.76), { high: 0.46, deep: 0.22, claws: 6, ends: surge }, 38),
-      scraps(from, from * 0.1, 0.7),
-    ]),
-    scraps(from, to, 0.86),
+    () => crest(arc(from, from * 0.1, 0.62), { high: 0.36, deep: 0.17, curl: 0.6, claws: 4 }, 26),
+    () => crest(arc(from, to, 0.7), { high: 0.62, deep: 0.23, claws: 8, ends: surge }, 52),
+    () =>
+      joined([
+        crest(arc(from * 0.2, to, 0.76), { high: 0.46, deep: 0.22, claws: 6, ends: surge }, 38),
+        scraps(from, from * 0.1, 0.7),
+      ]),
+    () => scraps(from, to, 0.86),
   ];
 }
 
-function walls(wide: number): Cast[] {
+function walls(wide: number): Recipe[] {
   const row = (radius: number, high: number) =>
     crest(
       arc(-wide, wide, radius),
@@ -43,11 +45,11 @@ function walls(wide: number): Cast[] {
       Math.round(24 + radius * 30),
     );
   return [
-    row(0.3, 0.17),
-    joined([row(0.34, 0.12), row(0.58, 0.28)]),
-    joined([row(0.36, 0.06), row(0.6, 0.18), row(0.87, 0.34)]),
-    joined([row(0.62, 0.08), row(0.89, 0.24), scraps(-wide, wide, 0.7)]),
-    joined([row(0.9, 0.1), scraps(-wide, wide, 0.88)]),
+    () => row(0.3, 0.17),
+    () => joined([row(0.34, 0.12), row(0.58, 0.28)]),
+    () => joined([row(0.36, 0.06), row(0.6, 0.18), row(0.87, 0.34)]),
+    () => joined([row(0.62, 0.08), row(0.89, 0.24), scraps(-wide, wide, 0.7)]),
+    () => joined([row(0.9, 0.1), scraps(-wide, wide, 0.88)]),
   ];
 }
 
@@ -91,13 +93,13 @@ export function ebi({ prop, fling, splash, jolt }: Workshop): Repertoire {
   };
   const wall = prop(4, 13, walls(a.area!.wide));
   const bloom = prop(4, 13, [
-    lace(4, 0.1, 0.52, 0.06),
-    lace(4, 0.14, 0.86, 0.09),
-    lace(4, 0.2, 1, 0.06),
-    lace(4, 0.26, 1, 0.035),
-    lace(4, 0.36, 1, 0.02),
+    () => lace(4, 0.1, 0.52, 0.06),
+    () => lace(4, 0.14, 0.86, 0.09),
+    () => lace(4, 0.2, 1, 0.06),
+    () => lace(4, 0.26, 1, 0.035),
+    () => lace(4, 0.36, 1, 0.02),
   ]);
-  const wheel = prop(2, 12, [pinwheel(0), pinwheel(1)]);
+  const wheel = prop(2, 12, [() => pinwheel(0), () => pinwheel(1)]);
   return {
     struck: {
       attack: [

@@ -4,6 +4,7 @@ export { crestOf, drive, limit } from "./dynamics.ts";
 export { tone } from "./filter.ts";
 export type { Band } from "./filter.ts";
 export { stock } from "./larder.ts";
+export type { LineId } from "./lines.ts";
 export { centroid, gauge, loudest, loudness, octaves, onsets } from "./meter.ts";
 export type { Gauge } from "./meter.ts";
 export { midiOf } from "./midi.ts";

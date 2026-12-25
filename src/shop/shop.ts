@@ -25,7 +25,7 @@ import { cook, resume, visit } from "#/party/index.ts";
 import type { Party } from "#/party/index.ts";
 import type { Host, Scene } from "#/play/index.ts";
 import { AKA, HEROES, POT, SHIRO } from "#/rules/index.ts";
-import { Sound } from "#/sound/index.ts";
+import { CREDITS, Sound } from "#/sound/index.ts";
 import { Stage } from "#/stage/index.ts";
 import { Attract } from "./attract.ts";
 import { Awake } from "./awake.ts";
@@ -57,10 +57,6 @@ interface Room {
 
 function companyOf(card: RoomCard | undefined): number {
   return card?.seats.filter((seat) => seat.human).length ?? 0;
-}
-
-function drawable(): boolean {
-  return "gpu" in navigator || document.createElement("canvas").getContext("webgl2") !== null;
 }
 
 export class Shop {
@@ -123,14 +119,17 @@ export class Shop {
   }
 
   async open(): Promise<void> {
-    if (!drawable()) {
-      this.#shut("この端末では鍋を描けない。新しい Chrome か Safari で開く");
-      return;
-    }
     const code = location.hash.slice(1).toUpperCase();
     const kept = resume(code);
-    await this.#stage.open();
+    try {
+      await this.#stage.open();
+    } catch (error) {
+      kept?.leave();
+      this.#shut("この端末では鍋を描けない。新しい Chrome か Safari で開く");
+      throw error;
+    }
     this.#stage.renderer.onDeviceLost = () => {
+      void this.#stage.renderer.setAnimationLoop(null);
       this.#shut("画面を描けなくなった", {
         name: "店を開け直す",
         go: () => {
@@ -153,7 +152,6 @@ export class Shop {
   #shut(text: string, press?: { name: string; go: () => void }): void {
     this.#errand++;
     void this.#noren.drop();
-    void this.#stage.renderer.setAnimationLoop(null);
     this.#clear();
     this.#push(new Closed(text, press));
   }
@@ -245,7 +243,7 @@ export class Shop {
     this.#dolly.cut();
     this.#attract = new Attract(this.#dolly);
     this.#fit();
-    await this.#stage.dress(POT, AKA);
+    await this.#stage.dress(POT, AKA, true);
     if (errand !== this.#errand) return;
     const front = new Front(
       {
@@ -264,11 +262,12 @@ export class Shop {
         settings: () => {
           this.#overlay(
             (close) =>
-              new Rest("音と画面", this.#form(), {
-                resume: close,
-                invite: undefined,
-                leave: undefined,
-              }),
+              new Rest(
+                "音と画面",
+                this.#form(),
+                { resume: close, invite: undefined, leave: undefined },
+                CREDITS,
+              ),
           );
         },
       },

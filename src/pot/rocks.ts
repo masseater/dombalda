@@ -1,6 +1,7 @@
 import { clamp, mix, TAU } from "#/math.ts";
-import { mixPaint, paintOf } from "#/gloss/index.ts";
-import { joined, mottle, placed, skin, strand, vein, painted } from "#/mold/index.ts";
+import { Mesh } from "three/webgpu";
+import { coated, mixPaint, paintOf } from "#/gloss/index.ts";
+import { joined, mottle, painted, shapeOf, skin, strand, vein } from "#/mold/index.ts";
 import type { Cast, Coat, Point } from "#/mold/index.ts";
 import type { Arena } from "#/rules/index.ts";
 
@@ -156,14 +157,18 @@ function kelp(r: number): Cast {
 
 const LAID = [lotus, konjac, carrot, daikon, kelp] as const;
 
-export function rocks(arena: Arena): Cast {
+export function rocks(arena: Arena): Mesh[] {
   const half = arena.rocks.length / 2;
-  return joined(
-    arena.rocks.map(({ x, z, r }, at) =>
-      placed(LAID[(at % half) % LAID.length]!(r), {
-        at: [x, 0, z],
-        turn: [0, at < half ? 0.4 : 0.4 + Math.PI, 0],
-      }),
-    ),
-  );
+  return arena.rocks.map(({ x, z, r }, at) => {
+    const kind = at % half;
+    const mesh = new Mesh(
+      shapeOf(`rock/${kind}`, () => LAID[kind % LAID.length]!(r)),
+      coated(),
+    );
+    mesh.position.set(x, 0, z);
+    mesh.rotation.y = at < half ? 0.4 : 0.4 + Math.PI;
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+    return mesh;
+  });
 }

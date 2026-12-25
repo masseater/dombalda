@@ -122,6 +122,12 @@ export class Ladle {
     return [{ x, z, toX: x, toZ: z, wide: 5.5 + this.#high * 0.08, dark }];
   }
 
+  renew(): void {
+    this.#high = AWAY;
+    this.#tip = 0;
+    this.#left = 1;
+  }
+
   draw(flow: FlowState, secs: number): void {
     const since = flow.ladleSince / TICKS;
     const pouring = flow.ladle === "pour";

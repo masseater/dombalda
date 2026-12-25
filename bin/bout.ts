@@ -4,16 +4,29 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { cardsOf, playOut, reportOf } from "#/ledger/index.ts";
-import type { Card, MatchRecord, Wits } from "#/ledger/index.ts";
+import type { Card, Deal, MatchRecord, Role, Wits } from "#/ledger/index.ts";
 import { TEMPERS } from "#/rules/index.ts";
 
 const WITS: readonly Wits[] = [...TEMPERS, "novice"];
 
-function witsOf(text: string): Wits[] {
+function pick<T extends Role>(text: string, known: readonly T[]): T[] {
   return text.split(",").map((name) => {
-    const wits = WITS.find((each) => each === name);
-    if (!wits) throw new Error(`知らない強さ ${name}`);
-    return wits;
+    const role = known.find((each) => each === name);
+    if (!role) throw new Error(`知らない強さ ${name}`);
+    return role;
+  });
+}
+
+function dealsIn(text: string, usual: Pick<Deal, "count" | "from" | "blind">): Deal[] {
+  return text.split(" ").map((each) => {
+    const [sides = "", count = usual.count] = each.split(":");
+    const [crew = "", rivals = crew] = sides.split("/");
+    return {
+      ...usual,
+      count: Number(count),
+      crew: pick(crew, [...WITS, "mate"]),
+      rivals: pick(rivals, WITS),
+    };
   });
 }
 
@@ -37,27 +50,24 @@ if (isMainThread) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      deals: { type: "string", default: "keen" },
       count: { type: "string", default: "160" },
       from: { type: "string", default: "1000" },
-      crew: { type: "string", default: "keen" },
-      rivals: { type: "string" },
       blind: { type: "boolean", default: false },
       part: { type: "string", default: "0/1" },
       out: { type: "string" },
     },
   });
   const [part = 0, parts = 1] = values.part.split("/").map(Number);
-  const cards = cardsOf({
-    count: Number(values.count),
-    from: Number(values.from),
-    crew: witsOf(values.crew),
-    rivals: witsOf(values.rivals ?? values.crew),
-    blind: values.blind,
-  });
+  const { count, from, blind } = values;
+  const deals = dealsIn(values.deals, { count: Number(count), from: Number(from), blind });
+  const cards = deals.flatMap((deal) =>
+    cardsOf(deal).filter((_, at) => Math.floor(at / 2) % parts === part),
+  );
   const records =
     positionals.length > 0
       ? positionals.flatMap((path) => JSON.parse(readFileSync(path, "utf8")) as MatchRecord[])
-      : await playAll(cards.filter((_, at) => Math.floor(at / 2) % parts === part));
+      : await playAll(cards);
   if (values.out) {
     mkdirSync(dirname(values.out), { recursive: true });
     writeFileSync(values.out, JSON.stringify(records));

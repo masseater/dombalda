@@ -1,4 +1,5 @@
 import type { Dish } from "./brew.ts";
+import { CLERK } from "./clerk.ts";
 import { COUNTER } from "./counter.ts";
 import { HEROES } from "./heroes.ts";
 import { FIGHT, TALE } from "./pot.ts";
@@ -17,5 +18,6 @@ const heroes = Object.fromEntries(
 
 export const MENUS: Record<string, Record<string, Dish>> = {
   counter: COUNTER,
+  clerk: CLERK,
   foley: { ...heroes, ...FIGHT, ...TALE },
 };

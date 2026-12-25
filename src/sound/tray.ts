@@ -1,6 +1,7 @@
 import { clamp } from "#/math.ts";
 import { RANKS } from "./orders.ts";
 import type { Crowd, Order, Rank } from "./orders.ts";
+import type { Saying } from "./clerk.ts";
 import type { DishId, Pantry, Serving, TapId } from "./pantry.ts";
 import type { Rig } from "./rig.ts";
 
@@ -51,6 +52,7 @@ const TUNED: ReadonlySet<DishId> = new Set([
   ...(["tofuA", "tofuUlt", "hamaguriA", "hamaguriUlt", "shiitakeUlt"] as const),
 ]);
 const TAP_DB = -5;
+const SAY_DB = 0;
 const CENTRE: Seat = { db: 0, pan: 0 };
 
 const gainOf = (db: number) => 10 ** (db / 20);
@@ -129,6 +131,15 @@ export class Tray {
     if (!serving || !this.#room(tap, undefined, weight)) return;
     const at = this.#rig.context.currentTime;
     this.#play(serving, { at, db: TAP_DB, pan: 0, rate: 1, key: tap, weight }, this.#rig.front);
+  }
+
+  say({ line, at }: Saying): void {
+    const serving = this.#pantry.line(line);
+    if (!serving) return;
+    const said = { at, db: SAY_DB, pan: 0, rate: 1, key: "clerk", weight: weightOf("star", 0) };
+    this.#play(serving, said, this.#rig.voice);
+    this.#trace({ dish: ["clerk", line].join(":"), rank: "main", at, db: SAY_DB, rate: 1 });
+    this.#rig.attend(at, serving.secs);
   }
 
   loop(dish: DishId): GainNode | undefined {

@@ -2,14 +2,14 @@ import { Vector3 } from "three/webgpu";
 import { clamp, mix, TAU } from "#/math.ts";
 import { Stance } from "#/flock/index.ts";
 import { kitOf } from "#/heroes/index.ts";
-import { graded, joined, placed, sheet, skin, tube } from "#/mold/index.ts";
+import { cotton, graded, joined, placed, sheet, skin, tube } from "#/mold/index.ts";
 import type { Cast } from "#/mold/index.ts";
 import { diceOf } from "#/rules/index.ts";
 import { leekRing } from "./bits.ts";
 import { held } from "./prop.ts";
 import type { Play } from "./prop.ts";
 import type { Repertoire, Workshop } from "./repertoire.ts";
-import { around, cotton } from "./sculpts.ts";
+import { around } from "./sculpts.ts";
 
 const X = new Vector3(1, 0, 0);
 const Z = new Vector3(0, 0, 1);
@@ -127,14 +127,27 @@ const HOOPS = [2.4, 5, 7.8, 10.8, 14, 17.4];
 
 export function negi({ prop, fling, splash, jolt }: Workshop): Repertoire {
   const { a } = kitOf("negi");
-  const slice = prop(30, 1, [leekRing(0.22)]);
-  const hoop = prop(30, 1, [leekRing(0.12)]);
-  const bullet = prop(4, 1, [core()]);
-  const smoke = prop(6, 12, [muzzle(0), muzzle(0.5), muzzle(0.9), muzzle(1.25)]);
-  const puff = prop(48, 1, [cotton(1, 12)]);
-  const husk = prop(6, 1, [joined([sheath(), blades(0.55)]), joined([sheath(), blades(1)])]);
-  const needles = [needle(1), needle(2), needle(5)].map((cast) => prop(80, 1, [cast]));
-  const bed = prop(4, 1, [litter(26, 0), litter(52, 0.03), litter(84, 0.08), litter(116, 0.16)]);
+  const slice = prop(30, 1, [() => leekRing(0.22)]);
+  const hoop = prop(30, 1, [() => leekRing(0.12)]);
+  const bullet = prop(4, 1, [() => core()]);
+  const smoke = prop(6, 12, [
+    () => muzzle(0),
+    () => muzzle(0.5),
+    () => muzzle(0.9),
+    () => muzzle(1.25),
+  ]);
+  const puff = prop(48, 1, [() => cotton(1, 12)]);
+  const husk = prop(6, 1, [
+    () => joined([sheath(), blades(0.55)]),
+    () => joined([sheath(), blades(1)]),
+  ]);
+  const needles = [1, 2, 5].map((many) => prop(80, 1, [() => needle(many)]));
+  const bed = prop(4, 1, [
+    () => litter(26, 0),
+    () => litter(52, 0.03),
+    () => litter(84, 0.08),
+    () => litter(116, 0.16),
+  ]);
   const stance = new Stance();
 
   const spin = (play: Play, back: number, size: number) => {
@@ -144,7 +157,7 @@ export function negi({ prop, fling, splash, jolt }: Workshop): Repertoire {
       .turn(0.98, X)
       .turn(-held(play.age, 15) * 15 + back)
       .size(size);
-    slice.flocks[0]!.add(stance.matrix, play.side);
+    slice.at(0)?.add(stance.matrix, play.side);
   };
 
   const rain = (play: Play) => {
@@ -165,7 +178,7 @@ export function negi({ prop, fling, splash, jolt }: Workshop): Repertoire {
         .at(play.x + Math.cos(turn) * r, y, play.z + Math.sin(turn) * r)
         .turn(turn * 3)
         .turn(Math.sin(seed * 3) * 0.42, Z);
-      needles[at % needles.length]!.flocks[0]!.add(stance.matrix, play.side);
+      needles[at % needles.length]!.at(0)?.add(stance.matrix, play.side);
     }
   };
 
@@ -197,7 +210,7 @@ export function negi({ prop, fling, splash, jolt }: Workshop): Repertoire {
                 .turn(-play.face)
                 .turn(-Math.PI / 2, Z)
                 .size(0.8 + held(age, 14) * 3.4);
-              hoop.flocks[0]!.add(stance.matrix, play.side);
+              hoop.at(0)?.add(stance.matrix, play.side);
             }
           },
         },
@@ -220,7 +233,7 @@ export function negi({ prop, fling, splash, jolt }: Workshop): Repertoire {
             1.3 + at * 0.12,
             play.z - Math.sin(play.face) * back + Math.cos(play.face) * off,
           );
-          puff.flocks[0]!.add(stance.size(0.62 - at * 0.07).matrix, play.side);
+          puff.at(0)?.add(stance.size(0.62 - at * 0.07).matrix, play.side);
         }
       },
     },

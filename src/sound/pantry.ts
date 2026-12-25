@@ -4,6 +4,7 @@ type DiscId = keyof typeof pressed.discs;
 export type GrooveId = keyof typeof pressed.grooves;
 export type DishId = keyof typeof pressed.menus.foley;
 export type TapId = keyof typeof pressed.menus.counter;
+export type LineId = keyof typeof pressed.menus.clerk;
 
 export interface Groove {
   disc: DiscId;
@@ -31,7 +32,8 @@ export interface Serving extends Spot {
 const GROOVES = pressed.grooves as Record<GrooveId, Groove>;
 const DISHES: Record<DishId, Spot> = pressed.menus.foley;
 const TAPS: Record<TapId, Spot> = pressed.menus.counter;
-const MENUS: readonly DiscId[] = ["counter", "foley"];
+const LINES: Record<LineId, Spot> = pressed.menus.clerk;
+const MENUS: readonly DiscId[] = ["counter", "foley", "clerk"];
 const MARK = 0.05;
 const MARK_WITHIN = 0.14;
 const KEEP_SECS = 210;
@@ -94,6 +96,10 @@ export class Pantry {
 
   tap(id: TapId): Serving | undefined {
     return this.#serving("counter", TAPS[id]);
+  }
+
+  line(id: LineId): Serving | undefined {
+    return this.#serving("clerk", LINES[id]);
   }
 
   #serving(menu: DiscId, { at, secs }: Spot): Serving | undefined {
