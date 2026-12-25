@@ -15,7 +15,8 @@ const { values } = parseArgs({
     you: { type: "string", default: "0" },
     ticks: { type: "string" },
     size: { type: "string", default: "1280x720" },
-    hour: { type: "string", default: "day" },
+    hour: { type: "string" },
+    clock: { type: "string", default: "0" },
     quality: { type: "string", default: "high" },
     trial: { type: "string" },
     mass: { type: "string", default: "1500" },
@@ -148,7 +149,8 @@ if (values.trial) {
   const [x = 0, z = 0] = values.at.split("x").map(Number);
   for (const [hero, slot, foe] of trialsOf(values.trial)) {
     const [mass, far, step] = [Number(values.mass), Number(values.far), Number(values.step)];
-    await open({ you: 0, trial: { hero, slot, foe, mass, far, x, z, step } });
+    const clock = Number(values.clock);
+    await open({ you: 0, trial: { hero, slot, foe, mass, far, x, z, step, clock } });
     await act(join(values.out, `${hero}-${slot}`), values.ticks ?? "12-57:5");
   }
 } else {

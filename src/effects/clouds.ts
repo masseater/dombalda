@@ -26,6 +26,7 @@ import {
 import { Vector3 } from "three/webgpu";
 import type { Mesh } from "three/webgpu";
 import {
+  air,
   billboard,
   f1,
   f2,
@@ -34,7 +35,6 @@ import {
   flame,
   grainTexture,
   lamps,
-  type Air,
   type Batch,
   type F1,
   type F2,
@@ -101,7 +101,7 @@ export class Clouds {
   readonly #wide = uniform(0);
   readonly #list: Puffed[] = [];
 
-  constructor(limit: number, air: Air, sheets: Sheets, dice: Dice, order: number) {
+  constructor(limit: number, sheets: Sheets, dice: Dice, order: number) {
     this.#limit = limit;
     this.#dice = dice;
     const {

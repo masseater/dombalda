@@ -1,30 +1,57 @@
 import { Vector3 } from "three/webgpu";
-import type { DirectionalLight, Scene, WebGPURenderer } from "three/webgpu";
-import { Air, lamps } from "#/render/index.ts";
-import { LOOKS } from "./looks.ts";
+import type { DirectionalLight, HemisphereLight, Scene, WebGPURenderer } from "three/webgpu";
+import { air, lamps } from "#/render/index.ts";
+import { LOOKS, lookAt } from "./looks.ts";
 import type { Hour, HourLook } from "./looks.ts";
-import { environment, fill, skyDome, sunLight } from "./sky.ts";
+import { fill, skyDome, Surround, sunLight } from "./sky.ts";
 
 const DOME = 3600;
 const AWAY = 420;
+const RENEW = 5;
 
 export class Daylight {
-  readonly look: HourLook;
+  readonly #renderer: WebGPURenderer;
+  readonly #scene: Scene;
   readonly #sun: DirectionalLight;
-  readonly #from: Vector3;
+  readonly #fill: HemisphereLight;
+  readonly #surround: Surround;
+  readonly #moves: boolean;
+  readonly #from = new Vector3();
+  #mirrored = 0;
 
-  constructor(renderer: WebGPURenderer, scene: Scene, hour: Hour, reach: number) {
-    const look = LOOKS[hour];
-    this.look = look;
-    lamps.value = look.lamps;
-    renderer.toneMappingExposure = look.exposure;
-    scene.environment = environment(renderer, look).texture;
-    scene.environmentIntensity = look.around;
-    (scene as unknown as { fogNode: unknown }).fogNode = new Air(look).fog();
-    this.#sun = sunLight(look, reach, 4096, AWAY);
-    this.#from = new Vector3(...look.sunDir).normalize();
-    scene.add(skyDome(renderer, look, DOME, true), this.#sun, this.#sun.target, fill(look));
+  constructor(renderer: WebGPURenderer, scene: Scene, reach: number, hour?: Hour) {
+    this.#renderer = renderer;
+    this.#scene = scene;
+    this.#moves = hour === undefined;
+    this.#sun = sunLight(reach, 4096, AWAY);
+    this.#fill = fill();
+    this.#set(hour ? LOOKS[hour] : lookAt(0));
+    this.#surround = new Surround(renderer);
+    scene.environment = this.#surround.texture;
+    (scene as unknown as { fogNode: unknown }).fogNode = air.fog();
+    scene.add(skyDome(renderer, DOME, true), this.#sun, this.#sun.target, this.#fill);
     this.follow(new Vector3());
+  }
+
+  turn(clock: number): void {
+    if (!this.#moves) return;
+    this.#set(lookAt(clock));
+    if (Math.abs(clock - this.#mirrored) < RENEW) return;
+    this.#mirrored = clock;
+    this.#surround.renew();
+  }
+
+  #set(look: HourLook): void {
+    air.turn(look);
+    lamps.value = look.lamps;
+    this.#renderer.toneMappingExposure = look.exposure;
+    this.#scene.environmentIntensity = look.around;
+    this.#sun.color.set(look.sun);
+    this.#sun.intensity = look.sunPower;
+    this.#fill.color.set(look.mid);
+    this.#fill.groundColor.set(look.ground);
+    this.#fill.intensity = look.ambient;
+    this.#from.copy(air.sun.value);
   }
 
   follow(at: Vector3): void {

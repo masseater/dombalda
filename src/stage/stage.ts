@@ -74,8 +74,8 @@ export class Stage {
     canvas: HTMLCanvasElement,
     size: readonly [number, number],
     side: Side,
-    hour: Hour,
-    quality: Quality = "high",
+    quality: Quality,
+    hour?: Hour,
   ): Promise<Stage> {
     const renderer = new WebGPURenderer({ canvas, antialias: false });
     renderer.toneMapping = NeutralToneMapping;
@@ -84,11 +84,11 @@ export class Stage {
     renderer.setSize(size[0], size[1]);
     await renderer.init();
     const scene = new Scene();
-    const daylight = new Daylight(renderer, scene, hour, REACH);
-    const effects = await Effects.open(renderer, daylight.look, quality);
+    const daylight = new Daylight(renderer, scene, REACH, hour);
+    const effects = await Effects.open(renderer, quality);
     const [city, fixtures] = await Promise.all([
-      City.open(renderer, daylight.look, effects),
-      Fixtures.open(effects, daylight.look, side),
+      City.open(renderer, effects),
+      Fixtures.open(effects, side),
       loadBeasts(),
       loadProps(),
     ]);
@@ -142,6 +142,7 @@ export class Stage {
     city.step(secs, eye);
     fixtures.step(secs, eye);
     effects.step(secs, this.chase.camera, this.chase.subject);
+    this.#daylight.turn(now.flow.clock);
     this.#daylight.follow(this.chase.subject);
   }
 

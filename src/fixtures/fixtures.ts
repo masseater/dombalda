@@ -14,7 +14,6 @@ import type { Object3D } from "three/webgpu";
 import type { Effects } from "#/effects/index.ts";
 import { POST_BODY, POST_IDS, POSTS_AT } from "#/rules/index.ts";
 import type { MobState, PostState, Side } from "#/rules/index.ts";
-import type { HourLook } from "#/sky/index.ts";
 
 const MOST = 128;
 
@@ -51,7 +50,7 @@ export class Fixtures {
     });
   }
 
-  static async open(effects: Effects, _look: HourLook, own: Side): Promise<Fixtures> {
+  static async open(effects: Effects, own: Side): Promise<Fixtures> {
     return await Promise.resolve(new Fixtures(effects, own));
   }
 

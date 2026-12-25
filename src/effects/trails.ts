@@ -1,5 +1,5 @@
 import { SOFT, type Knot, type Ribbons } from "./ribbons.ts";
-import type { V } from "#/render/index.ts";
+import { air, lin, type V } from "#/render/index.ts";
 
 interface Step {
   at: V;
@@ -13,17 +13,13 @@ interface Swept {
   seed: number;
 }
 
+const SMOKE = lin(0xb09c80);
 const LIFE = 0.75;
 const GAP = 0.6;
 
 export class Trails {
   readonly #swept = new Map<object, Swept>();
-  readonly #tint: V;
   #count = 0;
-
-  constructor(tint: V) {
-    this.#tint = tint;
-  }
 
   add(owner: object, at: V, wide: number): V | null {
     let swept = this.#swept.get(owner);
@@ -51,12 +47,13 @@ export class Trails {
   }
 
   draw(ribbons: Ribbons): void {
+    const tint = air.lit(SMOKE);
     for (const { steps, seed } of this.#swept.values()) {
       const n = steps.length - 1;
       const knots = steps.map(({ at, wide, age }, i): Knot => ({
         at,
         wide,
-        tint: this.#tint,
+        tint,
         alpha: 0.5 * (1 - age / LIFE) ** 1.4 * Math.min(1, i / 2, (n - i) / 2 + 0.35),
       }));
       ribbons.lay(knots, SOFT, seed);

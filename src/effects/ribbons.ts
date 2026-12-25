@@ -13,7 +13,7 @@ import {
   vec4,
 } from "three/tsl";
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh } from "three/webgpu";
-import { f1, f3, f4, grainTexture, shining, type Air, type F4, type V } from "#/render/index.ts";
+import { air, f1, f3, f4, grainTexture, shining, type F4, type V } from "#/render/index.ts";
 
 export interface Knot {
   at: V;
@@ -36,7 +36,7 @@ export class Ribbons {
   #knots = 0;
   #corners = 0;
 
-  constructor(limit: number, air: Air, order: number) {
+  constructor(limit: number, order: number) {
     this.#limit = limit;
     this.#rows = [0, 1, 2, 3].map(() => new Float32Array(limit * 4));
     this.#links = new Uint32Array(limit * 3);

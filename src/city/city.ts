@@ -26,7 +26,6 @@ import {
 import type { Node, Object3D, WebGPURenderer } from "three/webgpu";
 import type { Effects } from "#/effects/index.ts";
 import { AVENUE, LOTS, RAIL } from "#/rules/index.ts";
-import type { HourLook } from "#/sky/index.ts";
 
 function facade(): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial({ roughness: 0.82 });
@@ -97,7 +96,7 @@ export class City {
     this.sync(new Uint8Array(LOTS.length).fill(255));
   }
 
-  static async open(_renderer: WebGPURenderer, _look: HourLook, effects: Effects): Promise<City> {
+  static async open(_renderer: WebGPURenderer, effects: Effects): Promise<City> {
     return await Promise.resolve(new City(effects));
   }
 

@@ -46,7 +46,7 @@ export class Round {
     app.append(canvas);
     const size = [window.innerWidth, window.innerHeight] as const;
     const { side } = card.seats[card.you]!;
-    const stage = await Stage.open(canvas, size, side, "day", quality);
+    const stage = await Stage.open(canvas, size, side, quality);
     await document.fonts.ready;
     return new Round(app, stage, host, card, ratio);
   }

@@ -1,4 +1,5 @@
-import type { SkyLook } from "#/render/index.ts";
+import type { SkyLook, V } from "#/render/index.ts";
+import { clamp } from "#/math.ts";
 
 export const HOURS = ["day", "dusk", "night"] as const;
 export type Hour = (typeof HOURS)[number];
@@ -9,50 +10,104 @@ export interface HourLook extends SkyLook {
   lamps: number;
 }
 
-export const LOOKS: Record<Hour, HourLook> = {
-  day: {
-    zenith: 0x3b78b8,
-    mid: 0x9fc0d6,
-    haze: 0xeeeeea,
-    ground: 0xaba598,
-    sun: 0xfff0d4,
-    sunPower: 5.2,
-    sunDir: [-0.55, 0.46, 0.55],
-    ambient: 1.1,
-    half: 640,
-    cloud: 0.85,
-    exposure: 1.08,
-    around: 1,
-    lamps: 0,
-  },
-  dusk: {
-    zenith: 0x4f74aa,
-    mid: 0xa9b0c0,
-    haze: 0xffdcae,
-    ground: 0x8a8480,
-    sun: 0xffb670,
-    sunPower: 7.2,
-    sunDir: [-0.62, 0.25, 0.6],
-    ambient: 1.1,
-    half: 460,
-    cloud: 1,
-    exposure: 1.12,
-    around: 1.05,
-    lamps: 0.55,
-  },
-  night: {
-    zenith: 0x0d1830,
-    mid: 0x2a3f60,
-    haze: 0x55607a,
-    ground: 0x3a3a42,
-    sun: 0xbfd2f5,
-    sunPower: 2.1,
-    sunDir: [-0.45, 0.6, 0.5],
-    ambient: 2.6,
-    half: 440,
-    cloud: 0.35,
-    exposure: 1.5,
-    around: 1.7,
-    lamps: 1,
-  },
+const day: HourLook = {
+  zenith: 0x3b78b8,
+  mid: 0x9fc0d6,
+  haze: 0xeeeeea,
+  ground: 0xaba598,
+  sun: 0xfff0d4,
+  sunPower: 5.2,
+  sunDir: [-0.55, 0.46, 0.55],
+  ambient: 1.1,
+  half: 640,
+  cloud: 0.85,
+  cloudTint: 0xfffaf0,
+  exposure: 1.08,
+  around: 1,
+  lamps: 0,
 };
+
+const dusk: HourLook = {
+  zenith: 0x4f74aa,
+  mid: 0xa9b0c0,
+  haze: 0xffdcae,
+  ground: 0x8a8480,
+  sun: 0xffb670,
+  sunPower: 7.2,
+  sunDir: [-0.62, 0.25, 0.6],
+  ambient: 1.1,
+  half: 460,
+  cloud: 1,
+  cloudTint: 0xffe2bc,
+  exposure: 1.12,
+  around: 1.05,
+  lamps: 0.55,
+};
+
+const glow: HourLook = {
+  zenith: 0x24384f,
+  mid: 0x707880,
+  haze: 0xe8a878,
+  ground: 0x57534f,
+  sun: 0xff9a58,
+  sunPower: 0,
+  sunDir: [-0.64, 0.07, 0.62],
+  ambient: 1.6,
+  half: 420,
+  cloud: 1,
+  cloudTint: 0xd9946c,
+  exposure: 1.35,
+  around: 1.4,
+  lamps: 0.95,
+};
+
+const night: HourLook = {
+  zenith: 0x0a121c,
+  mid: 0x233038,
+  haze: 0x6a5e50,
+  ground: 0x3a3733,
+  sun: 0xc6d3e2,
+  sunPower: 1.5,
+  sunDir: [-0.45, 0.6, 0.5],
+  ambient: 2.6,
+  half: 440,
+  cloud: 0.35,
+  cloudTint: 0x57534e,
+  exposure: 1.5,
+  around: 1.7,
+  lamps: 1,
+};
+
+export const LOOKS: Record<Hour, HourLook> = { day, dusk, night };
+
+const SUNSET = 258;
+const COURSE: readonly (readonly [number, HourLook])[] = [
+  [0, { ...day, sunDir: [-0.5, 0.62, 0.5] }],
+  [84, day],
+  [132, { ...dusk, sunDir: [-0.6, 0.32, 0.58] }],
+  [222, { ...dusk, sunPower: 6, sunDir: [-0.64, 0.17, 0.62], haze: 0xffc892 }],
+  [SUNSET, glow],
+  [SUNSET, { ...glow, sun: night.sun, sunDir: night.sunDir }],
+  [288, night],
+];
+
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+function toned(a: number, b: number, t: number): number {
+  const part = (at: number): number => Math.round(mix((a >> at) & 255, (b >> at) & 255, t)) << at;
+  return part(16) | part(8) | part(0);
+}
+
+const TONES = ["zenith", "mid", "haze", "ground", "sun", "cloudTint"] as const;
+const SIZES = ["sunPower", "ambient", "half", "cloud", "exposure", "around", "lamps"] as const;
+
+export function lookAt(clock: number): HourLook {
+  const next = COURSE.findIndex(([at]) => at > clock);
+  if (next <= 0) return COURSE.at(next)![1];
+  const [[from, a], [to, b]] = [COURSE[next - 1]!, COURSE[next]!];
+  const t = clamp((clock - from) / (to - from), 0, 1);
+  const tones = TONES.map((key) => [key, toned(a[key], b[key], t)]);
+  const sizes = SIZES.map((key) => [key, mix(a[key], b[key], t)]);
+  const sunDir = a.sunDir.map((each, i) => mix(each, b.sunDir[i]!, t)) as V;
+  return { ...a, ...Object.fromEntries([...tones, ...sizes]), sunDir };
+}

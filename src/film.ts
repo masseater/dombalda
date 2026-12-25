@@ -13,7 +13,7 @@ interface Take {
   width: number;
   height: number;
   you: number;
-  hour: Hour;
+  hour?: Hour;
   quality: Quality;
   orbit?: Orbit;
   hud?: boolean;
@@ -90,7 +90,7 @@ async function open(take: Take): Promise<void> {
   const match = take.trial ? Match.trial(take.trial) : Match.of(take.card!);
   const { side } = match.now.heroes[take.you]!;
   const size = [take.width, take.height] as const;
-  const stage = await Stage.open(canvas, size, side, take.hour, take.quality);
+  const stage = await Stage.open(canvas, size, side, take.quality, take.hour);
   stage.chase.orbit = take.orbit ?? null;
   const hud = take.hud ? new Hud() : undefined;
   if (hud) document.body.append(hud.root);

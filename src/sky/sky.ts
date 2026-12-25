@@ -11,14 +11,11 @@ import {
   screenCoordinate,
   smoothstep,
   texture,
-  uniform,
   vec2,
-  vec3,
   vec4,
 } from "three/tsl";
 import {
   BackSide,
-  Color,
   DirectionalLight,
   HemisphereLight,
   Mesh,
@@ -29,20 +26,13 @@ import {
   Scene,
   SphereGeometry,
   UnsignedByteType,
-  Vector3,
   type CubeRenderTarget,
   type Node,
   type Texture,
   type WebGPURenderer,
 } from "three/webgpu";
-import { bake, drawAhead, f2, f4, type SkyLook } from "#/render/index.ts";
+import { air, bake, drawAhead, f2, f3, f4 } from "#/render/index.ts";
 import { drift, rolled, swell } from "./noise.ts";
-import { release } from "./release.ts";
-
-const rgb = (hex: number): Node<"vec3"> => {
-  const c = new Color(hex);
-  return vec3(c.r, c.g, c.b) as unknown as Node<"vec3">;
-};
 
 const HORIZON = 0.42;
 const WIDTH = 2 / HORIZON;
@@ -71,35 +61,22 @@ function clouds(renderer: WebGPURenderer): Texture {
   return target.texture;
 }
 
-export function skyDome(
-  renderer: WebGPURenderer,
-  look: SkyLook,
-  radius: number,
-  sunDisc: boolean,
-): Mesh {
+export function skyDome(renderer: WebGPURenderer, radius: number, sunDisc: boolean): Mesh {
   const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
-  const d = normalize(positionLocal);
-  const s = uniform(new Vector3(...look.sunDir).normalize());
+  const d = f3(normalize(positionLocal));
   const h = d.y;
-  let c = mix(rgb(look.haze), rgb(look.mid), smoothstep(0.0, 0.22, h));
-  c = mix(c, rgb(look.zenith), smoothstep(0.16, 0.85, h));
+  let c = air.over(d);
   const wisp = texture(clouds(renderer), d.xz.div(h.max(0).add(HORIZON).mul(WIDTH)).add(0.5)).r;
-  c = mix(c, vec3(1, 0.96, 0.88), wisp.mul(smoothstep(0.03, 0.3, h)).mul(look.cloud));
-  c = mix(c, rgb(look.ground), smoothstep(0.0, -0.12, h));
-  const a = clamp(dot(d, s), 0, 1);
-  c = c.add(
-    vec3(1, 0.82, 0.55).mul(
-      pow(a, float(7))
-        .mul(0.28)
-        .add(pow(a, float(90)).mul(0.6)),
-    ),
+  c = f3(mix(c, f3(air.cloud), wisp.mul(smoothstep(0.03, 0.3, h)).mul(air.wisps)));
+  c = f3(mix(c, f3(air.earth), smoothstep(0.0, -0.12, h)));
+  const a = clamp(dot(d, f3(air.sun)), 0, 1);
+  const halo = pow(a, float(7))
+    .mul(0.17)
+    .add(pow(a, float(90)).mul(0.36));
+  const disc = smoothstep(sunDisc ? 0.9994 : 0.996, sunDisc ? 0.9997 : 0.999, a).mul(
+    sunDisc ? 3.6 : 14.5,
   );
-  c = c.add(
-    vec3(1, 0.93, 0.8)
-      .mul(smoothstep(sunDisc ? 0.9994 : 0.996, sunDisc ? 0.9997 : 0.999, a))
-      .mul(sunDisc ? 6 : 24),
-  );
-  m.colorNode = c;
+  m.colorNode = c.add(f3(air.light).mul(halo.add(disc)));
   m.vertexNode = f4(modelViewProjection).xyww;
   const mesh = new Mesh(new SphereGeometry(radius, 48, 24), m);
   mesh.frustumCulled = false;
@@ -107,29 +84,32 @@ export function skyDome(
   return mesh;
 }
 
-export function environment(
-  renderer: WebGPURenderer,
-  look: SkyLook,
-): { texture: Texture; dispose(): void } {
-  const s = new Scene();
-  s.add(skyDome(renderer, look, 50, false));
-  const g = new PMREMGenerator(renderer);
-  const target = drawAhead<CubeRenderTarget>(
-    renderer,
-    (renderTarget) => g.fromScene(s, 0.02, 0.1, 100, { renderTarget }),
-    () => release(s),
-  );
-  return {
-    texture: target.texture,
-    dispose: () => {
-      target.dispose();
-      g.dispose();
-    },
-  };
+export class Surround {
+  readonly #scene = new Scene();
+  readonly #maker: PMREMGenerator;
+  readonly #target: CubeRenderTarget;
+
+  constructor(renderer: WebGPURenderer) {
+    this.#scene.add(skyDome(renderer, 50, false));
+    this.#maker = new PMREMGenerator(renderer);
+    this.#target = drawAhead<CubeRenderTarget>(renderer, (target) => this.#draw(target));
+  }
+
+  get texture(): Texture {
+    return this.#target.texture;
+  }
+
+  renew(): void {
+    this.#draw(this.#target);
+  }
+
+  #draw(renderTarget: CubeRenderTarget | null): CubeRenderTarget {
+    return this.#maker.fromScene(this.#scene, 0.02, 0.1, 100, { renderTarget });
+  }
 }
 
-export function sunLight(look: SkyLook, size: number, map: number, away: number): DirectionalLight {
-  const l = new DirectionalLight(look.sun, look.sunPower);
+export function sunLight(size: number, map: number, away: number): DirectionalLight {
+  const l = new DirectionalLight();
   l.castShadow = true;
   l.shadow.camera.layers.enable(1);
   l.shadow.mapSize.set(map, map);
@@ -146,5 +126,4 @@ export function sunLight(look: SkyLook, size: number, map: number, away: number)
   return l;
 }
 
-export const fill = (look: SkyLook): HemisphereLight =>
-  new HemisphereLight(look.mid, look.ground, look.ambient);
+export const fill = (): HemisphereLight => new HemisphereLight();

@@ -211,8 +211,8 @@ async function open(show: Show): Promise<void> {
   renderer.setSize(show.width, show.height);
   await renderer.init();
   const scene = new Scene();
-  const daylight = new Daylight(renderer, scene, show.hour, 120);
-  const effects = await Effects.open(renderer, daylight.look, show.quality);
+  new Daylight(renderer, scene, 120, show.hour);
+  const effects = await Effects.open(renderer, show.quality);
   scene.add(...scenery(), effects.object);
   Object.assign(window, { booth: new Booth(renderer, scene, effects, show) });
 }

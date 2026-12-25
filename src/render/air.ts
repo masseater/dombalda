@@ -12,8 +12,9 @@ import {
   vec4,
 } from "three/tsl";
 import { Color, Vector3, type Node, type NodeBuilder, type NodeMaterial } from "three/webgpu";
-import { clamp } from "#/math.ts";
 import { either3, f1, f3, type F1, type F3, type F4 } from "./node.ts";
+
+export type V = [number, number, number];
 
 export interface SkyLook {
   zenith: number;
@@ -22,13 +23,12 @@ export interface SkyLook {
   ground: number;
   sun: number;
   sunPower: number;
-  sunDir: [number, number, number];
+  sunDir: V;
   ambient: number;
   half: number;
   cloud: number;
+  cloudTint: number;
 }
-
-export type V = [number, number, number];
 
 export const lin = (hex: number): V => {
   const c = new Color(hex);
@@ -36,56 +36,62 @@ export const lin = (hex: number): V => {
 };
 
 const vec = (v: V): Vector3 => new Vector3(...v);
+const blank = () => uniform(new Vector3());
 const HALF = Math.sqrt(Math.LN2);
 const DEEPEST = 0.8;
-const gain = (v: V, k: number): V => [v[0] * k, v[1] * k, v[2] * k];
+const FACING = 0.7;
 
-export class Air {
-  readonly dir: V;
-  readonly sun;
-  readonly light;
-  readonly sky;
-  readonly bounce;
-  readonly haze;
-  readonly thick: number;
+class Air {
+  readonly sun = uniform(new Vector3(0, 1, 0));
+  readonly light = blank();
+  readonly sky = blank();
+  readonly bounce = blank();
+  readonly haze = blank();
+  readonly low = blank();
+  readonly mid = blank();
+  readonly high = blank();
+  readonly earth = blank();
+  readonly cloud = blank();
+  readonly wisps = uniform(0);
+  readonly #thick = uniform(0);
 
-  constructor(look: SkyLook) {
-    const d = new Vector3(...look.sunDir).normalize();
-    const [mid, haze, ground] = [lin(look.mid), lin(look.haze), lin(look.ground)];
-    this.dir = [d.x, d.y, d.z];
-    this.sun = uniform(d);
-    this.light = uniform(vec(gain(lin(look.sun), look.sunPower / Math.PI)));
-    this.sky = uniform(
-      vec(
-        [0, 1, 2].map(
-          (i) => (mid[i]! * 0.6 + haze[i]! * 0.4) * 0.5 + (mid[i]! * look.ambient) / Math.PI,
-        ) as V,
-      ),
+  turn(look: SkyLook): void {
+    const [low, mid, earth] = [lin(look.haze), lin(look.mid), lin(look.ground)];
+    const each = (tone: (i: 0 | 1 | 2) => number): V => [tone(0), tone(1), tone(2)];
+    const sun = lin(look.sun);
+    this.sun.value.set(...look.sunDir).normalize();
+    this.light.value.set(...each((i) => (sun[i] * look.sunPower) / Math.PI));
+    this.sky.value.set(
+      ...each((i) => (mid[i] * 0.6 + low[i] * 0.4) * 0.5 + (mid[i] * look.ambient) / Math.PI),
     );
-    this.bounce = uniform(vec(gain(ground, 0.22)));
-    this.haze = uniform(vec([0, 1, 2].map((i) => haze[i]! + (mid[i]! - haze[i]!) * 0.35) as V));
-    this.thick = HALF / look.half;
+    this.bounce.value.set(...each((i) => earth[i] * 0.22));
+    this.haze.value.set(...each((i) => low[i] + (mid[i] - low[i]) * 0.35));
+    this.low.value.set(...low);
+    this.mid.value.set(...mid);
+    this.high.value.set(...lin(look.zenith));
+    this.earth.value.set(...earth);
+    this.cloud.value.set(...lin(look.cloudTint));
+    this.wisps.value = look.cloud;
+    this.#thick.value = HALF / look.half;
+  }
+
+  over(way: F3): F3 {
+    const low = mix(f3(this.low), f3(this.mid), smoothstep(0, 0.22, way.y));
+    return f3(mix(low, f3(this.high), smoothstep(0.16, 0.85, way.y)));
   }
 
   fade(at: F3): F1 {
-    const d = f1(cameraPosition.distance(at)).mul(this.thick);
+    const d = f1(cameraPosition.distance(at)).mul(this.#thick);
     return f1(min(float(1).sub(exp(d.mul(d).negate())), DEEPEST));
   }
 
-  tones(c: V): { dim: V; sun: V } {
+  lit(c: V): V {
     const [sun, sky, under] = [this.light.value, this.sky.value, this.bounce.value];
-    return {
-      dim: [
-        c[0] * (sky.x * 0.8 + under.x * 0.3),
-        c[1] * (sky.y * 0.8 + under.y * 0.3),
-        c[2] * (sky.z * 0.8 + under.z * 0.3),
-      ],
-      sun: [c[0] * sun.x, c[1] * sun.y, c[2] * sun.z],
-    };
-  }
-
-  facing(face: number, lit: number): number {
-    return lit * (0.34 + 0.66 * clamp(0.5 + 0.62 * face, 0, 1));
+    return [
+      c[0] * (sky.x * 0.8 + under.x * 0.3 + sun.x * FACING),
+      c[1] * (sky.y * 0.8 + under.y * 0.3 + sun.y * FACING),
+      c[2] * (sky.z * 0.8 + under.z * 0.3 + sun.z * FACING),
+    ];
   }
 
   fog(): Node<"vec4"> {
@@ -95,6 +101,8 @@ export class Air {
     ) as unknown as Node<"vec4">;
   }
 }
+
+export const air = new Air();
 
 export const HAZY = 0.4;
 export function pierce(m: NodeMaterial, share: number): void {

@@ -1,8 +1,7 @@
 import { Group, Vector3 } from "three/webgpu";
 import type { Camera, Object3D, WebGPURenderer } from "three/webgpu";
 import { clamp } from "#/math.ts";
-import { Air, lin, type Quality, type V } from "#/render/index.ts";
-import type { HourLook } from "#/sky/index.ts";
+import { lin, type Quality, type V } from "#/render/index.ts";
 import { Bolts } from "./bolts.ts";
 import { CHUNK, Chunks, type Chunk } from "./chunks.ts";
 import { Clouds } from "./clouds.ts";
@@ -103,18 +102,16 @@ export class Effects {
   readonly #eye = new Vector3(0, 40, 0);
   #secs = 1 / 60;
 
-  private constructor(look: HourLook, sheets: Sheets, quality: Quality) {
-    const air = new Air(look);
+  private constructor(sheets: Sheets, quality: Quality) {
     const dice = this.#dice;
     const share = quality === "low" ? 0.5 : 1;
-    const { dim, sun } = air.tones(lin(0xb09c80));
     this.#lamps = new Lamps(quality === "low" ? 1 : 3);
     this.#scars = new Scars(60 * share, dice, 1);
-    this.#ribbons = new Ribbons(5000 * share, air, 4);
-    this.#clouds = new Clouds(500 * share, air, sheets, dice, 5);
-    this.#glints = new Glints(700 * share, air, dice, 6);
+    this.#ribbons = new Ribbons(5000 * share, 4);
+    this.#clouds = new Clouds(500 * share, sheets, dice, 5);
+    this.#glints = new Glints(700 * share, dice, 6);
     this.#chunks = new Chunks(900 * share, dice);
-    this.#trails = new Trails([0, 1, 2].map((i) => dim[i]! + sun[i]! * 0.7) as V);
+    this.#trails = new Trails();
     this.#bolts = new Bolts(dice);
     this.object.add(
       this.#scars.mesh,
@@ -126,12 +123,8 @@ export class Effects {
     );
   }
 
-  static async open(
-    renderer: WebGPURenderer,
-    look: HourLook,
-    quality: Quality = "high",
-  ): Promise<Effects> {
-    return new Effects(look, await openPlumes(renderer), quality);
+  static async open(renderer: WebGPURenderer, quality: Quality = "high"): Promise<Effects> {
+    return new Effects(await openPlumes(renderer), quality);
   }
 
   puff({ x, y, z, size, driftX = 0, driftY = 0, driftZ = 0, secs, tone = "concrete" }: Puff): void {

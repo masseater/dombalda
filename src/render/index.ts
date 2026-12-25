@@ -1,5 +1,5 @@
 export { drawAhead, finishDraws, sketch } from "./ahead.ts";
-export { Air, HAZY, Sides, flame, lin, pierce, type SkyLook, type V } from "./air.ts";
+export { air, HAZY, Sides, flame, lin, pierce, type SkyLook, type V } from "./air.ts";
 export { bake } from "./bake.ts";
 export { Batch, billboard, elapse, shining, silent } from "./batch.ts";
 export { GUEST, HIDDEN, Marks, ghostMaterial, stamped, type Pen } from "./contour.ts";

@@ -13,13 +13,13 @@ import {
 } from "three/tsl";
 import type { Mesh, Vector3 } from "three/webgpu";
 import {
+  air,
   billboard,
   either,
   either3,
   f1,
   f3,
   power,
-  type Air,
   type Batch,
   type F4,
   type V,
@@ -74,7 +74,7 @@ export class Glints {
   readonly #sparks: Flying[] = [];
   readonly #glows: Glow[] = [];
 
-  constructor(limit: number, air: Air, dice: Dice, order: number) {
+  constructor(limit: number, dice: Dice, order: number) {
     this.#limit = limit;
     this.#dice = dice;
     const {

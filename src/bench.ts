@@ -94,7 +94,7 @@ async function open(show: Show): Promise<void> {
   await renderer.init();
   await Promise.all(show.models.map(loadModel));
   const scene = new Scene();
-  new Daylight(renderer, scene, show.hour, 70);
+  new Daylight(renderer, scene, 70, show.hour);
   const floor = new Mesh(
     new PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2),
     new MeshStandardNodeMaterial({ color: 0x6d6c69, roughness: 0.95 }),
