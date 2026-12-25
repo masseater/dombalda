@@ -1,5 +1,5 @@
 import { CREW, HEROES, SIDES, TALLY, TEMPERS } from "#/rules/index.ts";
-import { choice, flag, list, struct, text, u8, union, Writer } from "#/wire/index.ts";
+import { choice, flag, list, struct, text, u32, u8, union, Writer } from "#/wire/index.ts";
 import type { Codec, TypeOf } from "#/wire/index.ts";
 
 export const OPCODE = {
@@ -64,6 +64,18 @@ export const ASK = union({
   leave: struct({}),
 });
 export type Ask = TypeOf<typeof ASK>;
+
+export const CLAIM = struct({ company: u8, tick: u32 });
+export type Claim = TypeOf<typeof CLAIM>;
+
+export const TALK = union({
+  lost: struct({ seat: u8 }),
+  here: struct({}),
+  nod: struct({}),
+  rest: struct({}),
+  yield: struct({}),
+});
+export type Talk = TypeOf<typeof TALK>;
 
 export type Parcel = Uint8Array<ArrayBuffer>;
 

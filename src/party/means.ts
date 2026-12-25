@@ -38,6 +38,12 @@ export function browserMeans(): Means {
         clearInterval(timer);
       };
     },
+    parting: (part) => {
+      addEventListener("pagehide", part);
+      return () => {
+        removeEventListener("pagehide", part);
+      };
+    },
     stove: apart,
     meet,
     keep: (kept) => {

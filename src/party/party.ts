@@ -10,7 +10,7 @@ import {
   talkIn,
   talkWith,
 } from "#/net/index.ts";
-import type { Claim, Ear, Gone, Parcel } from "#/net/index.ts";
+import type { Claim, Ear, Gone, Parcel, Stage } from "#/net/index.ts";
 import { Guest, House, warmed } from "#/play/index.ts";
 import type { Start, Stove } from "#/play/index.ts";
 import type { TemperId } from "#/rules/index.ts";
@@ -25,6 +25,7 @@ export interface Means {
   readonly token: string;
   clock(): number;
   every(beat: () => void): () => void;
+  parting(part: () => void): () => void;
   stove(): Stove;
   meet(code: string, meeting: Meeting): Crowd;
   keep(kept: Kept | undefined): void;
@@ -32,13 +33,16 @@ export interface Means {
 
 interface Friend {
   ear: Ear | undefined;
+  heard: number;
   lost: { seat: number; at: number } | undefined;
 }
 
 const CLAIM_EVERY = 1000;
-const SILENT = 3500;
+const SILENT: Record<Stage, number> = { gather: 8000, play: 3500, over: 12_000 };
 const FAINT = 1500;
+const LIVELY = 2500;
 const SLEPT = 1500;
+const WAKING = 1000;
 const ASKED = 500;
 const NEXT_HEIR = 3000;
 const LOST = 25_000;
@@ -58,14 +62,17 @@ export class Party {
   readonly #means: Means;
   readonly #friends = new Map<Peer, Friend>();
   readonly #rest: () => void;
+  readonly #stay: () => void;
   #code: string | undefined;
   #crowd: Crowd | undefined;
   #house: House | undefined;
   #seat: Peer | undefined;
+  #former: Peer | undefined;
   #save: Parcel | undefined;
   #warming = false;
   #over = false;
   #beaten = 0;
+  #woke = -Infinity;
   #claimed = 0;
   #heard = 0;
   #lost: number | undefined;
@@ -82,6 +89,9 @@ export class Party {
     });
     this.#rest = means.every(() => {
       this.#beat(means.clock());
+    });
+    this.#stay = means.parting(() => {
+      if (this.#house) this.#tellAll();
     });
   }
 
@@ -147,6 +157,7 @@ export class Party {
   }
 
   #open(start: Start): void {
+    this.#forsake();
     this.#seat = undefined;
     this.#lost = undefined;
     this.#house = new House(start, this.#means.token, this.host, this.#means.stove());
@@ -173,12 +184,12 @@ export class Party {
     }
   }
 
-  #company(): number {
-    return this.host.card?.seats.filter((seat) => seat.human && seat.linked).length ?? 0;
-  }
-
   #claim(): Claim {
-    return { company: this.#company(), tick: this.host.tick };
+    const now = this.#means.clock();
+    const seated = [...this.#friends.values()].filter(
+      ({ ear, heard }) => ear && now - heard < LIVELY,
+    );
+    return { company: 1 + seated.length, tick: this.host.tick };
   }
 
   #claimAll(how: "send" | "toss"): void {
@@ -187,10 +198,28 @@ export class Party {
     for (const peer of this.#friends.keys()) peer[how](claim);
   }
 
+  #tellAll(): void {
+    for (const peer of this.#friends.keys()) peer.send(talkWith({ kind: "rest" }));
+  }
+
+  #forsake(next?: Peer): void {
+    if (this.#former && this.#former !== next) this.#former.send(talkWith({ kind: "rest" }));
+    this.#former = undefined;
+  }
+
   #came(peer: Peer): void {
-    this.#friends.set(peer, { ear: undefined, lost: undefined });
-    if (this.#house) peer.send(claimWith(this.#claim()));
+    this.#friends.set(peer, { ear: undefined, heard: -Infinity, lost: undefined });
+    if (this.#house) this.#answer(peer);
     else if (this.#lost !== undefined) this.#cry(peer);
+  }
+
+  #waking(now: number): boolean {
+    if (now - this.#beaten > SLEPT) this.#woke = this.#heard = this.#claimed = now;
+    return now - this.#woke < WAKING;
+  }
+
+  #answer(peer: Peer): void {
+    if (!this.#waking(this.#means.clock())) peer.send(claimWith(this.#claim()));
   }
 
   #cry(peer: Peer): void {
@@ -202,6 +231,7 @@ export class Party {
     if (this.#over || !friend) return;
     const now = this.#means.clock();
     const code = parcel[0];
+    friend.heard = now;
     if (peer === this.#seat && code !== OPCODE.talk) this.#heard = now;
     if (code === OPCODE.order || code === OPCODE.ask) friend.ear?.hear(parcel);
     else if (code === OPCODE.knock) this.#admit(peer, friend, parcel);
@@ -236,7 +266,7 @@ export class Party {
   }
 
   #compare(peer: Peer, theirs: Claim): void {
-    if (this.#crowd!.id > peer.id) return;
+    if (this.#crowd!.id > peer.id || this.#waking(this.#means.clock())) return;
     const mine = this.#claim();
     const lead = mine.tick - theirs.tick;
     const wins =
@@ -259,6 +289,8 @@ export class Party {
   }
 
   #knock(peer: Peer): void {
+    this.#former = this.#seat ?? this.#former;
+    this.#forsake(peer);
     this.#seat = peer;
     this.#lost = undefined;
     this.#heard = this.#means.clock();
@@ -270,16 +302,21 @@ export class Party {
     const talk = talkIn(parcel);
     if (!talk) return;
     if (talk.kind === "yield" && this.#house) this.#yield(peer);
-    if (talk.kind === "rest" && this.#seat === peer) this.#lose();
+    if (talk.kind === "rest") {
+      friend.ear?.leave();
+      friend.ear = undefined;
+      if (this.#seat === peer) this.#lose();
+    }
     if (talk.kind === "here") this.#others = now;
     if (talk.kind !== "lost") return;
     friend.lost = { seat: talk.seat, at: now };
-    if (this.#house) peer.send(claimWith(this.#claim()));
+    if (this.#house) this.#answer(peer);
     else if (this.#seat && this.#seat !== peer && now - this.#heard < FAINT)
       peer.send(talkWith({ kind: "here" }));
   }
 
   #lose(): void {
+    this.#former = this.#seat;
     this.#seat = undefined;
     this.#lost = this.#claimed = this.#means.clock();
     this.#others = -Infinity;
@@ -288,13 +325,17 @@ export class Party {
   }
 
   #beat(now: number): void {
-    const slept = now - this.#beaten > SLEPT;
+    this.#waking(now);
     this.#beaten = now;
+    const due = now - this.#claimed >= CLAIM_EVERY;
     if (this.#house) {
-      if (this.#crowd && now - this.#claimed >= CLAIM_EVERY) this.#claimAll("toss");
+      if (this.#crowd && due) this.#claimAll("toss");
     } else if (this.#seat) {
-      if (slept) this.#heard = now;
-      else if (now - this.#heard > SILENT) this.#lose();
+      if (now - this.#heard > SILENT[this.host.card?.stage ?? "gather"]) this.#lose();
+      else if (due) {
+        this.#claimed = now;
+        this.#seat.toss(talkWith({ kind: "nod" }));
+      }
     } else if (!this.#warming) {
       if (this.#lost === undefined) this.#seek(now);
       else this.#inherit(now, this.#lost);
@@ -341,6 +382,7 @@ export class Party {
   #shut(): void {
     this.#over = true;
     this.#rest();
+    this.#stay();
     this.#means.keep(undefined);
     this.#house?.close();
     this.#crowd?.close();
@@ -355,6 +397,7 @@ export class Party {
     if (this.#over) return;
     this.#over = true;
     this.#rest();
+    this.#stay();
     this.#means.keep(undefined);
     void this.#depart();
   }
@@ -362,7 +405,7 @@ export class Party {
   async #depart(): Promise<void> {
     this.host.ask({ kind: "leave" });
     await this.#house?.finish();
-    for (const peer of this.#friends.keys()) peer.send(talkWith({ kind: "rest" }));
+    this.#tellAll();
     this.#house?.close();
     const from = this.#means.clock();
     const rest = this.#means.every(() => {

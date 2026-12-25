@@ -6,6 +6,7 @@ import type { Reader, TypeOf, Writer } from "#/wire/index.ts";
 
 const HEAD = struct({ round: u8, ack: u32, stamp: u16 });
 export type OrderHead = TypeOf<typeof HEAD>;
+export const ORDER = HEAD.form;
 
 export interface Order extends OrderHead {
   intents: Intent[];

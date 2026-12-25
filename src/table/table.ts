@@ -107,6 +107,10 @@ export class Table {
     }));
   }
 
+  get stage(): Stage {
+    return this.#stage;
+  }
+
   static resume(text: string, clock: () => number, held = false): Table | undefined {
     const kept = reread(text) as Kept;
     if (kept.edition !== EDITION) return undefined;

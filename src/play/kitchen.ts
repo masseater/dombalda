@@ -36,6 +36,7 @@ export class Kitchen {
   #table: Table | undefined;
   #saved = -SAVE_EVERY;
   #last = "";
+  #owed = false;
   #pressing = false;
 
   constructor(serve: (dish: Dish) => void, clock: () => number) {
@@ -56,6 +57,7 @@ export class Kitchen {
   }
 
   #sit(line: number, token: string): void {
+    this.#owed = true;
     const ear = this.#table?.sit(token, {
       send: (parcel) => {
         this.#serve({ kind: "send", line, parcel });
@@ -72,12 +74,15 @@ export class Kitchen {
   }
 
   beat(): void {
+    const table = this.#table;
+    if (!table) return;
     const now = this.#clock();
-    this.#table?.beat(now);
-    if (this.#table && !this.#pressing && now - this.#saved >= SAVE_EVERY) {
-      this.#saved = now;
-      void this.#save(this.#table);
-    }
+    const { stage } = table;
+    table.beat(now);
+    if (table.stage !== stage) this.#owed = true;
+    if (this.#pressing || (!this.#owed && now - this.#saved < SAVE_EVERY)) return;
+    this.#saved = now;
+    void this.#save(table);
   }
 
   async #finish(): Promise<void> {
@@ -87,8 +92,9 @@ export class Kitchen {
 
   async #save(table: Table): Promise<void> {
     const text = table.save();
-    if (text === this.#last) return;
+    if (text === this.#last && !this.#owed) return;
     this.#last = text;
+    this.#owed = false;
     this.#pressing = true;
     table.hand(await deflated(text));
     this.#pressing = false;
