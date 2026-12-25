@@ -30,8 +30,18 @@ export interface PostSpot {
   z: number;
 }
 
+export interface Timetable {
+  wave: number;
+  waveEvery: number;
+  hashi: number;
+  hashiEvery: number;
+  shime: number;
+  end: number;
+}
+
 export interface Arena {
   id: ArenaId;
+  times: Timetable;
   seats: number;
   radius: number;
   posts: readonly PostSpot[];
@@ -47,6 +57,7 @@ export type ArenaId = "straight";
 
 const STRAIGHT: Arena = {
   id: "straight",
+  times: { wave: 3, waveEvery: 17, hashi: 75, hashiEvery: 60, shime: 300, end: 420 },
   seats: 1,
   radius: 40,
   posts: [

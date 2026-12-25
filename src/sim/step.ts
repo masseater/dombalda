@@ -32,8 +32,8 @@ function simmer(world: World): void {
 function judge(world: World): void {
   const flow = world.flow;
   if (flow.phase === "over") return;
-  if (flow.phase === "boil" && flow.clock >= FLOW_RULE.shime) enter(world, "shime");
-  if (flow.winner === "none" && flow.clock >= FLOW_RULE.end) {
+  if (flow.phase === "boil" && flow.clock >= world.arena.times.shime) enter(world, "shime");
+  if (flow.winner === "none" && flow.clock >= world.arena.times.end) {
     const red = flow.share - 0.5;
     const kills = flow.killsAka - flow.killsShiro;
     flow.winner =

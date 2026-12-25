@@ -2,7 +2,7 @@ import { Match } from "#/match/index.ts";
 import { Front, Gather, Receipt } from "#/menus/index.ts";
 import type { Choice } from "#/menus/index.ts";
 import type { RoomCard } from "#/net/index.ts";
-import { Kitchen, seatFor, seatLeft, WireHost } from "#/play/index.ts";
+import { Kitchen, seatFor, WireHost } from "#/play/index.ts";
 import type { Host } from "#/play/index.ts";
 import { AKA, arenaOf, SHIRO } from "#/rules/index.ts";
 import type { ArenaId, HeroId } from "#/rules/index.ts";
@@ -10,6 +10,7 @@ import { Sound } from "#/sound/index.ts";
 import { Stage } from "#/stage/index.ts";
 import { Attract } from "./attract.ts";
 import { Pace } from "./pace.ts";
+import { keepSeat, seatLeft } from "./seat.ts";
 import { Showcase } from "./showcase.ts";
 
 const ARENA: ArenaId = "straight";
@@ -72,7 +73,7 @@ export class Shop {
     await this.#stage.open();
     const kept = seatLeft();
     this.#front();
-    if (kept) this.#join(new WireHost(kept));
+    if (kept) this.#join(new WireHost(kept, location.href));
     await this.#stage.renderer.setAnimationLoop(() => {
       this.#frame(performance.now());
     });
@@ -153,9 +154,10 @@ export class Shop {
       this.#alone();
       return;
     }
-    seatFor(choice).then(
+    seatFor(choice, location.href).then(
       (ticket) => {
-        this.#join(new WireHost(ticket));
+        keepSeat(ticket);
+        this.#join(new WireHost(ticket, location.href));
       },
       (error: unknown) => {
         this.#front(error instanceof Error ? error.message : "つながらない");
@@ -208,6 +210,7 @@ export class Shop {
     let gather: Gather | undefined;
     let playing = false;
     host.onGone((why) => {
+      keepSeat(undefined);
       this.#front(why);
     });
     host.onRoom((card) => {
@@ -220,6 +223,7 @@ export class Shop {
             host.ready();
           },
           () => {
+            keepSeat(undefined);
             host.close();
             this.#front();
           },

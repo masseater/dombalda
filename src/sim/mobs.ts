@@ -8,11 +8,14 @@ import { settleOut } from "./body.ts";
 function sendWave(world: World): void {
   world.wave += 1;
   const shime = world.flow.phase === "shime";
-  const balls = shime ? WAVES.balls + 3 : WAVES.balls;
-  const eggs = shime ? 2 : world.wave % WAVES.eggEvery === 0 ? 1 : 0;
-  for (const side of SIDES)
+  const balls = WAVES.balls + (shime ? WAVES.shimeBalls : 0);
+  const eggs = shime ? WAVES.shimeEggs : world.wave % WAVES.eggEvery === 0 ? 1 : 0;
+  for (const side of SIDES) {
+    const opened = world.posts.filter(
+      (post) => post.side !== side && post.post === "bag" && post.hp <= 0,
+    ).length;
     for (let lane = 0; lane < world.arena.lanes.length; lane++) {
-      for (let at = 0; at < balls + eggs; at++)
+      for (let at = 0; at < balls + eggs + opened; at++)
         world.spawns.push({
           tick: world.tick + ticks(at * WAVES.gapBetween),
           side,
@@ -20,6 +23,7 @@ function sendWave(world: World): void {
           mob: at < balls ? "ball" : "egg",
         });
     }
+  }
   cue(world, { kind: "wave", ago: 0, number: world.wave });
 }
 
@@ -188,7 +192,7 @@ function drive(world: World, mob: Mob): void {
 
 export function stepMobs(world: World): void {
   if (world.tick >= world.nextWave && world.flow.phase !== "over") {
-    world.nextWave = world.tick + ticks(WAVES.every);
+    world.nextWave = world.tick + ticks(world.arena.times.waveEvery);
     sendWave(world);
   }
   world.spawns = world.spawns.filter((spawn) => {

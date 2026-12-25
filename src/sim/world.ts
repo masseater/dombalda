@@ -3,7 +3,6 @@ import {
   AKA,
   arenaOf,
   diceOf,
-  HASHI_RULE,
   LEVELS,
   NOBODY,
   POST_BODY,
@@ -11,7 +10,6 @@ import {
   PRICE,
   SHIRO,
   ticks,
-  WAVES,
 } from "#/rules/index.ts";
 import type {
   Arena,
@@ -269,9 +267,9 @@ export function createWorld(setup: Setup): World {
     cues: [],
     ids: 0,
     wave: 0,
-    nextWave: ticks(WAVES.first),
+    nextWave: ticks(arena.times.wave),
     spawns: [],
-    nextHashi: ticks(HASHI_RULE.first),
+    nextHashi: ticks(arena.times.hashi),
     boiling: 0,
     soupTurn: 0,
   };

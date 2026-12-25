@@ -6,35 +6,31 @@ import { Writer } from "#/wire/index.ts";
 import { Teller } from "./host.ts";
 import type { Host } from "./host.ts";
 
-const SEAT = "dombalda.seat";
-
-export async function seatFor(want: Want): Promise<Ticket> {
-  const reply = await fetch("/api/play", { method: "POST", body: JSON.stringify(want) });
+export async function seatFor(want: Want, from: string): Promise<Ticket> {
+  const reply = await fetch(new URL("/api/play", from), {
+    method: "POST",
+    body: JSON.stringify(want),
+  });
   if (!reply.ok) throw new Error(await reply.text());
-  const ticket = (await reply.json()) as Ticket;
-  sessionStorage.setItem(SEAT, JSON.stringify(ticket));
-  return ticket;
-}
-
-export function seatLeft(): Ticket | undefined {
-  const kept = sessionStorage.getItem(SEAT);
-  return kept ? (JSON.parse(kept) as Ticket) : undefined;
+  return (await reply.json()) as Ticket;
 }
 
 export class WireHost extends Teller implements Host {
   readonly #ticket: Ticket;
+  readonly #from: string;
   #socket: WebSocket | undefined;
   #frame: Frame = { snapshot: blankSnapshot(), own: blankOwn() };
   #delay = 60;
-  #ping = 0;
+  readonly #ping: ReturnType<typeof setInterval>;
   #closed = false;
   #tries = 0;
 
-  constructor(ticket: Ticket) {
+  constructor(ticket: Ticket, from: string) {
     super();
     this.#ticket = ticket;
+    this.#from = from;
     this.#link();
-    this.#ping = window.setInterval(() => {
+    this.#ping = setInterval(() => {
       const out = new Writer(8);
       out.u8(OPCODE.ping);
       out.u32(Math.round(performance.now()) >>> 0);
@@ -43,7 +39,7 @@ export class WireHost extends Teller implements Host {
   }
 
   #link(): void {
-    const at = new URL(`/api/table/${this.#ticket.table}`, location.href);
+    const at = new URL(`/api/table/${this.#ticket.table}`, this.#from);
     at.protocol = at.protocol === "https:" ? "wss:" : "ws:";
     at.searchParams.set("token", this.#ticket.token);
     const socket = new WebSocket(at);
@@ -62,7 +58,7 @@ export class WireHost extends Teller implements Host {
         return;
       }
       this.#tries += 1;
-      window.setTimeout(
+      setTimeout(
         () => {
           if (!this.#closed) this.#link();
         },
@@ -72,7 +68,6 @@ export class WireHost extends Teller implements Host {
   }
 
   #leave(why: string): void {
-    sessionStorage.removeItem(SEAT);
     this.close();
     this.toGone(why);
   }
@@ -129,9 +124,13 @@ export class WireHost extends Teller implements Host {
     return this.#delay;
   }
 
+  cut(): void {
+    this.#socket?.close(3000);
+  }
+
   close(): void {
     this.#closed = true;
-    window.clearInterval(this.#ping);
+    clearInterval(this.#ping);
     this.#socket?.close(1000);
   }
 }

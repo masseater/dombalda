@@ -78,23 +78,23 @@ export const PRICE = {
 } as const;
 
 export const WAVES = {
-  first: 4,
-  every: 21,
   balls: 4,
+  shimeBalls: 2,
+  shimeEggs: 1,
   eggEvery: 3,
   gapBetween: 0.55,
 } as const;
 
 export const MOB_BODY = {
   ball: {
-    hp: 230,
+    hp: 250,
     hpUp: 9,
     radius: 0.75,
     pace: 4.8,
     sight: 7,
     reach: 1.6,
-    harm: 15,
-    postHarm: 20,
+    harm: 14,
+    postHarm: 26,
     every: 0.95,
     windup: 0.3,
   },
@@ -106,15 +106,15 @@ export const MOB_BODY = {
     sight: 9,
     reach: 8,
     harm: 30,
-    postHarm: 85,
+    postHarm: 100,
     every: 1.7,
     windup: 0.45,
   },
 } as const;
 
 export const POST_BODY = {
-  bag: { hp: 2600, radius: 1.8, reach: 11, harm: 92, every: 1.15, grow: 0.3, growMost: 4 },
-  core: { hp: 3400, radius: 2.8, reach: 10.5, harm: 110, every: 1.1, grow: 0.3, growMost: 4 },
+  bag: { hp: 2300, radius: 1.8, reach: 11, harm: 92, every: 1.15, grow: 0.3, growMost: 4 },
+  core: { hp: 2600, radius: 2.8, reach: 10.5, harm: 110, every: 1.1, grow: 0.3, growMost: 4 },
   speed: 19,
   hero: 0.75,
   alone: 0.3,
@@ -123,8 +123,6 @@ export const POST_BODY = {
 } as const;
 
 export const HASHI_RULE = {
-  first: 90,
-  every: 72,
   seek: 5.2,
   pace: 7.3,
   settle: 1.3,
@@ -138,8 +136,6 @@ export const HASHI_RULE = {
 
 export const FLOW_RULE = {
   ready: 3,
-  shime: 480,
-  end: 600,
   shimeHeat: 1.7,
 } as const;
 
