@@ -22,14 +22,14 @@ export const POSTS_AT: readonly PostSpot[] = [
 
 export const HOMES: readonly (readonly Dot[])[] = [
   [
-    { x: -326, z: 0 },
-    { x: -318, z: -26 },
-    { x: -318, z: 26 },
+    { x: -262, z: 0 },
+    { x: -271, z: -27 },
+    { x: -271, z: 27 },
   ],
   [
-    { x: 326, z: 0 },
-    { x: 318, z: 26 },
-    { x: 318, z: -26 },
+    { x: 262, z: 0 },
+    { x: 271, z: 27 },
+    { x: 271, z: -27 },
   ],
 ];
 
