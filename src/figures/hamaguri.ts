@@ -1,7 +1,7 @@
 import { Group } from "three/webgpu";
 import { clamp, mix, TAU } from "#/math.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
-import { ball, joined, kneaded, mottle, placed, skin, tube } from "#/mold/index.ts";
+import { ball, joined, kneaded, mottle, placed, skin, tube, painted } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 import type { Side } from "#/rules/index.ts";
 import { Figure } from "./figure.ts";
@@ -37,7 +37,7 @@ function valve(u: number, r: number, thick: number): [number, number, number] {
   ];
 }
 
-function painted(u: number, r: number): Coat {
+function etched(u: number, r: number): Coat {
   const turn = u * TAU;
   const wave = mottle(u * 26, r * 6, 3);
   const ring = Math.sin(r * 30 + wave * 2) > 0.62 ? 0.5 : 0;
@@ -71,16 +71,16 @@ function motif(u: number, r: number): Coat {
             : r > 0.84
               ? INDIGO
               : PEARL;
-  return { raw: paint, done: paint, shine: 1.5 };
+  return painted(paint, 1.5);
 }
 
-function half(): Cast {
+export function clam(): Cast {
   const outer = skin({
     across: 56,
     along: 22,
     loop: true,
     shape: (u, v) => valve(u, 1 - v, 0),
-    coat: (u, v) => painted(u, 1 - v),
+    coat: (u, v) => etched(u, 1 - v),
   });
   const inner = skin({
     across: 56,
@@ -153,7 +153,7 @@ export class Hamaguri extends Figure<Joint> {
     top.position.x = -HINGE;
     this.#upper.position.set(HINGE, 0.72, 0);
     this.#lower.position.set(HINGE, 0.66, 0);
-    this.part("half", half, top);
+    this.part("half", clam, top);
     this.part(
       "band",
       () =>
@@ -170,7 +170,7 @@ export class Hamaguri extends Figure<Joint> {
     this.#upper.add(top);
     const under = new Group();
     under.position.x = -HINGE;
-    this.part("under", () => placed(half(), { size: [1, -0.86, 1] }), under);
+    this.part("under", () => placed(clam(), { size: [1, -0.86, 1] }), under);
     this.#lower.add(under);
     this.#meat.position.set(0, 0.62, 0);
     this.part("meat", meat, this.#meat);

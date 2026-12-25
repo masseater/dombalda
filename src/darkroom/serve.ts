@@ -1,5 +1,8 @@
+import { mkdtemp, rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
-import { createServer } from "vite-plus";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { build, createServer, preview } from "vite-plus";
 
 const root = new URL("../../", import.meta.url).pathname;
 
@@ -18,33 +21,55 @@ for (const kind of ["error", "warn"]) {
   };
 }`;
 
+const shared = {
+  root,
+  logLevel: "error",
+  plugins: [
+    {
+      name: "witness",
+      transformIndexHtml: () => [
+        { tag: "script", children: WITNESS, injectTo: "head-prepend" as const },
+      ],
+    },
+  ],
+} as const;
+const near = { port: 0, host: "127.0.0.1" };
+
 export interface Served {
   url: string;
   close(): Promise<void>;
+}
+
+function urlOf(address: AddressInfo | string | null, base: string): string {
+  return "http://127.0.0.1:" + (address as AddressInfo).port.toString() + base;
 }
 
 export async function serve(): Promise<Served> {
   const running = process.env["URL"];
   if (running) return { url: running, close: async () => {} };
   const server = await createServer({
-    root,
-    logLevel: "error",
-    server: { port: 0, host: "127.0.0.1", hmr: false, watch: null },
-    plugins: [
-      {
-        name: "witness",
-        transformIndexHtml: () => [
-          { tag: "script", children: WITNESS, injectTo: "head-prepend" as const },
-        ],
-      },
-    ],
+    ...shared,
+    plugins: [...shared.plugins],
+    server: { ...near, hmr: false, watch: null },
   });
   await server.listen();
-  const { port } = server.httpServer!.address() as AddressInfo;
   return {
-    url: "http://127.0.0.1:" + port.toString() + server.config.base,
+    url: urlOf(server.httpServer!.address(), server.config.base),
     close: async () => {
       await server.close();
+    },
+  };
+}
+
+export async function servePublished(): Promise<Served> {
+  const outDir = await mkdtemp(join(tmpdir(), "dombalda-"));
+  await build({ ...shared, plugins: [...shared.plugins], build: { outDir, emptyOutDir: true } });
+  const server = await preview({ root, logLevel: "error", preview: near, build: { outDir } });
+  return {
+    url: urlOf(server.httpServer.address(), server.config.base),
+    close: async () => {
+      await server.close();
+      await rm(outDir, { recursive: true });
     },
   };
 }

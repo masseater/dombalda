@@ -2,11 +2,13 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as rest } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { chromeVisitor, safariVisitor, serve } from "#/darkroom/index.ts";
+import { chromeVisitor, safariVisitor, servePublished } from "#/darkroom/index.ts";
 
 const { values } = parseArgs({
   options: {
     on: { type: "string", default: "chrome" },
+    url: { type: "string" },
+    limit: { type: "string", default: "300" },
     out: { type: "string", default: "out" },
     size: { type: "string", default: "1280x720" },
     ratio: { type: "string", default: "1" },
@@ -22,7 +24,14 @@ function pair(text: string): [number, number] {
 
 const [width, height] = pair(values.size);
 const look = { width, height, ratio: Number(values.ratio), touch: values.touch };
-const served = await serve();
+setTimeout(
+  () => {
+    console.error(values.limit + " 秒たっても終わらない");
+    process.exit(1);
+  },
+  Number(values.limit) * 1000,
+).unref();
+const served = values.url ? undefined : await servePublished();
 const visitor =
   values.on === "chrome"
     ? await chromeVisitor(look)
@@ -68,7 +77,7 @@ const deeds: Record<string, (value: string) => Promise<void>> = {
   },
 };
 
-await visitor.open(served.url);
+await visitor.open(values.url ?? served!.url);
 try {
   for (const step of values.do.split(",")) {
     const [verb = "", ...more] = step.split(":");
@@ -79,5 +88,5 @@ try {
 } finally {
   for (const fault of (await visitor.read("window.faults ?? []")) as string[]) console.log(fault);
   await visitor.close();
-  await served.close();
+  await served?.close();
 }

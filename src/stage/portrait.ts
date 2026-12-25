@@ -31,9 +31,10 @@ export async function portrait(
   renderer: WebGPURenderer,
   hero: HeroId,
   side: Side,
+  done: number,
 ): Promise<string> {
   const { high } = kitOf(hero).body;
-  const [model] = new Tableau().at(0, [{ hero, side, x: 0, z: 0, face: 1.05, done: 74 }]).heroes;
+  const [model] = new Tableau().at(0, [{ hero, side, x: 0, z: 0, face: 1.05, done }]).heroes;
   const figure = puppetFor(hero, side);
   figure.pose(model!, 0, 1, { mood: "play", aura: "none" });
   const space = new Space();

@@ -1,5 +1,5 @@
 import { actionOf, kitOf } from "#/heroes/index.ts";
-import { clamp, gap, turnToward } from "#/math.ts";
+import { atan2, clamp, cos, gap, sin, turnToward } from "#/math.ts";
 import { doneOf, DONENESS, HERO_BODY, KEY, POST_BODY, TICK, ticks } from "#/rules/index.ts";
 import type {
   Arena,
@@ -50,15 +50,11 @@ function begin(body: Body, slot: Slot, intent: Intent, verbs: BodyVerbs): void {
   body.wishLeft = 0;
   const pushing = Math.abs(intent.moveX) + Math.abs(intent.moveZ) > 0.1;
   const face =
-    move.aim === "move"
-      ? pushing
-        ? Math.atan2(intent.moveZ, intent.moveX)
-        : body.face
-      : intent.aim;
+    move.aim === "move" ? (pushing ? atan2(intent.moveZ, intent.moveX) : body.face) : intent.aim;
   const reach = move.aim === "spot" ? clamp(intent.reach, 0, move.reach) : move.reach;
   body.face = face;
-  body.aimX = body.x + Math.cos(face) * reach;
-  body.aimZ = body.z + Math.sin(face) * reach;
+  body.aimX = body.x + cos(face) * reach;
+  body.aimZ = body.z + sin(face) * reach;
   if (slot === "attack") {
     body.combo = step + 1;
     body.comboLeft = ticks(1.4);
@@ -179,7 +175,7 @@ function move(body: Body, intent: Intent, ground: Ground): void {
     }
   } else {
     const stuck = body.held > 0 || body.rooted > 0;
-    const size = Math.min(1, Math.sqrt(intent.moveX ** 2 + intent.moveZ ** 2));
+    const size = Math.min(1, Math.sqrt(intent.moveX * intent.moveX + intent.moveZ * intent.moveZ));
     const pace = stuck ? 0 : kitOf(body.hero).body.pace * body.pace * paceOf(body) * size;
     const goalX = size > 0.05 ? (intent.moveX / Math.max(size, 0.001)) * pace : 0;
     const goalZ = size > 0.05 ? (intent.moveZ / Math.max(size, 0.001)) * pace : 0;
@@ -189,9 +185,9 @@ function move(body: Body, intent: Intent, ground: Ground): void {
     body.x += body.vx * TICK;
     body.z += body.vz * TICK;
     if (body.act === "none" && size > 0.05 && !stuck)
-      body.face = turnToward(body.face, Math.atan2(intent.moveZ, intent.moveX), 14 * TICK);
+      body.face = turnToward(body.face, atan2(intent.moveZ, intent.moveX), 14 * TICK);
     else if (body.act === "ult" && body.fired && size > 0.05)
-      body.face = turnToward(body.face, Math.atan2(intent.moveZ, intent.moveX), 6 * TICK);
+      body.face = turnToward(body.face, atan2(intent.moveZ, intent.moveX), 6 * TICK);
   }
   if (body.hopSpan === 0) settleOut(ground, body, HERO_BODY.radius);
 }

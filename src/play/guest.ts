@@ -14,6 +14,7 @@ export class Guest implements Host, Visitor {
   readonly #out = new Writer(512);
   #link: Link | undefined;
   #card: RoomCard | undefined;
+  #why: Gone | undefined;
   #unheard: Intent[] = [];
   #spoke = -QUIET;
   #delay = 0;
@@ -21,9 +22,18 @@ export class Guest implements Host, Visitor {
   #toFrame: (frame: Frame, at: number) => void = () => {};
   #toLink: (linked: boolean) => void = () => {};
   #toGone: (why: Gone) => void = () => {};
+  #toSave: (save: Parcel) => void = () => {};
 
   constructor(clock: () => number = () => performance.now()) {
     this.#clock = clock;
+  }
+
+  get card(): RoomCard | undefined {
+    return this.#card;
+  }
+
+  get tick(): number {
+    return this.#shelf.newest;
   }
 
   onRoom(hear: (card: RoomCard) => void): void {
@@ -41,6 +51,11 @@ export class Guest implements Host, Visitor {
 
   onGone(hear: (why: Gone) => void): void {
     this.#toGone = hear;
+    if (this.#why) hear(this.#why);
+  }
+
+  onSave(hear: (save: Parcel) => void): void {
+    this.#toSave = hear;
   }
 
   join(link: Link): void {
@@ -57,6 +72,7 @@ export class Guest implements Host, Visitor {
 
   leave(why: Gone): void {
     this.#link = undefined;
+    this.#why = why;
     this.#toGone(why);
   }
 
@@ -70,6 +86,7 @@ export class Guest implements Host, Visitor {
       const frame = this.#shelf.read(from);
       return () => {
         if (frame) this.#show(frame);
+        if (this.#clock() - this.#spoke >= QUIET) this.#speak();
       };
     }
     if (code === OPCODE.room) {
@@ -78,6 +95,12 @@ export class Guest implements Host, Visitor {
         if (!card.seats[card.you]) return;
         this.#card = card;
         this.#toRoom(card);
+      };
+    }
+    if (code === OPCODE.save) {
+      const save = from.bytes(from.left).slice();
+      return () => {
+        this.#toSave(save);
       };
     }
     if (code !== OPCODE.gone) return undefined;
@@ -96,7 +119,6 @@ export class Guest implements Host, Visitor {
       this.#unheard.splice(0, heard < 0 ? this.#unheard.length : heard);
     }
     this.#toFrame(frame, now);
-    if (now - this.#spoke >= QUIET) this.#speak();
   }
 
   #measure({ note }: Frame, now: number): void {

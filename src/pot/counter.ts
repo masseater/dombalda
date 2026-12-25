@@ -39,16 +39,13 @@ import {
   placed,
   strand,
   tube,
+  painted,
+  plain,
 } from "#/mold/index.ts";
-import type { Cast, Coat, Point } from "#/mold/index.ts";
+import type { Cast, Point } from "#/mold/index.ts";
 
 const TOP = -9.4;
 const SHELF = -21;
-
-const plain = (hex: number, shine = 1): Coat => {
-  const paint = paintOf(hex);
-  return { raw: paint, done: paint, shine };
-};
 
 function polished(paint: Paint): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial();
@@ -69,7 +66,7 @@ function polished(paint: Paint): MeshBasicNodeMaterial {
 
 function board(paint: Paint, half: Point, high: number, soft: number): Mesh {
   const cast = placed(
-    block(half, soft, () => ({ raw: paint, done: paint, shine: 1 }), 6),
+    block(half, soft, () => painted(paint, 1), 6),
     { at: [0, high - half[1], 0] },
   );
   return new Mesh(geometryOf(cast), polished(paint));
@@ -231,9 +228,7 @@ function melon(): Cast {
     ],
     (_, v) => {
       const paint = mixPaint(paintOf(0x1f8f4a), paintOf(0x7fd07a), clamp((v - 0.45) * 2, 0, 1));
-      return v < 0.4
-        ? plain(0xe4efe2, 2)
-        : { raw: paint, done: paint, shine: v > 0.86 ? 1.4 : 2.2 };
+      return v < 0.4 ? plain(0xe4efe2, 2) : painted(paint, v > 0.86 ? 1.4 : 2.2);
     },
     40,
     4,

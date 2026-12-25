@@ -5,7 +5,8 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "src/*/index.ts"
   ],
   "imports": {
     "#/*": "./src/*"

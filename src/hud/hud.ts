@@ -17,13 +17,16 @@ import { Rail } from "./rail.ts";
 import type { Box, Lens, Shore } from "./shore.ts";
 import { Strips } from "./strips.ts";
 import { Tray } from "./tray.ts";
+import { wet } from "./words.ts";
 import "./hud.css";
 
 export type Helm = Pick<Pilot, "touch" | "device" | "pick">;
 
 type Shape = "wide" | "tall" | "low";
 
-const CHART: Record<Shape, number> = { wide: 172, tall: 106, low: 104 };
+const CHART: Record<Shape, number> = { wide: 172, tall: 106, low: 98 };
+const SQUAT = 1.9;
+const NOWHERE: Box = { left: 0, top: 0, right: 0, bottom: 0 };
 const SLOW = 160;
 
 function shapeOf(width: number, height: number): Shape {
@@ -53,7 +56,7 @@ export class Hud {
   readonly #spots = new Map<Part, { x: number; y: number }>();
   #size = { width: 1, height: 1 };
   #unit = 1;
-  #water: Shore = { left: 0, top: 0, right: 1, bottom: 1, nooks: [] };
+  #water: Shore = { ...NOWHERE, right: 1, bottom: 1, eave: NOWHERE, nooks: [] };
   #laid = "";
 
   constructor(helm: Helm, faces = new Faces()) {
@@ -70,6 +73,7 @@ export class Hud {
       helm.pick(choice);
     });
     this.#hints = new Hints(learned, (part) => this.#spots.get(part));
+    wet();
     this.root.append(
       this.#overlay.root,
       this.#brim,
@@ -93,6 +97,7 @@ export class Hud {
     this.#unit = unit;
     this.#laid = "";
     label(this.root, "shape", shape);
+    mark(this.root, "squat", shape === "tall" && height < width * SQUAT);
     wear(this.root, "--u", unit.toFixed(3) + "px");
     this.#overlay.fit(width, height, ratio, unit);
     this.#chart.fit(Math.round(CHART[shape] * unit), ratio);
@@ -124,9 +129,11 @@ export class Hud {
       this.#stand(slot, boxOf(element));
     if (touched) this.#stand("stick", boxOf(stick));
     else this.#stand("base", boxOf(this.#tray.root));
+    const eave = boxOf(this.#rail.root);
     this.#water = {
+      eave,
       left: keep,
-      top: boxOf(this.#rail.root).bottom + keep,
+      top: eave.bottom + keep,
       right: width - keep,
       bottom: touched && width < height ? boxOf(stick).top : height - keep,
       nooks: [
@@ -151,6 +158,10 @@ export class Hud {
     this.#feed.print(mood, ...inner);
   }
 
+  count(left: number): void {
+    this.#strips.count(left);
+  }
+
   link(on: boolean): void {
     mark(this.#link, "lost", !on);
     write(this.#link, on ? "" : "つなぎ直し中");
@@ -170,15 +181,17 @@ export class Hud {
     this.#rail.draw(scene, mine);
     if (scene.me) this.#tray.draw(scene, device);
     this.#lay(device, scene.me !== undefined);
-    this.#overlay.draw(scene, lens, this.#water, clock, mine);
+    const over = scene.flow.phase === "over";
+    mark(this.root, "over", over);
+    if (!over) this.#overlay.draw(scene, lens, this.#water, clock, mine);
     this.#chart.draw(scene, lens.turn, mine, clock);
     this.#strips.draw(now);
     this.#fallen.draw(scene);
     this.#offers.draw(scene, device);
     this.#hints.draw(scene, lens, this.#water, device, clock);
-    const { me, flow } = scene;
+    const { me } = scene;
     mark(this.root, "down", me !== undefined && me.out > 0);
-    label(this.#brim, "done", me && me.out <= 0 && flow.phase !== "over" ? doneOf(me.done) : "raw");
+    label(this.#brim, "done", me && me.out <= 0 && !over ? doneOf(me.done) : "raw");
     if (!lag || this.#link.classList.contains("lost")) return;
     write(this.#link, lag.ping > SLOW ? Math.round(lag.ping).toString() + "ms" : "");
   }

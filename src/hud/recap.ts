@@ -9,7 +9,6 @@ const SPAN = 9;
 interface Wound {
   by: number;
   act: Act;
-  step: number;
   harm: number;
   at: number;
 }
@@ -32,24 +31,20 @@ const THINGS = {
 
 export class Recap {
   #wounds: Wound[] = [];
-  readonly #last = new Map<number, { act: Act; step: number }>();
 
   hear(cue: Cue, scene: Scene): void {
-    if (cue.kind === "act" || cue.kind === "release")
-      this.#last.set(cue.by, { act: cue.act, step: cue.step });
     if (cue.kind === "rise" && cue.to === scene.you) this.#wounds = [];
     if (cue.kind !== "hit" || cue.to !== scene.you) return;
     const at = scene.tick / TICKS;
     this.#wounds = this.#wounds.filter((wound) => at - wound.at < SPAN);
-    const { act, step } = this.#last.get(cue.by) ?? { act: "none", step: 0 };
-    this.#wounds.push({ by: cue.by, act, step, harm: cue.harm, at });
+    this.#wounds.push({ by: cue.by, act: cue.act, harm: cue.harm, at });
   }
 
   #named(wound: Wound, scene: Scene): Blamed {
-    const { harm, by, act, step } = wound;
+    const { harm, by, act } = wound;
     const hero = scene.heroes.find((each) => each.id === by);
     if (hero) {
-      const what = act === "none" ? "" : actionOf(hero.hero, act, step).name;
+      const what = act === "none" ? "" : actionOf(hero.hero, act, 0).name;
       return { hero, sign: undefined, what, harm };
     }
     const post = scene.posts.find((each) => each.id === by);

@@ -1,0 +1,92 @@
+import { blank, dress, echo, gainOf, hall, lay, lengthOf, samples } from "#/studio/index.ts";
+import type { Wave } from "#/studio/index.ts";
+import { called, seatOf } from "./band.ts";
+import type { Name, Room } from "./band.ts";
+import type { Beat } from "./notation.ts";
+
+export type Parts = Partial<Record<Name, readonly Beat[]>>;
+
+export interface Cell {
+  bars: number;
+  parts: Parts;
+}
+
+export const METER = 4;
+
+const ROOMS: Record<Room, Wave> = {
+  hall: hall({ secs: 1.35, bright: 9000, dark: 2200, near: 0.42, before: 0.016, seed: 11 }),
+  kitchen: hall({ secs: 0.42, bright: 11_000, dark: 4200, near: 0.6, before: 0.004, seed: 29 }),
+};
+
+export function namesOf(parts: Parts): Name[] {
+  return Object.keys(parts) as Name[];
+}
+
+function played(
+  name: Name,
+  beats: readonly Beat[],
+  pace: number,
+  lead: number,
+  secs: number,
+): Wave {
+  const { player, trim } = called(name);
+  const { strip } = seatOf(name);
+  const wave = blank(samples(secs));
+  for (const { at, beats: long, pitches, force, grace, strokes } of beats) {
+    const start = lead + at * pace;
+    const span = long * pace;
+    if (grace !== undefined)
+      player.play(
+        wave,
+        { at: start - 0.034, secs: 0.03, pitch: grace, force: force * 0.8 },
+        trim * 0.7,
+      );
+    const count = strokes ? Math.max(1, Math.round(long * strokes)) : 1;
+    for (let stroke = 0; stroke < count; stroke++)
+      for (const pitch of pitches)
+        player.play(
+          wave,
+          {
+            at: start + (stroke * span) / count,
+            secs: span / count,
+            pitch,
+            force: count > 1 ? force * (stroke % 2 === 0 ? 0.92 : 0.8) : force,
+          },
+          trim,
+        );
+  }
+  return dress(wave, strip);
+}
+
+export interface Session {
+  waves: Map<Name, Wave>;
+  secs: number;
+}
+
+export function perform(cell: Cell, bpm: number, lead = 0, tail = 1): Session {
+  const pace = 60 / bpm;
+  const secs = lead + cell.bars * METER * pace + tail;
+  const waves = new Map<Name, Wave>();
+  for (const name of namesOf(cell.parts))
+    waves.set(name, played(name, cell.parts[name]!, pace, lead, secs));
+  return { waves, secs };
+}
+
+export function blend(
+  waves: ReadonlyMap<Name, Wave>,
+  balance: Partial<Record<Name, number>> = {},
+): Wave {
+  const length = Math.max(...[...waves.values()].map(lengthOf));
+  const out = blank(length);
+  const sends: Partial<Record<Room, Wave>> = {};
+  for (const [name, wave] of waves) {
+    const gain = gainOf(balance[name] ?? 0);
+    const { room, send } = seatOf(name);
+    lay(out, wave, 0, gain);
+    const bus = (sends[room] ??= blank(length));
+    lay(bus, wave, 0, gain * gainOf(send));
+  }
+  for (const [room, bus] of Object.entries(sends) as [Room, Wave][])
+    lay(out, echo(bus, ROOMS[room]), 0);
+  return out;
+}

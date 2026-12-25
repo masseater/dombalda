@@ -1,6 +1,6 @@
 import { clamp, ease, mix, TAU } from "#/math.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
-import { joined, mottle, placed, sheet, strand } from "#/mold/index.ts";
+import { joined, mottle, placed, sheet, strand, painted } from "#/mold/index.ts";
 import type { Cast, Coat, Point } from "#/mold/index.ts";
 
 const STALK = paintOf(0xfdfcf0);
@@ -44,7 +44,7 @@ function cabbage(seed: number, lean: number, long: number): Cast {
         clamp((side - 0.72) * 2.6 + (v - 0.86) * 4, 0, 0.85),
       );
       const paint = mixPaint(blade, STALK, clamp(rib + vein * (1 - side * 0.5), 0, 1));
-      return { raw: paint, done: paint, shine: 0.95 };
+      return painted(paint, 0.95);
     },
     18,
     20,
@@ -95,7 +95,7 @@ function sprig(seed: number, lean: number, long: number): Cast {
         paintOf(0xdbe8a6),
         clamp((0.14 - side) * 9, 0, 1),
       );
-      return { raw: paint, done: paint, shine: 0.9 };
+      return painted(paint, 0.9);
     },
     10,
     30,

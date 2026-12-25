@@ -16,4 +16,6 @@ export {
   union,
 } from "./fields.ts";
 export type { Codec, TypeOf } from "./fields.ts";
+export { reread, written } from "./plain.ts";
+export { deflated, inflated } from "./press.ts";
 export { record, Rows } from "./rows.ts";

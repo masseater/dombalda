@@ -7,7 +7,7 @@ import { doneOf, DONENESS, MARK, NOBODY, TICKS } from "#/rules/index.ts";
 import type { Cue, Done, HeroState, MobState, PostState } from "#/rules/index.ts";
 import { STATES } from "./dial.ts";
 import { shore } from "./shore.ts";
-import type { Lens, Shore } from "./shore.ts";
+import type { Box, Lens, Shore } from "./shore.ts";
 
 const TOP = { bag: 5.2, core: 5.2, naruto: 3.2 } as const;
 const FLAG = 1.3;
@@ -40,6 +40,7 @@ export class Overlay {
   readonly #ripe = new Map<number, { done: Done; since: number }>();
   #size = { width: 1, height: 1 };
   #unit = 1;
+  #eave: Box = { left: 0, top: 0, right: 0, bottom: 0 };
   #tags: Tag[] = [];
   #alarms: Alarm[] = [];
 
@@ -155,7 +156,8 @@ export class Overlay {
     const thin = Math.round((own ? 6 : 5) * unit);
     const box = Math.max(15, Math.round(19 * unit));
     const x = Math.round(spot.x - (wide + box) / 2) + box;
-    const y = Math.round(spot.y - 22 * unit);
+    const eave = this.#under(hero, lens, x - box, x + wide);
+    const y = Math.max(Math.round(spot.y - 22 * unit), eave);
     const share = hero.hp / hero.hpMax;
     const kept = this.#shown.get(hero.id) ?? share;
     const lag = kept > share ? Math.max(share, kept - 0.012) : share;
@@ -183,10 +185,17 @@ export class Overlay {
     pen.fillStyle = tone("paper");
     pen.fillText(hero.level.toString(), x - box / 2 - 1, y + (high + thin) / 2 + 2);
     const above = y - 4 - 9 * unit;
-    this.#price(hero, spot.x, above, hero.price === top && hero.price > 700);
+    if (y > eave) this.#price(hero, spot.x, above, hero.price === top && hero.price > 700);
     this.#flag(hero, state, own, x + wide, y, clock);
     if (own && hero.marks & MARK.unseen)
       this.#stamp("leaf", x - box - 14 * unit, y + high / 2, 20 * unit, tone("negi"));
+  }
+
+  #under(hero: HeroState, lens: Lens, left: number, right: number): number {
+    const eave = this.#eave;
+    if (right < eave.left || left > eave.right) return 0;
+    const foot = lens.project(hero.x, hero.lift, hero.z).y;
+    return foot > eave.bottom + 20 * this.#unit ? Math.round(eave.bottom + 4) : 0;
   }
 
   #flag(hero: HeroState, state: Done, own: boolean, x: number, y: number, clock: number): void {
@@ -458,6 +467,7 @@ export class Overlay {
 
   draw(scene: Scene, lens: Lens, water: Shore, clock: number, mine: number): void {
     this.#pen.clearRect(0, 0, this.#size.width, this.#size.height);
+    this.#eave = water.eave;
     const top = Math.max(...scene.heroes.map((hero) => hero.price));
     for (const mob of scene.mobs) this.#mob(mob, lens, mine);
     for (const post of scene.posts) this.#post(post, scene, lens, mine);

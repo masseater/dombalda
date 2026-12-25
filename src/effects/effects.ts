@@ -1,16 +1,37 @@
 import { Group } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { actionOf } from "#/heroes/index.ts";
+import type { Cast } from "#/mold/index.ts";
 import type { Scene } from "#/play/index.ts";
-import { HASHI_RULE, LADLE_RULE, MARK, SHIRO, TICKS, WILD } from "#/rules/index.ts";
-import type { Camp, Cue, HeroState, Side, Slot } from "#/rules/index.ts";
-import { Leftovers } from "./leftovers.ts";
-import { Shots } from "./shots.ts";
-import { Splashes } from "./splashes.ts";
-import { Steam } from "./steam.ts";
-import { Sweeps } from "./sweeps.ts";
-import { Telegraphs } from "./telegraphs.ts";
-import type { Relation } from "./telegraphs.ts";
+import {
+  DONENESS,
+  HASHI_RULE,
+  HERO_BODY,
+  LADLE_RULE,
+  MARK,
+  SHIRO,
+  TICKS,
+  WILD,
+} from "#/rules/index.ts";
+import type { Camp, Cue, HeroId, HeroState, Side, Slot, ZoneState } from "#/rules/index.ts";
+import { Ailments } from "./ailments.ts";
+import { Bits } from "./bits.ts";
+import type { Bit } from "./bits.ts";
+import { ebi } from "./ebi.ts";
+import { gyu } from "./gyu.ts";
+import { hamaguri } from "./hamaguri.ts";
+import { kani } from "./kani.ts";
+import { Marks } from "./marks.ts";
+import type { Relation } from "./marks.ts";
+import { mochi } from "./mochi.ts";
+import { negi } from "./negi.ts";
+import { Prop } from "./prop.ts";
+import type { Play } from "./prop.ts";
+import type { Effect, Repertoire, Workshop } from "./repertoire.ts";
+import { shiitake } from "./shiitake.ts";
+import { common } from "./shots.ts";
+import { Strikes } from "./strikes.ts";
+import { tofu } from "./tofu.ts";
 
 export interface Aim {
   slot: Slot;
@@ -26,76 +47,353 @@ export interface Ripple {
   side?: Side;
 }
 
+export interface Jolt {
+  x: number;
+  z: number;
+  power: number;
+}
+
+const ACTS: Record<HeroId, (workshop: Workshop) => Repertoire> = {
+  ebi,
+  negi,
+  tofu,
+  gyu,
+  mochi,
+  hamaguri,
+  shiitake,
+  kani,
+};
+
+const BODIES: Record<HeroId, Bit> = {
+  ebi: "crumb",
+  negi: "leek",
+  tofu: "curd",
+  gyu: "shred",
+  mochi: "dough",
+  hamaguri: "sand",
+  shiitake: "spore",
+  kani: "shell",
+};
+
+interface Running {
+  effect: Effect;
+  play: Play;
+  born: number;
+}
+
+interface Seen {
+  zone: ZoneState;
+  play: Play;
+  burst: boolean;
+}
+
 export class Effects {
   readonly root = new Group();
-  readonly #telegraphs = new Telegraphs();
-  readonly #splashes = new Splashes();
-  readonly #shots = new Shots();
-  readonly #leftovers = new Leftovers();
-  readonly #sweeps = new Sweeps();
-  readonly #steam: Steam;
+  readonly #marks = new Marks();
+  readonly #props: Prop[] = [];
+  readonly #bits: Bits;
+  readonly #strikes: Strikes;
+  readonly #ailments: Ailments;
+  readonly #workshop: Workshop;
+  readonly #acts = new Map<HeroId | "common", Repertoire>();
+  readonly #zones = new Map<number, Seen>();
   readonly #ripple: (ripple: Ripple) => void;
+  #running: Running[] = [];
+  #time = 0;
+  #seed = 0;
   #wakes = 0;
 
-  constructor(turn: () => number, ripple: (ripple: Ripple) => void) {
-    this.#steam = new Steam(turn);
+  constructor(ripple: (ripple: Ripple) => void, jolt: (jolt: Jolt) => void) {
     this.#ripple = ripple;
-    this.root.add(
-      this.#telegraphs.root,
-      this.#splashes.root,
-      this.#shots.root,
-      this.#leftovers.root,
-      this.#sweeps.root,
-      this.#steam.root,
-    );
+    this.#bits = new Bits((x, z, size, power) => {
+      ripple({ x, z, size, power });
+    });
+    this.#workshop = {
+      prop: (most, rate, casts: readonly Cast[]) => {
+        const prop = new Prop(most, rate, casts);
+        this.#props.push(prop);
+        this.root.add(...prop.flocks.map((flock) => flock.mesh));
+        return prop;
+      },
+      fling: (bit, count, spec) => {
+        this.#bits.fling(bit, count, this.#time, spec);
+      },
+      splash: (play, size, drops) => {
+        this.#splash(play, size, drops);
+      },
+      jolt: (x, z, power) => {
+        jolt({ x, z, power });
+      },
+    };
+    this.#strikes = new Strikes(this.#workshop);
+    this.#ailments = new Ailments(this.#workshop);
+    this.#acts.set("common", common(this.#workshop));
+    this.root.add(this.#marks.mesh, this.#bits.root, this.#ailments.wraps);
   }
 
-  #burst(x: number, z: number, size: number, side: Camp, clock: number, drops?: number): void {
-    this.#splashes.burst(x, z, size, side, clock, drops);
-    this.#ripple({ x, z, size: size * 1.5, power: size * 0.32 });
+  #actOf(hero: HeroId): Repertoire {
+    const act = this.#acts.get(hero) ?? ACTS[hero](this.#workshop);
+    this.#acts.set(hero, act);
+    return act;
   }
 
-  #hear(cue: Cue, scene: Scene, clock: number): void {
+  prepare(heroes: Iterable<HeroId>): void {
+    for (const hero of heroes) this.#actOf(hero);
+  }
+
+  #play(at: { x: number; z: number; face?: number }, side: Camp, size = 1): Play {
+    this.#seed = (this.#seed + 1) % 97;
+    return {
+      x: at.x,
+      z: at.z,
+      face: at.face ?? 0,
+      size,
+      side,
+      prime: false,
+      done: 0,
+      age: 0,
+      step: 0,
+      left: Infinity,
+      seed: this.#seed,
+    };
+  }
+
+  #launch(effect: Effect | undefined, play: Play): void {
+    if (!effect) return;
+    const still = { ...play, age: 0, step: 0 };
+    effect.start?.(still);
+    if (effect.draw) this.#running.push({ effect, play: still, born: this.#time });
+  }
+
+  #splash(play: Play, size: number, drops: number): void {
+    const { x, z, side } = play;
+    this.#launch(this.#strikes.crown, { ...play, face: 0, size });
+    this.#ripple({ x, z, size: size * 1.6, power: size * 0.32 });
+    this.#bits.fling("drop", drops, this.#time, {
+      x,
+      z,
+      side,
+      from: size * 0.5,
+      out: [1.4 * size ** 0.6, 3.8 * size ** 0.6],
+      up: [5 * size ** 0.4, 9.5 * size ** 0.4],
+      size: [0.09 * size ** 0.4, 0.22 * size ** 0.4],
+    });
+  }
+
+  #hear(cue: Cue, scene: Scene): void {
     const heroOf = (id: number) => scene.heroes.find((hero) => hero.id === id);
+    const postOf = (id: number) => scene.posts.find((post) => post.id === id);
+    const jolt = this.#workshop.jolt;
+    const { fling } = this.#workshop;
     if (cue.kind === "splash") {
-      this.#burst(cue.x, cue.z, cue.size * 0.8, cue.side, clock);
-      this.#ripple({ x: cue.x, z: cue.z, size: cue.size * 1.2, power: 0, side: cue.side });
-    } else if (cue.kind === "pop") this.#burst(cue.x, cue.z, 1.1, cue.side, clock, 5);
-    else if (cue.kind === "hit") {
-      if (cue.heavy) this.#burst(cue.x, cue.z, 1.25, heroOf(cue.by)?.side ?? 0, clock, 6);
-      else this.#ripple({ x: cue.x, z: cue.z, size: 1.5, power: 0.25 });
-    } else if (cue.kind === "fall") {
-      const side = heroOf(cue.to)?.side ?? 0;
-      this.#burst(cue.x, cue.z, 3.4, side, clock, 26);
+      this.#ripple({ ...cue, size: cue.size * 1.2, power: cue.size * 0.2 });
+      fling("drop", 4, {
+        ...this.#play(cue, cue.side),
+        from: cue.size * 0.4,
+        out: [1, 4],
+        up: [4, 8],
+        size: [0.1, 0.24],
+      });
+    } else if (cue.kind === "pop") this.#splash(this.#play(cue, cue.side), 1.1, 5);
+    else if (cue.kind === "hit") this.#hit(cue, heroOf(cue.by), heroOf(cue.to), scene.you);
+    else if (cue.kind === "fall") {
+      const hero = heroOf(cue.to);
+      const play = this.#play(cue, hero?.side ?? 0);
+      this.#splash(play, 3.4, 26);
+      jolt(cue.x, cue.z, 1.1);
+      if (hero)
+        fling(BODIES[hero.hero], 16, {
+          ...play,
+          y: 1.6,
+          out: [3, 9],
+          up: [6, 12],
+          size: [0.22, 0.5],
+          rest: 1.4,
+          done: clamp(hero.done / DONENESS.prime, 0, 1),
+        });
     } else if (cue.kind === "rise") {
       const hero = heroOf(cue.to);
-      if (hero) this.#burst(hero.x, hero.z, 2, hero.side, clock, 10);
-    } else if (cue.kind === "break") {
-      const post = scene.posts.find((each) => each.id === cue.to);
-      if (post) this.#burst(post.x, post.z, 5, post.side, clock, 40);
-    } else if (cue.kind === "flip") {
-      const post = scene.posts.find((each) => each.id === cue.to);
-      if (post) this.#burst(post.x, post.z, 4, cue.side, clock, 30);
-    } else if (cue.kind === "aku")
-      this.#burst(cue.x, cue.z, 5, cue.risen ? WILD : cue.side, clock, 40);
-    else if (cue.kind === "hashi" && cue.stage === "snap")
-      this.#burst(cue.x, cue.z, 4.2, SHIRO, clock, 34);
-    else if (cue.kind === "release") {
-      const hero = heroOf(cue.by);
-      if (!hero || cue.act === "none") return;
-      if (cue.act === "dive") this.#burst(cue.x, cue.z, 1.5, hero.side, clock, 8);
-      const move = actionOf(hero.hero, cue.act, cue.step);
-      if (move.area?.form === "fan")
-        this.#sweeps.swing({
-          x: cue.x,
-          z: cue.z,
-          face: cue.face,
-          size: move.area.size,
-          way: cue.step % 2 === 0 ? 1 : -1,
-          side: hero.side,
-          born: clock,
+      if (hero) this.#splash(this.#play(hero, hero.side), 2, 10);
+    } else if (cue.kind === "done") {
+      const hero = heroOf(cue.to);
+      if (hero && cue.done === "prime")
+        this.#launch(this.#strikes.relief, this.#play(hero, hero.side, 1.7));
+    } else if (cue.kind === "heal") {
+      const hero = heroOf(cue.to);
+      if (hero && cue.amount > 25)
+        fling("leaf", 2, {
+          ...this.#play(hero, hero.side),
+          y: 2.4,
+          out: [0.8, 2.2],
+          up: [5, 7.5],
+          size: [0.3, 0.44],
+          rest: 0.4,
         });
+    } else if (cue.kind === "break") {
+      const post = postOf(cue.to);
+      if (!post) return;
+      const play = this.#play(post, post.side);
+      this.#splash(play, 5, 40);
+      jolt(post.x, post.z, 1.8);
+      fling(post.post === "core" ? "bouillon" : "pouch", 26, {
+        ...play,
+        y: 2,
+        from: 1,
+        out: [5, 16],
+        up: [6, 15],
+        size: [0.3, 0.9],
+        rest: 2,
+      });
+      fling(post.post === "core" ? "foil" : "dough", 18, {
+        ...play,
+        y: 1.6,
+        out: [4, 13],
+        up: [7, 14],
+        size: [0.3, 0.8],
+        rest: 2,
+      });
+    } else if (cue.kind === "flip") {
+      const post = postOf(cue.to);
+      if (post) this.#splash(this.#play(post, cue.side), 4, 30);
+    } else if (cue.kind === "aku") {
+      const play = this.#play(cue, cue.risen ? WILD : cue.side);
+      this.#splash(play, 5, 30);
+      jolt(cue.x, cue.z, 1.2);
+      fling("bubble", 26, {
+        ...play,
+        from: 2,
+        out: [2, 9],
+        up: [5, 12],
+        size: [0.2, 0.7],
+        rest: 1.2,
+      });
+    } else if (cue.kind === "hashi" && cue.stage === "snap") {
+      this.#splash(this.#play(cue, SHIRO), 4.2, 34);
+      jolt(cue.x, cue.z, 1.6);
+    } else if (cue.kind === "release") {
+      const hero = heroOf(cue.by);
+      if (hero && cue.act !== "none") this.#release(cue, hero, cue.act);
     }
+  }
+
+  #hit(
+    cue: Extract<Cue, { kind: "hit" }>,
+    by: HeroState | undefined,
+    to: HeroState | undefined,
+    you: number,
+  ): void {
+    this.#ripple({ x: cue.x, z: cue.z, size: 1.6, power: 0.25 });
+    if (!by && !to) return;
+    const play = this.#play(cue, by?.side ?? 0, cue.heavy ? 1.9 : 1.05);
+    this.#launch(cue.heavy ? this.#strikes.heavy : this.#strikes.light, play);
+    if (!by) return;
+    const share = clamp(cue.harm / 160, 0.2, 1);
+    this.#workshop.fling("drop", cue.heavy ? 8 : 3, {
+      ...play,
+      y: 1.4,
+      wide: 0.8,
+      out: [3, 9],
+      up: [3, 7],
+      size: [0.1, 0.24],
+    });
+    if (to)
+      this.#workshop.fling(BODIES[to.hero], cue.heavy ? 4 : 1, {
+        ...play,
+        y: 1.6,
+        wide: 0.9,
+        out: [3, 8],
+        up: [3, 8],
+        size: [0.14, 0.3],
+        rest: 0.5,
+        done: clamp(to.done / DONENESS.prime, 0, 1),
+      });
+    const felt = cue.by === you || cue.to === you ? 1 : 0.3;
+    if (cue.heavy) this.#workshop.jolt(cue.x, cue.z, (0.3 + share * 0.6) * felt);
+  }
+
+  #release(cue: Extract<Cue, { kind: "release" }>, hero: HeroState, slot: Slot): void {
+    if (slot === "dive") {
+      this.#splash(this.#play(cue, hero.side), 1.7, 10);
+      return;
+    }
+    const effects = this.#actOf(hero.hero).struck?.[slot];
+    const effect = effects?.[cue.step % effects.length];
+    const move = actionOf(hero.hero, slot, cue.step);
+    const at = move.aim === "spot" ? { x: hero.aimX, z: hero.aimZ, face: cue.face } : cue;
+    this.#launch(effect, {
+      ...this.#play(at, hero.side, move.area?.size ?? 1),
+      prime: cue.prime,
+      done: clamp(hero.done / DONENESS.prime, 0, 1),
+    });
+  }
+
+  #lying(scene: Scene): void {
+    const mine = new Set<number>();
+    for (const zone of scene.zones) {
+      const act = this.#zoneAct(scene, zone);
+      if (!act) continue;
+      mine.add(zone.id);
+      let seen = this.#zones.get(zone.id);
+      const age = (scene.tick - zone.born) / TICKS;
+      if (!seen) {
+        const play = this.#play(zone, zone.side, zone.size);
+        const owner = scene.heroes.find((hero) => hero.id === zone.by);
+        seen = {
+          zone: { ...zone },
+          burst: false,
+          play: { ...play, done: clamp((owner?.done ?? 0) / DONENESS.prime, 0, 1) },
+        };
+        this.#zones.set(zone.id, seen);
+        this.#launch(act.rise, seen.play);
+      }
+      const step = age - seen.play.age;
+      const left = zone.last / TICKS - age;
+      seen.play = { ...seen.play, x: zone.x, z: zone.z, face: zone.face, age, step, left };
+      Object.assign(seen.zone, zone);
+      if (!seen.burst && scene.tick - zone.born >= zone.arm) {
+        seen.burst = true;
+        this.#launch(act.burst, seen.play);
+      }
+      act.lie?.(seen.play);
+    }
+    for (const [id, seen] of this.#zones) {
+      if (mine.has(id)) continue;
+      this.#zones.delete(id);
+      if (!seen.burst && scene.tick - seen.zone.born >= seen.zone.arm - 1)
+        this.#launch(this.#zoneAct(scene, seen.zone)?.burst, seen.play);
+    }
+  }
+
+  #zoneAct(scene: Scene, zone: ZoneState) {
+    const owner = scene.heroes.find((hero) => hero.id === zone.by);
+    return owner && this.#actOf(owner.hero).zones?.[zone.zone];
+  }
+
+  #flying(scene: Scene): void {
+    for (const shot of scene.shots) {
+      const owner = scene.heroes.find((hero) => hero.id === shot.by);
+      const act = owner && this.#actOf(owner.hero).shots?.[shot.shot];
+      const show = act ?? this.#acts.get("common")!.shots?.[shot.shot];
+      const age = (scene.tick - shot.born) / TICKS;
+      show?.(
+        {
+          ...this.#still(shot, shot.side),
+          face: shot.face,
+          age,
+          step: 1 / TICKS,
+          seed: shot.id,
+          done: clamp((owner?.done ?? 0) / DONENESS.prime, 0, 1),
+        },
+        owner,
+      );
+    }
+  }
+
+  #still(at: { x: number; z: number }, side: Camp): Play {
+    const seed = this.#seed;
+    const play = this.#play(at, side);
+    this.#seed = seed;
+    return play;
   }
 
   #relation(scene: Scene, side: Camp, by: number): Relation {
@@ -104,59 +402,78 @@ export class Effects {
     return mine === side ? "ally" : "foe";
   }
 
-  #acting(scene: Scene, hero: HeroState): void {
-    if (hero.act === "none" || hero.out > 0) return;
+  #bodies(scene: Scene, step: number): void {
+    this.#ailments.begin();
+    for (const hero of scene.heroes) {
+      if (hero.out > 0) continue;
+      const relation = this.#relation(scene, hero.side, hero.id);
+      const play: Play = {
+        ...this.#still(hero, hero.side),
+        face: hero.face,
+        age: this.#time,
+        step,
+        done: clamp(hero.done / DONENESS.prime, 0, 1),
+      };
+      if (!(hero.marks & MARK.dive && relation === "foe" && hero.marks & MARK.unseen))
+        this.#marks.add({
+          area: { form: "disc", size: HERO_BODY.radius * 1.5, wide: 0 },
+          x: hero.x,
+          z: hero.z,
+          face: hero.face,
+          fill: 0,
+          strength: hero.marks & MARK.dive ? 0.6 : 1,
+          relation,
+          foot: true,
+        });
+      if (hero.marks & MARK.dive) {
+        this.#strikes.swim(hero, play);
+        continue;
+      }
+      this.#ailments.show(hero, play);
+      this.#acting(scene, hero, play, relation);
+    }
+  }
+
+  #acting(scene: Scene, hero: HeroState, play: Play, relation: Relation): void {
+    if (hero.act === "none") return;
     const move = actionOf(hero.hero, hero.act, hero.step);
-    if (!move.area) return;
-    const windup = Math.round(move.windup * TICKS);
+    const past = hero.since / TICKS - move.windup;
+    const hold = move.hold ?? 0;
     const rolling = hero.act === "ult" && move.during !== undefined;
-    if (hero.since > windup && !rolling) return;
+    const size = move.area?.size ?? 1;
+    if (past >= 0 && past < hold)
+      this.#actOf(hero.hero).worn?.[hero.act]?.({ ...play, age: past, left: hold - past, size });
+    if (!move.area || (past > 0 && !rolling)) return;
     if (hero.act === "attack" && hero.id === scene.you) return;
     const spot = move.aim === "spot";
-    this.#telegraphs.add({
+    this.#marks.add({
       area: move.area,
       x: spot ? hero.aimX : hero.x,
       z: spot ? hero.aimZ : hero.z,
       face: hero.face,
-      fill: rolling && hero.since > windup ? 1 : clamp(hero.since / Math.max(1, windup), 0, 1),
-      strength: hero.act === "attack" ? 0.55 : 1,
-      relation: this.#relation(scene, hero.side, hero.id),
+      fill: past > 0 ? 1 : clamp(1 + past / Math.max(0.03, move.windup), 0, 1),
+      strength: hero.act === "attack" ? 0.6 : 1,
+      relation,
     });
   }
 
-  draw(scene: Scene, clock: number, aim: Aim | undefined): void {
-    for (const cue of scene.cues) this.#hear(cue, scene, clock);
-    const marks = this.#telegraphs;
-    marks.begin();
+  #ranges(scene: Scene, clock: number, aim: Aim | undefined): void {
+    const marks = this.#marks;
     for (const zone of scene.zones) {
       const age = scene.tick - zone.born;
       const armed = age >= zone.arm;
-      if (zone.zone === "peel") continue;
       if (armed && zone.last <= zone.arm) continue;
       marks.add({
         area: { form: zone.form, size: zone.size, wide: zone.wide },
         x: zone.x,
         z: zone.z,
         face: zone.face,
-        fill: armed ? 1 : clamp(age / Math.max(1, zone.arm), 0, 1),
-        strength: armed ? 0.75 : 1,
+        fill: armed ? 0 : clamp(age / Math.max(1, zone.arm), 0, 1),
+        strength: 1,
         relation: this.#relation(scene, zone.side, zone.by),
       });
     }
-    for (const hero of scene.heroes) this.#acting(scene, hero);
-    for (const shot of scene.shots) {
-      if (shot.homing || this.#relation(scene, shot.side, shot.by) !== "foe") continue;
-      marks.add({
-        area: { form: "disc", size: shot.shot === "teppo" ? 0.95 : 0.75, wide: 0 },
-        x: shot.x,
-        z: shot.z,
-        face: 0,
-        fill: 1,
-        strength: 0.9,
-        relation: "foe",
-      });
-    }
-    const flow = scene.flow;
+    const { flow, me } = scene;
     if (flow.hashi === "seek" || flow.hashi === "lock")
       marks.add({
         area: { form: "disc", size: HASHI_RULE.size, wide: 0 },
@@ -164,7 +481,7 @@ export class Effects {
         z: flow.hashiZ,
         face: clock * 0.6,
         fill: flow.hashi === "lock" ? clamp(flow.hashiSince / TICKS / HASHI_RULE.lock, 0, 1) : 0,
-        strength: flow.hashi === "lock" ? 1 : 0.8,
+        strength: 1,
         relation: "foe",
       });
     if (flow.ladle !== "away")
@@ -173,39 +490,47 @@ export class Effects {
         x: flow.ladleX,
         z: flow.ladleZ,
         face: 0,
-        fill: flow.ladle === "aim" ? clamp(flow.ladleSince / TICKS / LADLE_RULE.aim, 0, 1) : 1,
+        fill: flow.ladle === "aim" ? clamp(flow.ladleSince / TICKS / LADLE_RULE.aim, 0, 1) : 0,
         strength: 1,
         relation: this.#relation(scene, flow.ladleSide, -1),
       });
-    const me = scene.me;
-    if (me && aim && me.out <= 0) {
-      const move = actionOf(me.hero, aim.slot, 0);
-      const area = move.area ?? { form: "lane", size: move.reach, wide: 0.6 };
-      const reach = Math.min(move.reach, aim.reach);
-      const spot = move.aim === "spot";
-      marks.add({
-        area,
-        x: me.x + (spot ? Math.cos(aim.face) * reach : 0),
-        z: me.z + (spot ? Math.sin(aim.face) * reach : 0),
-        face: aim.face,
-        fill: 0,
-        strength: 1,
-        relation: "own",
-      });
+    if (!me || !aim || me.out > 0) return;
+    const move = actionOf(me.hero, aim.slot, 0);
+    const reach = move.aim === "spot" ? Math.min(move.reach, aim.reach) : 0;
+    marks.add({
+      area: move.area ?? { form: "lane", size: move.reach, wide: 0.6 },
+      x: me.x + Math.cos(aim.face) * reach,
+      z: me.z + Math.sin(aim.face) * reach,
+      face: aim.face,
+      fill: 0,
+      strength: 1,
+      relation: "own",
+    });
+  }
+
+  draw(scene: Scene, clock: number, secs: number, aim: Aim | undefined): void {
+    this.#time += secs;
+    this.prepare(scene.heroes.map((hero) => hero.hero));
+    for (const prop of this.#props) for (const flock of prop.flocks) flock.begin();
+    this.#marks.begin();
+    for (const cue of scene.cues) this.#hear(cue, scene);
+    this.#ranges(scene, clock, aim);
+    this.#bodies(scene, secs);
+    this.#lying(scene);
+    this.#flying(scene);
+    if (scene.flow.ladle === "pour" && this.#time - this.#wakes > 0.16) {
+      this.#wakes = this.#time;
+      const { ladleX: x, ladleZ: z, ladleSide } = scene.flow;
+      this.#splash(this.#play({ x, z }, ladleSide), 3.4, 9);
     }
-    marks.end();
-    if (clock - this.#wakes > 0.16) {
-      this.#wakes = clock;
-      for (const hero of scene.heroes)
-        if (hero.marks & MARK.dive && hero.out <= 0)
-          this.#splashes.burst(hero.x, hero.z, 0.8, hero.side, clock, 3);
-      if (flow.ladle === "pour")
-        this.#burst(flow.ladleX, flow.ladleZ, 3.4, flow.ladleSide, clock, 9);
-    }
-    this.#splashes.draw(clock);
-    this.#shots.draw(scene.shots, clock);
-    this.#leftovers.draw(scene.zones, scene.tick);
-    this.#sweeps.draw(clock);
-    this.#steam.draw(scene.heroes, clock);
+    this.#running = this.#running.filter(({ effect, play, born }) => {
+      const age = this.#time - born;
+      if (age >= effect.secs) return false;
+      effect.draw!({ ...play, age, step: secs, left: effect.secs - age });
+      return true;
+    });
+    for (const prop of this.#props) for (const flock of prop.flocks) flock.end();
+    this.#marks.end();
+    this.#bits.draw(this.#time);
   }
 }

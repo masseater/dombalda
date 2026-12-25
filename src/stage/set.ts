@@ -3,7 +3,7 @@ import type { Material } from "three/webgpu";
 import { Broth } from "#/broth/index.ts";
 import type { Stirrer } from "#/broth/index.ts";
 import { Effects } from "#/effects/index.ts";
-import type { Aim } from "#/effects/index.ts";
+import type { Aim, Jolt } from "#/effects/index.ts";
 import { Troupe } from "#/figures/index.ts";
 import { PALETTE } from "#/gloss/index.ts";
 import type { Scene } from "#/play/index.ts";
@@ -20,16 +20,16 @@ export class Set {
   readonly #effects: Effects;
   readonly #before = new Map<string, { x: number; z: number }>();
 
-  constructor(arena: Arena, turn: () => number) {
+  constructor(arena: Arena, turn: () => number, jolt: (jolt: Jolt) => void) {
     this.space.background = new Color(PALETTE.gloom);
     this.#broth = new Broth(arena);
     this.#troupe = new Troupe(turn);
     this.#garnish = new Garnish(arena);
     this.#counter = new Counter(arena.radius, turn);
-    this.#effects = new Effects(turn, (ripple) => {
+    this.#effects = new Effects((ripple) => {
       if (ripple.power > 0) this.#broth.splash(ripple.x, ripple.z, ripple.size, ripple.power);
       if (ripple.side !== undefined) this.#broth.pour(ripple.x, ripple.z, ripple.size, ripple.side);
-    });
+    }, jolt);
     this.space.add(
       this.#broth.mesh,
       vessel(arena.radius),
@@ -72,7 +72,7 @@ export class Set {
       secs,
     );
     this.#troupe.draw(scene, clock, secs);
-    this.#effects.draw(scene, clock, aim);
+    this.#effects.draw(scene, clock, secs, aim);
   }
 
   close(): void {
