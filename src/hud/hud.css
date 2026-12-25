@@ -320,10 +320,8 @@
   position: relative;
   display: flex;
   grid-column: 1 / -1;
-  align-items: center;
   justify-content: space-between;
   height: calc(27 * var(--u));
-  padding: 0 calc(8 * var(--u));
   overflow: hidden;
   background: var(--shiro);
   border: calc(2.5 * var(--u)) solid var(--ink);
@@ -347,45 +345,43 @@
   background: var(--shiro);
 }
 
-.pot-wave {
-  position: absolute;
-  top: 0;
-  left: calc(100% - 1px);
-  width: calc(11 * var(--u));
-  height: 100%;
-  fill: var(--aka);
-}
-
-.rail[data-side="shiro"] .pot-wave {
-  fill: var(--shiro);
-}
-
 .kills {
   position: relative;
+  display: grid;
+  align-items: center;
+  padding: 0 calc(4 * var(--u)) 0 calc(8 * var(--u));
   font: calc(18 * var(--u)) / 1 var(--head);
   color: var(--paper);
+  background: var(--aka);
+}
+
+.kills:last-child {
+  padding: 0 calc(8 * var(--u)) 0 calc(4 * var(--u));
 }
 
 .kills:last-child,
 .rail[data-side="shiro"] .kills {
   color: var(--ink);
+  background: var(--shiro);
 }
 
 .rail[data-side="shiro"] .kills:last-child {
   color: var(--paper);
+  background: var(--aka);
 }
 
 .pot-share {
+  --clear: calc(64 * var(--u));
   position: absolute;
-  top: 50%;
-  left: clamp(27%, calc(var(--share) * 100%), 82%);
+  inset-block: 0;
+  left: clamp(var(--clear), calc(var(--share) * 100%), calc(100% - var(--clear)));
+  display: grid;
+  place-items: center;
+  padding: 0 calc(5 * var(--u));
   font: max(12px, calc(14 * var(--u))) / 1 var(--head);
   color: var(--paper);
-  transform: translate(calc(-100% - 2 * var(--u)), -50%);
-}
-
-.rail[data-side="shiro"] .pot-share {
-  color: var(--ink);
+  background: var(--ink);
+  translate: -50%;
 }
 
 .clock {
@@ -1501,14 +1497,16 @@
 
 .hud[data-shape="tall"] .pot-well {
   height: calc(22 * var(--u));
-  padding: 0 calc(6 * var(--u));
 }
 
 .hud[data-shape="tall"] .kills {
+  padding: 0 calc(6 * var(--u));
   font-size: calc(15 * var(--u));
 }
 
 .hud[data-shape="tall"] .pot-share {
+  --clear: calc(51 * var(--u));
+  padding: 0 calc(3 * var(--u));
   font-size: max(12px, calc(12 * var(--u)));
 }
 
