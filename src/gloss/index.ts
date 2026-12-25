@@ -5,6 +5,8 @@ export { f1, f2, f3, f4 } from "./nodes.ts";
 export type { F1, F2, F3, F4 } from "./nodes.ts";
 export { CAMPS, mixPaint, PALETTE, paintOf } from "./palette.ts";
 export type { Paint } from "./palette.ts";
+export { pictured } from "./picture.ts";
+export type { Pen } from "./picture.ts";
 export { sightOf } from "./sight.ts";
 export type { Patch } from "./sight.ts";
 export { sunkMap } from "./sunk.ts";

@@ -21,6 +21,7 @@ const ARRIVE = 0.3;
 const HEAVE = 2.8;
 const SPARE = 6;
 const RUSH = 30;
+const SHARE = 0.4;
 
 export class Stage {
   readonly renderer: WebGPURenderer;
@@ -79,13 +80,16 @@ export class Stage {
 
   async #worked(job: Generator<void>): Promise<void> {
     let since = performance.now();
+    let spare = SPARE;
     while (!job.next().done) {
-      if (performance.now() - since < (this.#waiting > 0 ? RUSH : SPARE)) continue;
+      const now = performance.now();
+      if (now - since < (this.#waiting > 0 ? RUSH : spare)) continue;
       await new Promise((resolve) => {
         if (this.#waiting > 0) setTimeout(resolve);
         else requestAnimationFrame(resolve);
       });
       since = performance.now();
+      spare = Math.max(SPARE, (since - now) * SHARE);
     }
   }
 

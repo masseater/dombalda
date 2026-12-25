@@ -2,7 +2,7 @@ import { Group } from "three/webgpu";
 import type { Shade } from "#/broth/index.ts";
 import type { Scene } from "#/play/index.ts";
 import { AKA, HERO_BODY, HEROES, SHIRO } from "#/rules/index.ts";
-import type { Cue, HeroId, HeroState, Side } from "#/rules/index.ts";
+import type { Arena, Cue, HeroId, HeroState, Side } from "#/rules/index.ts";
 import { Ebi } from "./ebi.ts";
 import type { Bearing, Mood, Puppet } from "./figure.ts";
 import { Gyu } from "./gyu.ts";
@@ -62,7 +62,8 @@ export class Troupe {
     return [...(this.#hashi?.shades ?? []), ...(this.#ladle?.shades ?? [])];
   }
 
-  *furnish(): Generator<void> {
+  *furnish({ posts }: Arena): Generator<void> {
+    yield* this.#posts.furnish(posts);
     for (const hero of HEROES)
       for (const side of [AKA, SHIRO] as const) {
         this.#waiting(hero, side).push(this.#hired(hero, side));

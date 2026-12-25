@@ -1,9 +1,8 @@
 import { attribute, frontFacing, mix, select, texture, uv } from "three/tsl";
-import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh } from "three/webgpu";
-import { f2, f3, flat, lampPower, paintOf, seen } from "#/gloss/index.ts";
+import { BufferAttribute, BufferGeometry, Mesh } from "three/webgpu";
+import { f2, f3, flat, lampPower, paintOf, pictured, seen } from "#/gloss/index.ts";
+import type { Pen } from "#/gloss/index.ts";
 import type { Point } from "#/mold/index.ts";
-
-type Pen = CanvasRenderingContext2D;
 
 interface Print {
   wide: number;
@@ -54,21 +53,20 @@ function packed(prints: readonly Print[]): { spots: Map<Print, Point>; high: num
 
 export function printed(cards: readonly Card[]): Mesh {
   const { spots, high } = packed([...new Set(cards.map((card) => card.print))]);
-  const canvas = document.createElement("canvas");
-  canvas.width = SHEET;
-  canvas.height = high;
-  const pen = canvas.getContext("2d")!;
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  for (const [print, [x, y]] of spots) {
-    pen.save();
-    pen.translate(x, y);
-    pen.beginPath();
-    pen.rect(0, 0, print.wide, print.high);
-    pen.clip();
-    print.draw(pen, print.wide, print.high);
-    pen.restore();
-  }
+  const map = pictured(SHEET, high, (pen) => {
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    for (const [print, [x, y]] of spots) {
+      pen.save();
+      pen.translate(x, y);
+      pen.beginPath();
+      pen.rect(0, 0, print.wide, print.high);
+      pen.clip();
+      print.draw(pen, print.wide, print.high);
+      pen.restore();
+    }
+  });
+  map.anisotropy = 8;
   const points: number[] = [];
   const uvs: number[] = [];
   const lights: number[] = [];
@@ -89,7 +87,7 @@ export function printed(cards: readonly Card[]): Mesh {
         at[1] + Math.cos(lean) * y,
         at[2] - Math.sin(turn) * x + Math.cos(turn) * back,
       );
-      uvs.push((left + u * print.wide) / SHEET, 1 - (top + v * print.high) / high);
+      uvs.push((left + u * print.wide) / SHEET, (top + v * print.high) / high);
       lights.push(light, dusk ?? light * 0.07);
     }
     faces.push(...[0, 2, 1, 1, 2, 3].map((corner) => nth * 4 + corner));
@@ -100,9 +98,6 @@ export function printed(cards: readonly Card[]): Mesh {
   shape.setAttribute("light", new BufferAttribute(new Float32Array(lights), 2));
   shape.setIndex(faces);
   shape.computeBoundingSphere();
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = "srgb";
-  map.anisotropy = 8;
   const shone = f2(attribute("light", "vec2"));
   const paper = f3(select(frontFacing, f3(texture(map, uv()).rgb), flat(paintOf(0xb9a988))));
   return new Mesh(shape, seen(f3(paper.mul(mix(shone.y, shone.x, lampPower)))));

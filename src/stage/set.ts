@@ -65,7 +65,7 @@ export class Set {
   }
 
   cast(): Generator<void> {
-    return this.#troupe.furnish();
+    return this.#troupe.furnish(this.arena);
   }
 
   furnish(): Generator<void> {

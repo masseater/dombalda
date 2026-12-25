@@ -1,5 +1,5 @@
-import { CanvasTexture, Group, Mesh, PlaneGeometry } from "three/webgpu";
-import type { MeshBasicNodeMaterial } from "three/webgpu";
+import { Group, Mesh, PlaneGeometry } from "three/webgpu";
+import type { DataTexture, MeshBasicNodeMaterial } from "three/webgpu";
 import {
   float,
   Fn,
@@ -10,10 +10,11 @@ import {
   texture,
   uniform,
   uv,
+  vec2,
   vec3,
 } from "three/tsl";
 import { clamp, ease, mix, TAU } from "#/math.ts";
-import { CAMPS, coated, f1, f3, lit, mixPaint, paintOf, seen } from "#/gloss/index.ts";
+import { CAMPS, coated, f1, f3, lit, mixPaint, paintOf, pictured, seen } from "#/gloss/index.ts";
 import {
   block,
   joined,
@@ -202,25 +203,19 @@ function narutoCast(): Cast {
   ]);
 }
 
-function signOf(side: Side): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 160;
-  canvas.height = 256;
-  const pen = canvas.getContext("2d")!;
-  pen.fillStyle = side === 0 ? "#cf2016" : "#fbf5e6";
-  pen.fillRect(0, 0, 160, 256);
-  pen.fillStyle = side === 0 ? "#fbf5e6" : "#1c1f1a";
-  pen.font = '112px "Dela Gothic One"';
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-  pen.fillText(side === 0 ? "紅" : "白", 80, 128);
-  pen.strokeStyle = side === 0 ? "#8f140d" : "#1c1f1a";
-  pen.lineWidth = 6;
-  pen.strokeRect(8, 8, 144, 240);
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = "srgb";
-  map.anisotropy = 4;
-  return map;
+function signOf(side: Side): DataTexture {
+  return pictured(160, 256, (pen) => {
+    pen.fillStyle = side === 0 ? "#cf2016" : "#fbf5e6";
+    pen.fillRect(0, 0, 160, 256);
+    pen.fillStyle = side === 0 ? "#fbf5e6" : "#1c1f1a";
+    pen.font = '112px "Dela Gothic One"';
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    pen.fillText(side === 0 ? "紅" : "白", 80, 128);
+    pen.strokeStyle = side === 0 ? "#8f140d" : "#1c1f1a";
+    pen.lineWidth = 6;
+    pen.strokeRect(8, 8, 144, 240);
+  });
 }
 
 const breeze = uniform(0);
@@ -230,7 +225,7 @@ function cloth(side: Side): MeshBasicNodeMaterial {
   const wave = f1(positionGeometry.x.mul(1.5).sub(breeze.mul(4)));
   const material = seen(
     lit({
-      tint: f3(texture(signOf(side), uv()).rgb),
+      tint: f3(texture(signOf(side), vec2(uv().x, uv().y.oneMinus())).rgb),
       normal: f3(normalWorld.add(normalLocal.mul(sin(wave).mul(0.2))).normalize()),
       shine: f1(float(0.25)),
       blur: f1(float(2)),
@@ -278,6 +273,8 @@ interface Course {
   gone: number;
 }
 
+type Spot = Pick<PostState, "post" | "side" | "x" | "z">;
+
 interface Stand {
   root: Group;
   body: Group;
@@ -318,7 +315,14 @@ export class Posts {
     }
   }
 
-  #standOf(post: PostState): Stand {
+  *furnish(spots: readonly Spot[]): Generator<void> {
+    for (const spot of spots) {
+      this.#standOf(spot);
+      yield;
+    }
+  }
+
+  #standOf(post: Spot): Stand {
     const key = `${post.post}/${post.x}/${post.z}`;
     const kept = this.#stands.get(key);
     if (kept) return kept;
@@ -337,6 +341,7 @@ export class Posts {
     const flags = this.#cloths.map((material) => banner(this.#sheet, material));
     root.add(body, ...flags);
     root.position.set(post.x, 0, post.z);
+    root.visible = false;
     this.root.add(root);
     const stand: Stand = { root, body, flags, wrap, flesh, course: undefined };
     this.#stands.set(key, stand);
