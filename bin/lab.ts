@@ -18,6 +18,7 @@ const run = positionals.join(" ");
 if (!run) throw new Error("動かす命令を書く。例：node bin/lab.ts --parts 8 -- node bin/bout.ts");
 
 const call = promisify(execFile);
+const TRIES = 12;
 
 async function api(path: string, ...more: string[]): Promise<Buffer> {
   const { stdout } = await call(
@@ -48,10 +49,26 @@ const { workflow_run_id: id } = await read<{ workflow_run_id: number }>(
 );
 console.log(`https://github.com/masseater/dombalda/actions/runs/${id}`);
 
-let state = { status: "queued", conclusion: "" };
-while (state.status !== "completed") {
-  await rest(15_000);
-  state = await read<typeof state>(`runs/${id}`);
+async function finished(): Promise<string> {
+  for (;;) {
+    await rest(15_000);
+    const run = await read<{ status: string; conclusion: string }>(`runs/${id}`);
+    if (run.status === "completed") return run.conclusion;
+  }
+}
+
+async function unserved(): Promise<boolean> {
+  const { jobs } = await read<{ jobs: { conclusion: string; runner_name: string }[] }>(
+    `runs/${id}/jobs?per_page=100`,
+  );
+  return jobs.some((job) => job.conclusion === "cancelled" && !job.runner_name);
+}
+
+let conclusion = await finished();
+for (let left = TRIES; left > 0 && (await unserved()); left--) {
+  console.log("機械が空かなかったので、もう一度並ぶ");
+  await api(`runs/${id}/rerun-failed-jobs`, "-X", "POST");
+  conclusion = await finished();
 }
 const { artifacts } = await read<{ artifacts: { id: number; name: string }[] }>(
   `runs/${id}/artifacts?per_page=100`,
@@ -63,5 +80,5 @@ for (const { id: artifact, name } of artifacts) {
   await call("unzip", ["-oq", zip, "-d", join(values.out, name)]);
   rmSync(zip);
 }
-console.log(`${state.conclusion} ${values.out} ${artifacts.map(({ name }) => name).join(" ")}`);
-process.exitCode = state.conclusion === "success" ? 0 : 1;
+console.log(`${conclusion} ${values.out} ${artifacts.map(({ name }) => name).join(" ")}`);
+process.exitCode = conclusion === "success" ? 0 : 1;
