@@ -121,8 +121,8 @@ export function brink(score: Score): Cut[] {
       match,
       track: {
         keys: [
-          { ...key, at: from, y: 3, far: 34, pitch: 0.36, turn: 1 },
-          { ...key, at: hush, y: 2.4, far: 18, pitch: 0.2, turn: 0.55 },
+          { ...key, at: from, y: 2.6, far: 25, pitch: 0.34, turn: 1, right: 0.2 },
+          { ...key, at: hush, y: 2.4, far: 14.5, pitch: 0.18, turn: 0.5, right: 0.14 },
         ],
       },
     },
