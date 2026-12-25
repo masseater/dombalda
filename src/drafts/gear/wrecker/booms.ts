@@ -1,10 +1,10 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
 import type { Mark } from "#/label/index.ts";
-import { INK, PAPER, skinned } from "./livery.ts";
+import { PAPER, skinned } from "./livery.ts";
 import type { Chalk } from "./livery.ts";
 import type { Paints } from "./paints.ts";
-import { boss, drum, girder, SIDES, striped, turntable } from "./parts.ts";
+import { boss, drum, girder, SIDES, turntable } from "./parts.ts";
 import type { Station } from "./parts.ts";
 
 export const NECK: V3 = [2.4, 16.6, 0];
@@ -113,7 +113,7 @@ export function telescope(k: Kit, p: Paints, nth: number): Piece {
     }),
     k.hull(
       [square(-0.42, 0, size + 0.18, size + 0.18), square(0.02, 0, size + 0.18, size + 0.18)],
-      p.yellow,
+      p.worn,
       {
         bevel: 0.04,
         wear: 0,
@@ -188,7 +188,6 @@ function segment(
   p: Paints,
   { from, to, up, down, wide, paint }: Segment,
   skin: Draw,
-  plate?: readonly [number, number, Draw],
 ): Piece {
   const at = (share: number): Station => {
     const swell = Math.sin(Math.min(1, share * 1.4) * Math.PI) * 0.12 * up[0];
@@ -223,15 +222,6 @@ function segment(
       paint,
       { bevel: 0.05, wear: 0 },
     );
-  const middle = at(0.55);
-  const slope = (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI + 180;
-  const lean = (Math.atan2((wide[0] - wide[1]) / 2, Math.abs(to[0] - from[0])) * 180) / Math.PI;
-  const board = (side: 1 | -1) =>
-    k.fine && plate
-      ? skinned(k, k.block(plate[0], plate[1], 0.04, paint, 0, 0), { side, fine: 40 }, plate[2])
-          .turn(0, -lean, slope)
-          .at(middle.x, middle.y + 0.06, middle.wide / 2 + 0.02)
-      : null;
   return joined(
     skinned(k, box, { fine: 26 }, skin),
     fork(0.72),
@@ -239,8 +229,6 @@ function segment(
     knuckle(k, p, up[0] * 1.95, wide[0] * 0.36).at(from[0], from[1], 0),
     turntable(k, p, wide[0] * 0.56, 16).at(from[0], from[1] + up[0] * 0.98, 0),
     k.fine && pipes(k, p, at),
-    board(1),
-    board(-1)?.flip("z"),
   );
 }
 
@@ -267,15 +255,7 @@ export function tailOne(k: Kit, p: Paints): Piece {
       c.seam([-8.5, 13.8], [-8.5, 17.6]),
       c.seam([-12.9, 14.8], [-12.9, 17.6]),
       c.rivets([-8.8, 16.9], [-8.8, 14.6], 5),
-      c.tape([-13.95, 15.42], [-12.95, 15.3], 0.5),
-    ],
-    [
-      4.1,
-      1.5,
-      (c) => [
-        c.text("丸喰解体", [0, 0.2], 1.04, { wide: 0.94 }),
-        c.text("ロングブーム 作業半径 27m", [0, -0.56], 0.3),
-      ],
+      c.drips([-12.6, 17.0], [-8.8, 17.0], 8, 1.6),
     ],
   );
 }
@@ -295,10 +275,9 @@ export function tailTwo(k: Kit, p: Paints): Piece {
     (c) => [
       c.seam([-16.0, 15.2], [-16.0, 18.0]),
       c.seam([-19.4, 15.2], [-19.4, 18.0]),
-      c.tape([-20.9, 16.28], [-19.45, 16.18], 0.46),
       c.rivets([-15.7, 16.95], [-15.7, 15.9], 3),
+      c.drips([-19.2, 17.2], [-16.2, 17.2], 7, 1.1),
     ],
-    [2.9, 0.9, (c) => [c.text("頭上注意", [0, 0], 0.68, { fill: INK })]],
   );
 }
 
@@ -318,7 +297,6 @@ export function tailThree(k: Kit, p: Paints): Piece {
       },
       (c) => [c.seam([-22.6, 15.9], [-22.6, 17.9]), c.seam([-24.6, 15.9], [-24.6, 17.9])],
     ),
-    ...SIDES.map((s) => striped(k, 2.2, 1.0, 0.05, p.yellow).at(x + 1.7, y + 0.05, s * 0.66)),
     drum(k, 0.9, 0.44, p.cast, 18).at(x, y, 0),
     drum(k, 0.36, 1.45, p.frame, 12).at(x, y, 0),
     k.block(0.34, 0.5, 0.74, p.lamp, 0, 0).at(x + 0.5, y + 0.86, 0),

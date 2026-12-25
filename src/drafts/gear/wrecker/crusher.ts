@@ -1,9 +1,8 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
-import type { Label } from "#/label/index.ts";
-import { skinned, YELLOW } from "./livery.ts";
+import { skinned } from "./livery.ts";
 import type { Paints } from "./paints.ts";
-import { bars, bolted, drum, print, rolled, SIDES, studs } from "./parts.ts";
+import { bars, bolted, drum, rolled, SIDES, studs } from "./parts.ts";
 
 export const HINGE = { upper: [3.3, 0.1, 0], jaw: [2.6, -2.1, 0] } as const;
 export const BITE = { head: [1.25, 1.35, 0], jaw: [0.95, -3.2, 0] } as const;
@@ -212,11 +211,11 @@ export function snout(k: Kit, p: Paints): Piece {
   const middle = skinned(k, shell(k, [4.95, 6.1, 7.25], 0.1, p.body), {}, (c) => [
     c.rivets([6.95, 0.6], [6.95, -0.45], 4),
     c.seam([5.95, 0.7], [6.35, -0.6]),
-    c.tape([6.4, 0.18], [7.3, -0.1], 0.26),
+    c.drips([5.2, 0.55], [7.0, 0.3], 5, 0.7),
   ]);
   const front = skinned(k, shell(k, [7.05, 8.0, 8.95], 0.03, p.body), {}, (c) => [
     c.rivets([8.7, 0.02], [8.7, -0.7], 3),
-    c.tape([7.0, 0.05], [8.6, -0.42], 0.26),
+    c.seam([7.0, 0.05], [8.6, -0.42]),
   ]);
   const nose = skinned(k, shell(k, [8.75, 9.5, 10.15], 0.1, p.worn), {}, (c) => [
     c.beads([9.0, -0.72], [10.1, -1.1], 6, 0.36),
@@ -305,10 +304,9 @@ function dentary(k: Kit, p: Paints, side: 1 | -1): Piece {
     { bevel: 0.09, wear: 0.22, smooth: 24 },
   );
   skinned(k, flank, { side, fine: 36, frame: [0.6, -4.45, 9.3, -1.4] }, (c) => [
-    c.tape([3.9, -3.75], [8.9, -3.3], 0.52, 0.72),
+    c.drips([4.8, -2.35], [8.6, -2.55], 9, 1.2),
     c.seam([4.35, -2.2], [4.0, -4.3]),
     c.seam([6.6, -2.7], [6.6, -3.2]),
-    c.text("挟まれ注意", [5.55, -2.86], 0.34, { fill: YELLOW }),
     c.rivets([4.65, -2.5], [4.5, -3.55], 4),
     c.rivets([8.75, -2.75], [8.75, -3.25], 2),
   ]);
@@ -604,11 +602,6 @@ function lines(k: Kit, p: Paints): Piece {
   );
 }
 
-const PLATE: Label = print(1.5, 0.42, [
-  { rect: [0, 0, 1.5, 0.42], fill: "#f3f1ea" },
-  { text: "挟まれ注意", at: [0.75, 0.21], size: 0.25, fill: "#b3231a", weight: 900 },
-]);
-
 export function cab(k: Kit, p: Paints): Piece {
   const [long, high, wide] = [2.3, 2.5, 2.05];
   const post = (x: number, z: number) =>
@@ -683,7 +676,6 @@ export function cab(k: Kit, p: Paints): Piece {
     shade,
     k.fine && cage,
     roof,
-    k.fine && k.stamp(k.block(1.5, 0.42, 0.03, p.white, 0, 0), PLATE).at(-0.1, 0.62, z + 0.07),
   );
 }
 

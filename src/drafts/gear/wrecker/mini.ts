@@ -1,8 +1,7 @@
 import { joined } from "#/forge/index.ts";
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
-import type { Label } from "#/label/index.ts";
 import type { Paints } from "./paints.ts";
-import { between, drum, girder, print, SIDES } from "./parts.ts";
+import { between, drum, girder, SIDES } from "./parts.ts";
 import type { Station } from "./parts.ts";
 
 export const ELBOW: V3 = [3.0, 0.35, 0];
@@ -14,10 +13,6 @@ const BOOM: readonly Station[] = [
   { x: 2.05, y: 0.82, up: 0.36, down: 0.38, wide: 0.5 },
   { x: 3.1, y: 0.28, up: 0.24, down: 0.24, wide: 0.42 },
 ];
-
-const RENTAL: Label = print(1.5, 0.52, [
-  { text: "レンタル", at: [0.75, 0.27], size: 0.38, fill: "#f3f1ea", weight: 900 },
-]);
 
 const pipeRam = (k: Kit, p: Paints, from: V3, to: V3, r: number): Piece => {
   const half = [0, 1, 2].map((i) => from[i]! + (to[i]! - from[i]!) * 0.58) as unknown as V3;
@@ -46,13 +41,10 @@ export function digger(k: Kit, p: Paints, paint: number): Piece {
     k.block(0.5, 0.16, 0.5, p.rubber, 0, 0).at(-0.75, 0.72, 0),
     k.block(0.14, 0.62, 0.5, p.rubber, 0, 0).turn(0, 0, 8).at(-1.02, 1.0, 0),
   );
-  const sticker = k.stamp(k.block(1.5, 0.52, 0.03, paint, 0, 0), RENTAL).at(-1.0, 0.02, 0.8);
   const bodyOnly = joined(
     shell,
     roof,
     k.fine && seat,
-    k.fine && sticker,
-    k.fine && sticker.copy().flip("z"),
     drum(k, 0.62, 0.34, p.frame, 14).turn(90, 0, 0).at(-0.85, -0.78, 0),
   );
   const boom = joined(

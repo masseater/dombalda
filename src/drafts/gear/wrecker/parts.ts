@@ -99,7 +99,7 @@ export function drum(k: Kit, radius: number, wide: number, paint: number, sides 
     [radius, half],
     [0, half],
   ];
-  const profile = radius < 0.55 || !k.fine ? plain : chamfered;
+  const profile = radius < 0.72 || !k.fine ? plain : chamfered;
   return k.turn(profile, paint, { sides }).turn(90, 0, 0);
 }
 
