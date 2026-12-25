@@ -1,7 +1,7 @@
 import { Group } from "three/webgpu";
 import { clamp, mix, mixTurn, TAU } from "#/math.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
-import { ball, joined, placed, skin, tube } from "#/mold/index.ts";
+import { ball, joined, mottle, placed, skin, tube } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 import { diceOf } from "#/rules/index.ts";
 import type { MobState } from "#/rules/index.ts";
@@ -30,42 +30,35 @@ function pennant(pole: number, wide: number, high: number): Cast {
 }
 
 function ballCast(): Cast {
-  const lump = (a: number, b: number) =>
-    1 +
-    Math.sin(a * 5 + b * 3) * 0.035 +
-    Math.sin(a * 9 - b * 7) * 0.025 +
-    Math.sin(b * 11 + a * 2) * 0.025;
-  const body = skin({
-    across: 22,
-    along: 14,
+  const glazed = (u: number, v: number) =>
+    clamp((v - 0.75 - Math.sin(u * TAU * 5) * 0.05 - Math.sin(u * TAU * 3 + 1) * 0.05) * 26, 0, 1);
+  return skin({
+    across: 40,
+    along: 24,
     loop: true,
     shape: (u, v) => {
       const a = -u * TAU;
       const b = (v - 0.5) * Math.PI;
-      const r = 0.82 * lump(a, b);
-      return [
-        Math.cos(a) * Math.cos(b) * r,
-        Math.sin(b) * r * 0.92 + 0.2,
-        Math.sin(a) * Math.cos(b) * r,
-      ];
+      const flat = Math.cos(b);
+      const lump = mottle(Math.cos(a) * flat * 2.4, Math.sin(b) * 2.4, Math.sin(a) * flat * 2.4);
+      const r = 0.72 + (lump - 0.5) * 0.2 + glazed(u, v) * 0.07;
+      return [Math.cos(a) * flat * r, Math.sin(b) * r * 0.92 + 0.2, Math.sin(a) * flat * r];
     },
-    coat: (u, v) => {
-      const spot = Math.sin(u * 47 + v * 23) * Math.sin(u * 31 - v * 41);
+    coat: (u, v, [x, y, z]) => {
+      const spot = clamp((mottle(x * 7, y * 7, z * 7) - 0.68) * 7, 0, 1);
+      const sauce = glazed(u, v);
       return {
-        raw: mixPaint(paintOf(0xd98f7c), paintOf(0x6f9a4a), clamp((spot - 0.62) * 5, 0, 1)),
+        raw: mixPaint(paintOf(0xd98f7c), paintOf(0x6f9a4a), spot),
         done: mixPaint(
           mixPaint(paintOf(0xb87446), paintOf(0x7d4422), v * 0.8),
           paintOf(0x5d8338),
-          clamp((spot - 0.66) * 5, 0, 1),
+          spot,
         ),
-        shine: 0.95,
+        shine: mix(0.95, 1.9, sauce),
+        dyed: sauce,
       };
     },
   });
-  return joined([
-    body,
-    placed(pennant(1.05, 0.86, 0.56), { at: [-0.12, 0.85, 0], turn: [0, 0, 0.12] }),
-  ]);
 }
 
 function eggCast(): Cast {
