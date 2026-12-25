@@ -44,6 +44,7 @@ interface Layer {
 
 const FLAT = [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1];
 const STAY = 45;
+const LASTING = 3;
 const FADE = 5;
 const HIGH = 0.21;
 const BRIGHTEST = 1.5;
@@ -51,6 +52,7 @@ const PALE = 0.55;
 const LONGEST = 3.2;
 const SETTLING = 1.8;
 const RUN = 1.5;
+const CUT = 0.12;
 
 type Layered = { depth(n: unknown): F4 };
 
@@ -60,6 +62,7 @@ export class Scars {
   readonly #dice: Dice;
   readonly #marks: Layer;
   readonly #veils: Layer;
+  readonly #lasting: Layer;
 
   constructor(
     limit: number,
@@ -71,7 +74,9 @@ export class Scars {
     this.#dice = dice;
     this.#marks = { most: limit, list: [] };
     this.#veils = { most: Math.ceil(limit / 2), list: [] };
-    const batch = new Batch(limit + this.#veils.most, 2, FLAT, [0, 2, 1, 0, 3, 2], order);
+    this.#lasting = { most: limit * LASTING, list: [] };
+    const most = limit + this.#veils.most + this.#lasting.most;
+    const batch = new Batch(most, 2, FLAT, [0, 2, 1, 0, 3, 2], order);
     const [A, B] = [batch.row(0), batch.row(1)];
     const m = batch.material;
     m.blending = CustomBlending;
@@ -129,6 +134,10 @@ export class Scars {
     this.#put(this.#marks, { kind, x, z, wide, long, face, secs: STAY, deep: 1 });
   }
 
+  keep(kind: Mark, x: number, z: number, wide: number, long: number, face: number): void {
+    this.#put(this.#lasting, { kind, x, z, wide, long, face, secs: Infinity, deep: 1 });
+  }
+
   veil(x: number, y: number, z: number, size: number, secs: number, deep: number): void {
     const { x: sx, y: sy, z: sz } = air.sun.value;
     const slant = Math.min(LONGEST, 1 / Math.max(0.05, sy));
@@ -152,7 +161,7 @@ export class Scars {
   }
 
   step(secs: number): void {
-    for (const { list } of [this.#marks, this.#veils]) {
+    for (const { list } of [this.#marks, this.#veils, this.#lasting]) {
       let kept = 0;
       for (const s of list) {
         s.age += secs;
@@ -164,6 +173,7 @@ export class Scars {
 
   write(): void {
     this.#batch.begin();
+    for (const s of this.#lasting.list) this.#lay(s, Math.min(1, s.age / CUT), 1);
     const { list, most } = this.#marks;
     list.forEach((s, i) => {
       const old = (i + most - list.length + 1) / 6;
@@ -184,6 +194,6 @@ export class Scars {
   }
 
   clear(): void {
-    this.#marks.list.length = this.#veils.list.length = 0;
+    for (const { list } of [this.#marks, this.#veils, this.#lasting]) list.length = 0;
   }
 }

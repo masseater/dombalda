@@ -9,6 +9,7 @@ import {
   mix,
   normalize,
   smoothstep,
+  step,
   texture,
   varying,
   vec2,
@@ -27,6 +28,10 @@ export interface Knot {
 
 export const SOFT = 0;
 export const HOT = 1;
+export const SMEAR = 2;
+type Style = typeof SOFT | typeof HOT | typeof SMEAR;
+
+const EMBER = vec3(4.2, 1.2, 0.14);
 
 export class Ribbons {
   readonly mesh: Mesh;
@@ -65,11 +70,13 @@ export class Ribbons {
     material.positionNode = at;
     const tone = f4(varying(C, "vRibbon"));
     const across = f1(varying(B.w, "vRibbonAcross"));
-    const [run, hot, seed] = [D.x, D.y, D.z].map((n, i) => f1(varying(n, `vRibbonBy${i}`))) as [
+    const [run, style, seed] = [D.x, D.y, D.z].map((n, i) => f1(varying(n, `vRibbonBy${i}`))) as [
       ReturnType<typeof f1>,
       ReturnType<typeof f1>,
       ReturnType<typeof f1>,
     ];
+    const smeared = f1(step(1.5, style));
+    const hot = f1(step(0.5, style).sub(smeared));
     const cloth = f4(
       texture(grainTexture(), vec2(run.mul(0.03).add(seed), across.mul(0.1).add(seed.mul(3)))),
     );
@@ -81,13 +88,37 @@ export class Ribbons {
       ),
     );
     const wire = f1(smoothstep(1, 0.1, abs(across)));
-    const shape = f1(mix(torn.mul(tone.w), wire.mul(tone.w), hot));
+    const [streaks, glow] = [0.21, 0.47].map((fine, n) =>
+      f4(
+        texture(
+          grainTexture(),
+          vec2(run.mul(0.005).add(seed), across.mul(fine).add(seed.mul(3 + n))),
+        ),
+      ),
+    ) as [F4, F4];
+    const swept = f1(streaks.w.mul(0.7).add(streaks.x.mul(0.3)));
+    const whole = f1(clamp(tone.w, 0, 1));
+    const dirt = f1(
+      smoothstep(0.86, 1.3, swept.add(heart.mul(0.34)).add(tone.w.mul(0.62))).mul(
+        smoothstep(0, 0.35, whole),
+      ),
+    );
+    const ember = f1(
+      smoothstep(0.76, 0.86, glow.w)
+        .mul(smoothstep(0, 0.4, heart))
+        .mul(whole.mul(whole)),
+    );
+    const shape = f1(mix(mix(torn.mul(tone.w), wire.mul(tone.w), hot), dirt, smeared));
     const mist = f1(varying(air.fade(at), "vRibbonMist"));
     const k = f1(clamp(shape, 0, 1).mul(mist.mul(0.6).oneMinus()));
     const round = f1(varying(dot(side, f3(air.sun)), "vRibbonSun").mul(across));
     const body = f1(round.mul(0.3).add(fray.mul(0.5)).add(0.62));
+    const smear = f1(smoothstep(0.3, 0.75, swept).mul(0.85).add(0.28));
     material.outputNode = vec4(
-      tone.xyz.mul(k).mul(mix(body, float(1), hot)),
+      tone.xyz
+        .mul(k)
+        .mul(mix(mix(body, float(1), hot), smear, smeared))
+        .add(EMBER.mul(ember).mul(smeared)),
       k.mul(hot.mul(0.6).oneMinus()),
     ) as unknown as F4;
     this.mesh = new Mesh(this.#shape, material);
@@ -99,7 +130,7 @@ export class Ribbons {
     this.#knots = this.#corners = 0;
   }
 
-  lay(knots: readonly Knot[], style: typeof SOFT | typeof HOT, seed: number): void {
+  lay(knots: readonly Knot[], style: Style, seed: number): void {
     const n = knots.length;
     if (n < 2 || this.#knots + n * 2 > this.#limit) return;
     const [place, way, tone, by] = this.#rows as [

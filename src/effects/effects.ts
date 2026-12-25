@@ -6,35 +6,25 @@ import type {
   Object3D,
   WebGPURenderer,
 } from "three/webgpu";
-import { clamp } from "#/math.ts";
 import { lamps, type Quality, type V } from "#/render/index.ts";
 import { Blows, type Blow } from "./blows.ts";
 import { Bolts } from "./bolts.ts";
-import { CHUNK, Chunks, type Chunk } from "./chunks.ts";
+import { Chunks } from "./chunks.ts";
 import { Clouds, type CloudLook } from "./clouds.ts";
+import { Debris, type Burst, type Crumbs } from "./debris.ts";
 import { Dice } from "./dice.ts";
+import { Gathers, type Gather } from "./gathers.ts";
 import { Glints } from "./glints.ts";
 import { Lamps, type Lamp } from "./lamps.ts";
 import { Masses, type Blaze, type Puff } from "./masses.ts";
+import { Peels, type Peel } from "./peels.ts";
 import { openMarks, openPlumes } from "./plume.ts";
 import { Ribbons } from "./ribbons.ts";
 import { MARK, Scars } from "./scars.ts";
 import { dustSkin } from "./skin.ts";
+import { Stand, type Fighter } from "./stand.ts";
+import { Sweeps, type Sweep } from "./sweeps.ts";
 import { POWDER, Trails } from "./trails.ts";
-
-export interface Burst {
-  x: number;
-  y: number;
-  z: number;
-  dirX?: number;
-  dirY?: number;
-  dirZ?: number;
-  spread?: number;
-  speed: number;
-  count: number;
-  size: number;
-  tint?: V;
-}
 
 export interface Scar {
   x: number;
@@ -46,25 +36,6 @@ export interface Scar {
 
 export type Streak = "dust" | "sparks" | "arc";
 
-const STONES: readonly Chunk[] = [
-  CHUNK.crumb,
-  CHUNK.lump,
-  CHUNK.crumb,
-  CHUNK.crumb,
-  CHUNK.slab,
-  CHUNK.crumb,
-  CHUNK.crumb,
-  CHUNK.post,
-  CHUNK.crumb,
-];
-const BOULDERS: readonly Chunk[] = [CHUNK.slab, CHUNK.post, CHUNK.lump];
-const CROWD = 1.6;
-const HANDFUL = 9;
-const HEAVY = { most: 2, within: 40, secs: 1.6, loft: 7 } as const;
-const LOFT = 13;
-const STRAY = 0.75;
-const SHUNNED = 1.35;
-const HANDY = 2.2;
 const SHOWER = 1.6;
 const FLAME: V = [1, 0.52, 0.2];
 const WELD: V = [1, 0.8, 0.55];
@@ -89,8 +60,12 @@ export class Effects {
   readonly #trails: Trails;
   readonly #bolts: Bolts;
   readonly #blows: Blows;
-  readonly #eye = new Vector3(0, 40, 0);
-  #heavy: { x: number; z: number; left: number }[] = [];
+  readonly #debris: Debris;
+  readonly #sweeps: Sweeps;
+  readonly #gathers: Gathers;
+  readonly #peels: Peels;
+  readonly #stand = new Stand();
+  readonly #eye = this.#stand.eye;
   #secs = 1 / 60;
 
   private constructor(look: CloudLook, marks: DataArrayTexture, quality: Quality) {
@@ -99,13 +74,17 @@ export class Effects {
     this.#lamps = new Lamps(quality === "low" ? 1 : 3);
     this.#scars = new Scars(60 * share, marks, look.sun, dice, 1);
     this.#ribbons = new Ribbons(5000 * share, 4);
-    this.#clouds = new Clouds(500 * share, look, dice, 5);
-    this.#masses = new Masses(this.#clouds, this.#scars, dice);
+    this.#clouds = new Clouds(500 * share, look, this.#stand, dice, 5);
+    this.#masses = new Masses(this.#clouds, this.#scars, this.#stand, dice);
     this.#glints = new Glints(1200 * share, dice, 6);
     this.#chunks = new Chunks(900 * share, dice);
     this.#trails = new Trails();
     this.#bolts = new Bolts(dice);
     this.#blows = new Blows(this.#glints, this.#lamps, this.#masses, dice);
+    this.#debris = new Debris(this.#chunks, this.#trails, this.#eye, dice);
+    this.#sweeps = new Sweeps(this.#glints, this.#stand, dice);
+    this.#gathers = new Gathers(this.#chunks, this.#glints, this.#lamps, dice);
+    this.#peels = new Peels(this.#chunks, this.#masses, this.#glints, this.#scars, dice);
     this.object.add(
       this.#scars.mesh,
       this.#ribbons.mesh,
@@ -134,81 +113,43 @@ export class Effects {
   }
 
   rubble(burst: Burst): void {
-    const { count, size } = burst;
-    const dice = this.#dice;
-    for (let i = 0; i < count * CROWD; i++) {
-      const kind = STONES[i % STONES.length]!;
-      const small = kind === CHUNK.crumb;
-      const long = Math.min(HANDY, size * (small ? dice.roll(0.25, 0.7) : dice.roll(0.65, 1.25)));
-      this.#hurl(burst, kind, long, dice.roll(0.3, 1), LOFT);
-    }
-    for (let left = Math.floor(count / HANDFUL); left > 0 && this.#spared(burst); left--) {
-      this.#heavy.push({ x: burst.x, z: burst.z, left: HEAVY.secs });
-      const long = clamp(size * dice.roll(2, 3), 2.6, 5);
-      this.#hurl(burst, dice.pick(BOULDERS), long, dice.roll(0.35, 0.6), HEAVY.loft);
-    }
-  }
-
-  #spared({ x, z }: Burst): boolean {
-    const near = this.#heavy.filter((each) => Math.hypot(each.x - x, each.z - z) < HEAVY.within);
-    return near.length < HEAVY.most;
-  }
-
-  #hurl(burst: Burst, kind: Chunk, long: number, k: number, loft: number): void {
-    const { x, y, z, dirX = 0, dirY = 1, dirZ = 0, spread = 1, speed, size, tint } = burst;
-    const [dx, dy, dz] = this.#dice.way();
-    const at: V = [x + dx * size, Math.max(long * 0.4, y + dy * size), z + dz * size];
-    const sway = spread * STRAY;
-    const [vx, vz] = [(dirX + dx * sway) * speed * k, (dirZ + dz * sway) * speed * k];
-    const [ex, ez] = [this.#eye.x - at[0], this.#eye.z - at[2]];
-    const closing = Math.max(0, vx * ex + vz * ez) / Math.max(1, ex * ex + ez * ez);
-    const way: V = [
-      vx - ex * closing * SHUNNED,
-      Math.min(loft, (dirY + dy * sway) * speed * k),
-      vz - ez * closing * SHUNNED,
-    ];
-    const stay = this.#dice.roll(6, 13);
-    this.#chunks.add({ kind, at, way, long, stay, tint, dusty: long > HANDY });
-  }
-
-  #throw(
-    { dirX = 0, dirY = 0, dirZ = 0, spread = 1, speed, count }: Burst,
-    [slow, swift, loft]: V,
-    each: (out: V, way: V) => void,
-  ): void {
-    for (let i = 0; i < count; i++) {
-      const [x, y, z] = this.#dice.way();
-      const k = speed * this.#dice.roll(slow, swift);
-      each(
-        [x, y, z],
-        [(dirX + x * spread) * k, (dirY + y * spread * loft) * k, (dirZ + z * spread) * k],
-      );
-    }
+    this.#debris.rubble(burst);
   }
 
   glass(burst: Burst): void {
-    const { x, y, z, size } = burst;
-    this.#throw(burst, [0.25, 1, 0.7], ([dx, dy, dz], way) => {
-      this.#chunks.add({
-        kind: CHUNK.pane,
-        at: [x + dx * 3, Math.max(0.5, y + dy * 4), z + dz * 3],
-        way,
-        long: size * this.#dice.roll(0.3, 1.1),
-        stay: this.#dice.roll(3, 7),
-      });
-    });
+    this.#debris.glass(burst);
+  }
+
+  crumbs(crumbs: Crumbs): void {
+    this.#debris.crumbs(crumbs);
+  }
+
+  sweep(owner: object, sweep: Sweep): void {
+    this.#sweeps.add(owner, sweep, this.#secs);
+  }
+
+  gather(owner: object, gather: Gather): void {
+    this.#gathers.pull(owner, gather);
+  }
+
+  peel(peel: Peel): void {
+    this.#peels.start(peel);
   }
 
   sparks(burst: Burst): void {
     const { x, y, z, size, count } = burst;
-    this.#throw({ ...burst, count: count * SHOWER }, [0.2, 1.15, 1], ([dx, dy, dz], way) => {
-      this.#glints.spark({
-        at: [x + dx * 0.4, y + dy * 0.4, z + dz * 0.4],
-        way,
-        size: size * this.#dice.roll(0.06, 0.15),
-        secs: 0.14 + 0.8 * this.#dice.roll(0, 1) ** 2.2,
-      });
-    });
+    this.#debris.scatter(
+      { ...burst, count: count * SHOWER },
+      [0.2, 1.15, 1],
+      ([dx, dy, dz], way) => {
+        this.#glints.spark({
+          at: [x + dx * 0.4, y + dy * 0.4, z + dz * 0.4],
+          way,
+          size: size * this.#dice.roll(0.06, 0.15),
+          secs: 0.14 + 0.8 * this.#dice.roll(0, 1) ** 2.2,
+        });
+      },
+    );
   }
 
   fire(blaze: Blaze): void {
@@ -287,18 +228,27 @@ export class Effects {
     this.shake = Math.min(1, this.shake + (power * 0.1) / (1 + (far / FEEL) ** 2));
   }
 
-  step(secs: number, camera: Camera, subject: Vector3 | null = null, wide = 15): void {
+  step(
+    secs: number,
+    camera: Camera,
+    subject: Vector3 | null = null,
+    wide = 15,
+    foe: Fighter | null = null,
+  ): void {
     this.#secs = Math.max(secs, 1 / 240);
     this.shake = Math.max(0, this.shake - secs * 1.8);
-    const eye = this.#eye.setFromMatrixPosition(camera.matrixWorld);
-    for (const each of this.#heavy) each.left -= secs;
-    this.#heavy = this.#heavy.filter(({ left }) => left > 0);
+    this.#stand.see(camera, subject && { at: subject, wide }, foe);
+    const eye = this.#eye;
+    this.#debris.step(secs);
+    this.#gathers.step(secs);
+    this.#peels.step(secs);
     this.#masses.step(secs);
     this.#clouds.step(secs);
     this.#glints.step(secs);
     this.#lamps.step(secs);
     this.#scars.step(secs);
     this.#trails.step(secs);
+    this.#sweeps.step(secs);
     this.#bolts.step(secs);
     this.#chunks.step(
       secs,
@@ -313,14 +263,16 @@ export class Effects {
     const { elements } = camera.projectionMatrix;
     const lens = (elements[0]! * elements[5]! * Math.PI) / 4;
     if (subject && lamps.value > 0) this.#headlit(subject, wide);
-    this.#clouds.look({ eye, lens }, subject, wide, secs);
+    this.#clouds.look({ eye, lens }, secs);
     this.#clouds.write(this.#lamps.shone);
     this.#lamps.dim();
     this.#glints.write(eye);
-    this.#chunks.write(eye);
+    this.#chunks.write(eye, this.#stand);
     this.#scars.write();
     this.#ribbons.begin();
     this.#trails.draw(this.#ribbons, eye);
+    this.#sweeps.draw(this.#ribbons, eye);
+    this.#gathers.draw(this.#ribbons, eye);
     this.#bolts.draw(this.#ribbons);
     this.#ribbons.end();
   }
@@ -334,9 +286,12 @@ export class Effects {
       this.#trails,
       this.#bolts,
       this.#chunks,
+      this.#debris,
+      this.#sweeps,
+      this.#gathers,
+      this.#peels,
     ])
       each.clear();
-    this.#heavy = [];
     this.shake = 0;
   }
 }

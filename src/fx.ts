@@ -43,6 +43,9 @@ const hand = {};
 const swing = (age: number): Vector3 =>
   new Vector3(Math.cos(age * 7 - 2) * 26, 6 + Math.sin(age * 5) * 5, Math.sin(age * 7 - 2) * 26);
 
+const lamps = (age: number): Vector3[] =>
+  [-1.6, 1.4].map((off, n) => swing(age + n * 0.012).add(new Vector3(off * 0.5, off, n)));
+
 const TRICKS: Record<string, Trick> = {
   puff: once((fx) => {
     fx.puff({ x: 0, y: 12, z: 0, size: 10 });
@@ -110,6 +113,25 @@ const TRICKS: Record<string, Trick> = {
   scrape: (fx, age) => {
     if (age < 0.9) fx.trail(hand, swing(age).setY(0.5), 2, "sparks");
   },
+  sweep: (fx, age) => {
+    if (age < 0.5) fx.sweep(hand, { at: swing(age), wide: 3.4, team: "friend", lamps: lamps(age) });
+  },
+  claw: (fx, age) => {
+    if (age < 0.5) fx.sweep(hand, { at: swing(age), wide: 2.6, team: "foe", lamps: lamps(age) });
+  },
+  gather: (fx, age) => {
+    if (age < 1.2)
+      fx.gather(hand, { to: new Vector3(0, 17, 0), reach: 42, power: Math.min(1, 0.2 + age) });
+  },
+  peel: once((fx) => {
+    fx.peel({ x: -42, z: 8, face: 0.15, long: 90, wide: 15 });
+  }),
+  crumbs: (fx, age) => {
+    if (age < 2) fx.crumbs({ x: 0, y: 20, z: 0 });
+  },
+  wall: once((fx) => {
+    fx.rubble({ x: 0, y: 16, z: 0, dirX: 0.7, dirY: 0.4, speed: 34, count: 40, size: 1.5 });
+  }),
   tail: (fx, age) => {
     if (age < 0.9) fx.trail(hand, swing(age), 2, "arc");
   },

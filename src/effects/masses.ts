@@ -4,6 +4,7 @@ import type { Clouds, Mass } from "./clouds.ts";
 import type { Dice } from "./dice.ts";
 import { BOOK } from "./plume.ts";
 import { MARK, type Scars } from "./scars.ts";
+import type { Stand } from "./stand.ts";
 
 export type Tone = "concrete" | "earth" | "rust" | "smoke" | "steam";
 
@@ -43,7 +44,11 @@ const MATTER: Record<Tone, Matter> = {
 };
 
 const GREY = lin(0xa3a09a);
+const SOIL = lin(0x6e5a45);
 const LONGEST = 2.2;
+const TOWERING = 18;
+const KNEE = 6.5;
+const BRIEF = 1;
 const BROAD = 16;
 const LINGERING = 0.42;
 const FLAMING = [0.18, 0.32] as const;
@@ -66,11 +71,13 @@ export class Masses {
   readonly #fresh: Fresh[] = [];
   readonly #clouds: Clouds;
   readonly #scars: Scars;
+  readonly #stand: Stand;
   readonly #dice: Dice;
 
-  constructor(clouds: Clouds, scars: Scars, dice: Dice) {
+  constructor(clouds: Clouds, scars: Scars, stand: Stand, dice: Dice) {
     this.#clouds = clouds;
     this.#scars = scars;
+    this.#stand = stand;
     this.#dice = dice;
   }
 
@@ -91,7 +98,9 @@ export class Masses {
   puff(puff: Puff): void {
     if (this.#crowded(puff)) return;
     this.#fresh.push({ puff, left: FRESH });
-    this.#blow(puff);
+    const { x, z, size, secs = BRIEF } = puff;
+    const calm = size < TOWERING && this.#stand.amid(x, z);
+    this.#blow(calm ? { ...puff, size: Math.min(size, KNEE), secs: Math.min(secs, BRIEF) } : puff);
   }
 
   #blow({
@@ -139,6 +148,29 @@ export class Masses {
         rush: 2.2,
         delay: i ? dice.roll(0, 0.09) : 0,
         ...(mass && { mass }),
+      });
+    }
+  }
+
+  gush([x, , z]: V, [wx, wy, wz]: V, size: number): void {
+    const dice = this.#dice;
+    const { tint, thick } = MATTER.earth;
+    for (let i = 0; i < 3; i++) {
+      const [dx, , dz] = dice.way();
+      const half = size * dice.roll(0.5, 1);
+      this.#clouds.add({
+        at: [x + dx * size * 0.7, half * 0.3, z + dz * size * 0.7],
+        way: [wx + dx * 5, wy * dice.roll(0.5, 1), wz + dz * 5],
+        book: BOOK.burst,
+        size: half,
+        grow: 0.55,
+        secs: dice.roll(0.8, 1.3),
+        tint: mixed(tint, SOIL, dice.roll(0.2, 0.8), 1),
+        thick,
+        from: dice.roll(1, 5),
+        drag: 2.4,
+        lift: -9,
+        hold: 0.34,
       });
     }
   }

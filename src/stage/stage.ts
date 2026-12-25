@@ -3,6 +3,7 @@ import type { WebGPURenderer } from "three/webgpu";
 import { loadBeasts, loadProps } from "#/beasts/index.ts";
 import { City } from "#/city/index.ts";
 import { Effects } from "#/effects/index.ts";
+import type { Fighter } from "#/effects/index.ts";
 import { Fixtures } from "#/fixtures/index.ts";
 import { actionOf } from "#/heroes/index.ts";
 import { createPipeline, finishDraws, rendererOn } from "#/render/index.ts";
@@ -28,6 +29,12 @@ export interface Shown {
   now: Snapshot;
   share: number;
   me?: Seen | undefined;
+}
+
+function standing(hero: Seen | undefined): Fighter | null {
+  if (hero?.out !== 0) return null;
+  const tall = tallOf(hero);
+  return { at: new Vector3(hero.x, hero.lift + tall * 0.5, hero.z), wide: tall * 0.55 };
 }
 
 const REACH = 230;
@@ -165,7 +172,8 @@ export class Stage {
       if (now.town[lot]! > 0) city.crumble(lot, face, 100);
     for (const { x, z } of fixtures.darkened()) city.dim(x, z);
     const near = shot ? null : this.chase.subject;
-    effects.step(secs, this.chase.camera, near, tallOf(all[subject]!) * 0.55);
+    const foe = prey === null || shot ? undefined : all[prey];
+    effects.step(secs, this.chase.camera, near, tallOf(all[subject]!) * 0.55, standing(foe));
     this.#daylight.turn(now.flow.clock);
     this.#daylight.follow(this.chase.subject);
   }

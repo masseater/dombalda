@@ -25,6 +25,7 @@ interface Cloth {
 
 export const EARTH: Cloth = { soil: lin(0x9a8a72), life: 0.8, thick: 0.62, spread: 0.9 };
 export const POWDER: Cloth = { soil: lin(0x9d978b), life: 0.5, thick: 0.42, spread: 2.6 };
+export const SAND: Cloth = { soil: lin(0xb8ab93), life: 0.42, thick: 0.6, spread: 1.7 };
 const GAP = 0.6;
 
 export class Trails {

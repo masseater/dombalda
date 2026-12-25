@@ -8,7 +8,7 @@ export const RAW = 0;
 export const FACED = 1;
 export const STEEL = 2;
 
-interface Face {
+export interface Face {
   points: V[];
   skin: number;
 }
@@ -133,11 +133,17 @@ export function rock([w, h, d]: V, rough: number, detail: number, dice: Dice): F
   }));
 }
 
-export function plate([w, h, d]: V, sides: number, rough: number, dice: Dice): Face[] {
+export function plate(
+  [w, h, d]: V,
+  sides: number,
+  rough: number,
+  dice: Dice,
+  square = 0.7,
+): Face[] {
   const rim = Array.from({ length: sides }, (_, i) => {
     const turn = ((i + dice.roll(-0.32, 0.32)) / sides) * TAU;
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
-    const far = dice.roll(1 - rough, 1) / Math.max(Math.abs(c), Math.abs(s)) ** 0.7;
+    const far = dice.roll(1 - rough, 1) / Math.max(Math.abs(c), Math.abs(s)) ** square;
     return [c * far * w, s * far * d] as const;
   });
   const ring = (y: number, sway: number): V[] =>

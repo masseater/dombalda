@@ -19,15 +19,14 @@ import {
   normalize,
   smoothstep,
   texture,
-  uniform,
   varying,
   vec2,
   vec3,
   vec4,
   viewportLinearDepth,
 } from "three/tsl";
-import { OneMinusSrcAlphaFactor, Vector3, ZeroFactor } from "three/webgpu";
-import type { DirectionalLight, Mesh, Texture } from "three/webgpu";
+import { OneMinusSrcAlphaFactor, ZeroFactor } from "three/webgpu";
+import type { DirectionalLight, Mesh, Texture, Vector3 } from "three/webgpu";
 import {
   air,
   billboard,
@@ -50,6 +49,7 @@ import type { Lamp } from "./lamps.ts";
 import { NEAR } from "./near.ts";
 import { BOOK, NAMES, type Sheets } from "./plume.ts";
 import { shaded } from "./shaded.ts";
+import type { Stand } from "./stand.ts";
 
 export interface Billow {
   at: V;
@@ -107,7 +107,6 @@ export interface CloudLook {
 }
 
 const WIND: V = [2.1, 0, -1.3];
-const PARTED = 0.94;
 const BURNING = 0.075;
 const BLAZING = 0.45;
 const EMBERS = 34;
@@ -148,11 +147,9 @@ export class Clouds {
   readonly #limit: number;
   readonly #batch: Batch;
   readonly #dice: Dice;
-  readonly #subject = uniform(new Vector3());
-  readonly #wide = uniform(0);
   readonly #list: Puffed[] = [];
 
-  constructor(limit: number, look: CloudLook, dice: Dice, order: number) {
+  constructor(limit: number, look: CloudLook, stand: Stand, dice: Dice, order: number) {
     this.#limit = limit;
     this.#dice = dice;
     const {
@@ -263,7 +260,7 @@ export class Clouds {
       smoothstep(worn.mul(0.62), worn.mul(0.62).add(0.55), eaten)
         .mul(B.w)
         .mul(soft)
-        .mul(float(1).sub(this.#through(sight).mul(PARTED)))
+        .mul(stand.kept(world))
         .mul(smoothstep(...NEAR, sight.length()))
         .toVar(),
     );
@@ -307,13 +304,6 @@ export class Clouds {
     m.mrtNode = mrt({ normal: vec4(0), mark: vec4(0, 0, 0, cover) });
     this.#batch = batch;
     this.mesh = batch.mesh;
-  }
-
-  #through(sight: F3): F1 {
-    const way = f3(this.#subject.sub(cameraPosition));
-    const share = f1(clamp(dot(sight, way).div(max(dot(way, way), 1)), 0, 1.2));
-    const off = f1(sight.sub(way.mul(share)).length().div(max(this.#wide, 0.01)));
-    return f1(smoothstep(1.45, 0.7, off).mul(smoothstep(1.1, 0.94, share)));
   }
 
   add(o: Billow): void {
@@ -376,9 +366,7 @@ export class Clouds {
     list.length = kept;
   }
 
-  look({ eye, lens }: Sight, subject: Vector3 | null, wide: number, secs: number): void {
-    this.#wide.value = subject ? wide : 0;
-    if (subject) this.#subject.value.copy(subject);
+  look({ eye, lens }: Sight, secs: number): void {
     for (const s of this.#list)
       s.far = (s.x - eye.x) ** 2 + (s.y - eye.y) ** 2 + (s.z - eye.z) ** 2;
     this.#douse(lens, secs);

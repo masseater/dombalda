@@ -24,6 +24,7 @@ import {
 import type { BufferGeometry, Material, Object3D } from "three/webgpu";
 import { f1, f2, f3, f4, grainTexture, gravelAt, lin, type V } from "#/render/index.ts";
 import { Dice } from "./dice.ts";
+import { FINE, SPANS, VARIED, goodsOf, painted, type Goods } from "./goods.ts";
 import { farFrom, kept } from "./near.ts";
 import {
   FACED,
@@ -37,12 +38,15 @@ import {
   rock,
   rod,
 } from "./solid.ts";
+import type { Stand } from "./stand.ts";
 
-export const CHUNK = { lump: 0, slab: 1, post: 2, crumb: 3, pane: 4 } as const;
+export const CHUNK = { lump: 0, slab: 1, post: 2, crumb: 3, pane: 4, goods: 5 } as const;
 export type Chunk = (typeof CHUNK)[keyof typeof CHUNK];
 
 interface Loose {
   kind: Chunk;
+  span: number;
+  lead: Lead | null;
   x: number;
   y: number;
   z: number;
@@ -61,23 +65,27 @@ interface Loose {
 }
 
 export type Landed = (x: number, z: number, long: number, speed: number) => void;
+export type Led = Pick<Loose, "x" | "y" | "z" | "turn" | "age">;
+export type Lead = (body: Led, secs: number) => "held" | "rest" | "gone";
 
 export interface Hurled {
   kind: Chunk;
+  goods?: Goods;
   at: V;
   way: V;
   long: number;
   stay: number;
   tint?: V | undefined;
   dusty?: boolean;
+  shape?: V;
+  lead?: Lead;
 }
 
 const GRAVITY = 19;
 const SINK = 1.4;
 const LARGEST = 0.045;
-const SHARES = [0.15, 0.13, 0.08, 0.46, 0.18] as const;
+const SHARES = [0.13, 0.11, 0.07, 0.38, 0.15, 0.16] as const;
 const LENGTHS = [2.2, 2.3, 2.6, 1.5, 1.4] as const;
-const FINE = 100;
 
 export const FACINGS: readonly V[] = [
   lin(0xb4afa4),
@@ -119,7 +127,7 @@ function shapes(dice: Dice): BufferGeometry[] {
   ];
   const crumb = rock([0.85, 0.6, 0.75], 0.42, 1, dice);
   const pane = plate([0.8, 0.01, 0.6], 5, 0.55, dice);
-  return [lump, slab, post, crumb, pane].map(geometryOf);
+  return [...[lump, slab, post, crumb, pane].map(geometryOf), goodsOf(dice)];
 }
 
 function concrete(): MeshStandardNodeMaterial {
@@ -162,7 +170,8 @@ export class Chunks {
   constructor(limit: number, dice: Dice) {
     this.#dice = dice;
     this.#limits = SHARES.map((share) => Math.ceil(limit * share));
-    const [stone, pane]: Material[] = [concrete(), glass()];
+    const stone = concrete();
+    const skins: Material[] = [stone, stone, stone, stone, glass(), painted()];
     const own: InstancedBufferAttribute[] = [];
     this.meshes = shapes(new Dice(4711)).map((shape, kind) => {
       const most = this.#limits[kind]!;
@@ -170,12 +179,12 @@ export class Chunks {
       tone.setUsage(DynamicDrawUsage);
       shape.setAttribute("own", tone);
       own.push(tone);
-      const mesh = new InstancedMesh(shape, kind === CHUNK.pane ? pane : stone, most);
+      const mesh = new InstancedMesh(shape, skins[kind], most);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.count = 0;
       mesh.visible = mesh.frustumCulled = false;
       mesh.receiveShadow = true;
-      mesh.castShadow = kind < CHUNK.crumb;
+      mesh.castShadow = kind !== CHUNK.crumb && kind !== CHUNK.pane;
       return mesh;
     });
     this.#own = own;
@@ -185,31 +194,32 @@ export class Chunks {
     return this.meshes;
   }
 
-  add({ kind, at, way, long, stay, tint, dusty = false }: Hurled): void {
+  add({ kind, goods = 0, at, way, long, stay, tint, dusty = false, shape, lead }: Hurled): void {
     const dice = this.#dice;
     const same = this.#list.filter((each) => each.kind === kind);
     if (same.length >= this.#limits[kind]!) this.#list.splice(this.#list.indexOf(same[0]!), 1);
-    const size = long / LENGTHS[kind];
-    const quick = 5.5 / Math.sqrt(Math.max(0.35, size));
+    const whole = kind === CHUNK.goods;
+    const span = whole ? SPANS[goods] : LENGTHS[kind];
+    const size = long / span;
+    const quick = 5.5 / Math.sqrt(Math.max(0.35, long / 2.2));
+    const uneven = (low: number, high: number): number => size * (whole ? 1 : dice.roll(low, high));
     this.#list.push({
       kind,
+      span,
+      lead: lead ?? null,
       x: at[0],
       y: at[1],
       z: at[2],
       vx: way[0],
       vy: way[1],
       vz: way[2],
-      size: [
-        size * dice.roll(0.75, 1.15),
-        size * dice.roll(0.75, 1.25),
-        size * dice.roll(0.75, 1.25),
-      ],
+      size: shape ?? [uneven(0.75, 1.15), uneven(0.75, 1.25), uneven(0.75, 1.25)],
       turn: new Quaternion().setFromAxisAngle(new Vector3(...dice.way()), dice.roll(0, 6.28)),
       spin: new Vector3(...dice.way()).multiplyScalar(dice.roll(0.3, 1) * quick),
       age: 0,
       stay,
       tint: tint ?? dice.pick(FACINGS),
-      grain: Math.round(size * FINE) + dice.roll(0, 0.98),
+      grain: goods * VARIED + Math.round(size * FINE) + dice.roll(0.01, 0.98),
       rest: false,
       dusty,
     });
@@ -220,8 +230,11 @@ export class Chunks {
     for (const s of this.#list) {
       s.age += secs;
       if (s.age > s.stay + SINK) continue;
+      const led = s.rest ? null : s.lead?.(s, secs);
+      if (led === "gone") continue;
+      if (led === "rest") s.rest = true;
       this.#list[kept++] = s;
-      if (s.rest) continue;
+      if (s.rest || led) continue;
       if (s.dusty) trail(s);
       this.#fly(s, secs, landed);
     }
@@ -243,11 +256,11 @@ export class Chunks {
       this.#at.copy(s.spin).divideScalar(turning);
       s.turn.premultiply(this.#spun.setFromAxisAngle(this.#at, turning * secs));
     }
-    const low = s.kind === CHUNK.pane ? 0.05 : s.size[1] * 0.34;
+    const low = s.kind === CHUNK.pane ? 0.05 : s.size[1] * (s.kind === CHUNK.goods ? 0.2 : 0.34);
     if (s.y > low || s.vy > 0) return;
     s.y = low;
     const speed = -s.vy;
-    if (speed > 5) landed(s.x, s.z, big * LENGTHS[s.kind], speed);
+    if (speed > 5) landed(s.x, s.z, big * s.span, speed);
     if (speed < 2.4 || s.kind === CHUNK.pane) {
       s.rest = true;
       if (s.kind === CHUNK.slab || s.kind === CHUNK.pane) this.#lie(s);
@@ -265,11 +278,12 @@ export class Chunks {
     s.turn.premultiply(this.#spun.setFromUnitVectors(up, flat));
   }
 
-  write(eye: Vector3): void {
+  write(eye: Vector3, stand: Stand): void {
     const counts = this.meshes.map(() => 0);
     for (const s of this.#list) {
       const [far, big] = [farFrom(eye, s), Math.max(...s.size)];
-      const shown = kept(far - big) * Math.min(1, (LARGEST * far) / (big * LENGTHS[s.kind]));
+      const small = s.lead ? 1 : Math.min(1, (LARGEST * far) / (big * s.span));
+      const shown = kept(far - big) * small * stand.shown(s.x, s.y, s.z);
       if (shown < 0.02) continue;
       const n = counts[s.kind]!++;
       const gone = Math.max(0, s.age - s.stay) / SINK;
