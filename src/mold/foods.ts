@@ -6,9 +6,9 @@ import { mottle, vein } from "./grit.ts";
 const RED = paintOf(0xb3252a);
 const DEEP = paintOf(0x86141d);
 const FAT = paintOf(0xfbeadb);
-const BROWN = paintOf(0x9a6b4c);
-const DARK = paintOf(0x6b4430);
-const TALLOW = paintOf(0xe2cba6);
+const BROWN = paintOf(0xb06a56);
+const DARK = paintOf(0x84473a);
+const TALLOW = paintOf(0xf0d8bc);
 
 export function marbled(u: number, v: number): Coat {
   const warp = mottle(u * 3, v * 5, 7) * 1.6;
