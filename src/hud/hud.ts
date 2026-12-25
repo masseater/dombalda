@@ -181,15 +181,17 @@ export class Hud {
     this.#rail.draw(scene, mine);
     if (scene.me) this.#tray.draw(scene, device);
     this.#lay(device, scene.me !== undefined);
-    this.#overlay.draw(scene, lens, this.#water, clock, mine);
+    const over = scene.flow.phase === "over";
+    mark(this.root, "over", over);
+    if (!over) this.#overlay.draw(scene, lens, this.#water, clock, mine);
     this.#chart.draw(scene, lens.turn, mine, clock);
     this.#strips.draw(now);
     this.#fallen.draw(scene);
     this.#offers.draw(scene, device);
     this.#hints.draw(scene, lens, this.#water, device, clock);
-    const { me, flow } = scene;
+    const { me } = scene;
     mark(this.root, "down", me !== undefined && me.out > 0);
-    label(this.#brim, "done", me && me.out <= 0 && flow.phase !== "over" ? doneOf(me.done) : "raw");
+    label(this.#brim, "done", me && me.out <= 0 && !over ? doneOf(me.done) : "raw");
     if (!lag || this.#link.classList.contains("lost")) return;
     write(this.#link, lag.ping > SLOW ? Math.round(lag.ping).toString() + "ms" : "");
   }

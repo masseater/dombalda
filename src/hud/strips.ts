@@ -10,7 +10,7 @@ const LASTS = 2600;
 const LESSONS = 2;
 
 interface Strip {
-  mood: Mood | "own";
+  mood: Mood | "own" | "won" | "lost";
   text: string;
   signs: readonly Sign[];
   face?: HTMLImageElement;
@@ -48,9 +48,8 @@ export class Strips {
   #end({ flow: { winner } }: Scene, mine: Side): void {
     this.#queue.length = 0;
     this.#until = 0;
-    if (winner === "draw") this.#hang("plain", "引き分け");
-    else if (winner === (mine === AKA ? "aka" : "shiro")) this.#hang("good", "勝ち");
-    else this.#hang("bad", "負け");
+    const won = winner === (mine === AKA ? "aka" : "shiro");
+    this.#hang(won ? "won" : "lost", winner === "draw" ? "引き分け" : won ? "勝ち" : "負け");
   }
 
   hear(cue: Cue, scene: Scene, mine: Side): void {
@@ -100,7 +99,7 @@ export class Strips {
       this.#until = 0;
       return;
     }
-    this.#until = now + LASTS;
+    this.#until = next.mood === "won" || next.mood === "lost" ? Infinity : now + LASTS;
     this.root.replaceChildren(
       make(
         "div",

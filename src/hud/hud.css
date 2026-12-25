@@ -7,6 +7,7 @@
 .hud {
   --u: 1px;
   --dish: 1;
+  --eave: 104;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -20,6 +21,7 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  isolation: isolate;
 }
 
 .overlay {
@@ -1112,16 +1114,22 @@
   border-top-color: var(--ink);
 }
 
-.strip-count {
+.hud[data-shape] .strip:is(.strip-count, .strip-won, .strip-lost) {
   position: fixed;
   top: 0;
   left: 50%;
   z-index: -1;
-  padding: calc(104 * var(--u) + var(--safe-top)) calc(26 * var(--u)) calc(20 * var(--u));
+  padding: calc(var(--eave) * var(--u) + var(--safe-top)) calc(26 * var(--u)) calc(20 * var(--u));
   font-size: calc(92 * var(--u));
   color: var(--aka);
   writing-mode: horizontal-tb;
+  border: 0;
   translate: -50%;
+  width: max-content;
+}
+
+.hud[data-shape] .strip.strip-lost {
+  color: var(--ink);
 }
 
 .strip .sign {
@@ -1225,6 +1233,10 @@
 }
 
 .hud.down .tray {
+  visibility: hidden;
+}
+
+.hud.over > :not(.rail, .strips) {
   visibility: hidden;
 }
 
@@ -1440,6 +1452,10 @@
   background: var(--yolk);
 }
 
+.hud:is([data-shape="tall"], [data-shape="low"]) {
+  --eave: 74;
+}
+
 .hud[data-shape="tall"] .tray {
   scale: 0.76;
   transform-origin: 50% 100%;
@@ -1536,6 +1552,13 @@
 .hud[data-shape="tall"] .strip {
   padding: calc(9 * var(--u)) calc(6 * var(--u)) calc(11 * var(--u));
   font-size: calc(20 * var(--u));
+}
+
+.hud[data-shape="tall"] .strip:is(.strip-won, .strip-lost) {
+  padding-right: calc(16 * var(--u));
+  padding-left: calc(16 * var(--u));
+  font-size: calc(76 * var(--u));
+  writing-mode: vertical-rl;
 }
 
 .hud[data-shape="tall"] .offers {
@@ -1656,6 +1679,11 @@
   writing-mode: horizontal-tb;
   border-top: 0;
   border-left: calc(7 * var(--u)) solid var(--steel-dark);
+}
+
+.hud[data-shape="low"] .strip:is(.strip-count, .strip-won, .strip-lost) {
+  left: 34%;
+  font-size: calc(66 * var(--u));
 }
 
 .hud[data-shape="low"] .strip-good {

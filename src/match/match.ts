@@ -28,7 +28,7 @@ interface Bells {
   rest: () => void;
 }
 
-const LINGER = 2600;
+const LINGER = 4800;
 const NOTE = 10;
 const RIPE = 24;
 
