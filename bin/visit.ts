@@ -79,7 +79,7 @@ const deeds: Record<string, (value: string) => Promise<void>> = {
 
 await visitor.open(values.url ?? served!.url);
 try {
-  for (const step of values.do.split(",")) {
+  for (const step of values.do.split(/,(?=press\b|release\b|[a-z]+:)/)) {
     const [verb = "", ...more] = step.split(":");
     const deed = deeds[verb];
     if (!deed) throw new Error(`知らない動作 ${verb}。使えるのは ${Object.keys(deeds).join(" ")}`);

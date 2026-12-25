@@ -9,6 +9,5 @@ export type { Drama } from "./rehearsal.ts";
 export { scout, SIGHTS } from "./scout.ts";
 export type { Sight } from "./scout.ts";
 export type { Shown } from "./shown.ts";
-export type { Score } from "./score.ts";
 export { storyboard } from "./storyboard.ts";
 export type { Cut } from "./cut.ts";
