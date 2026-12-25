@@ -24,7 +24,11 @@ interface Beat {
 
 interface Stand {
   openFilm(take: object): Promise<void>;
-  film: { seek(tick: number): Promise<object>; gauge(count: number): Promise<Beat[]> };
+  film: {
+    rehearse(): Promise<number>;
+    seek(tick: number): Promise<object>;
+    gauge(count: number): Promise<Beat[]>;
+  };
 }
 
 for (const line of await freshen()) console.log(line);
@@ -41,12 +45,13 @@ if (values.webgl)
 await arrive(page, served.url + "film.html", "openFilm");
 const camera = await page.context().newCDPSession(page);
 await camera.send("Emulation.setCPUThrottlingRate", { rate: Number(values.throttle) });
-const beats = await page.evaluate(
+const { readied, beats } = await page.evaluate(
   async ({ take, from, count }) => {
     const stand = window as unknown as Stand;
     await stand.openFilm(take);
+    const readied = await stand.film.rehearse();
     await stand.film.seek(from);
-    return await stand.film.gauge(count);
+    return { readied, beats: await stand.film.gauge(count) };
   },
   {
     take: {
@@ -81,6 +86,7 @@ const slow = beats.flatMap((beat, at) =>
   beat.whole > 50 ? [`${(at / 60).toFixed(1)}s:${beat.whole.toFixed(0)}`] : [],
 );
 console.log(`${beats.length}枚 ${values.size} ${values.webgl ? "WebGL2" : "WebGPU"}`);
+console.log(`支度 ${(readied / 1000).toFixed(1)} 秒`);
 console.log(`全体 ms ${spread((beat) => beat.whole, 1)}`);
 console.log(`手元の計算 ms ${spread((beat) => beat.own, 1)}`);
 console.log(`描く回数 ${spread((beat) => beat.calls, 0)}`);

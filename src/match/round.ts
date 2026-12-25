@@ -53,8 +53,9 @@ export class Round {
     const size = [window.innerWidth, window.innerHeight] as const;
     const { side } = card.seats[card.you]!;
     const stage = await Stage.open(canvas, size, side, quality);
-    await document.fonts.ready;
-    return new Round(app, stage, host, card);
+    const round = new Round(app, stage, host, card);
+    await Promise.all([stage.rehearse(), document.fonts.ready]);
+    return round;
   }
 
   readonly #sized = (): void => {

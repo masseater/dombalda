@@ -110,6 +110,12 @@ class Film {
     return await this.#shown();
   }
 
+  async rehearse(): Promise<number> {
+    const from = stopwatch();
+    await this.stage.rehearse();
+    return stopwatch() - from;
+  }
+
   async gauge(count: number): Promise<Beat[]> {
     const { renderer } = this.stage;
     renderer.info.autoReset = false;

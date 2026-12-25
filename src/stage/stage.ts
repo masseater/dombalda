@@ -17,6 +17,7 @@ import { Crowd, tallOf, wideOf } from "./crowd.ts";
 import { Litter, Piles } from "./litter.ts";
 import { Marks } from "./marks.ts";
 import { Reacts } from "./reacts.ts";
+import { rehearse } from "./rehearse.ts";
 import type { Players } from "./reacts.ts";
 import { Shots } from "./shots.ts";
 
@@ -182,6 +183,10 @@ export class Stage {
     const { width, height } = this.renderer.domElement.getBoundingClientRect();
     const y = Math.max(0.185, (1 - at.y) / 2);
     return { x: ((at.x + 1) / 2) * width, y: y * height, far };
+  }
+
+  async rehearse(): Promise<void> {
+    await rehearse(this.renderer, this.scene, this.#view);
   }
 
   async ready(): Promise<void> {

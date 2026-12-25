@@ -64,6 +64,7 @@ interface Show {
 
 export interface ViewPipeline {
   render(): void;
+  warm(): void;
   scale: number;
   hurt: { value: number };
   dispose(): void;
@@ -190,6 +191,12 @@ export function createPipeline(
       lost.value = (1 - to) * RESTORE;
     },
     render: () => lay(main).render(),
+    warm() {
+      lay(main);
+      main.even.draw();
+      main.far.render();
+      main.near.render();
+    },
     hurt: hurt as unknown as { value: number },
     dispose: () => held.forEach((h) => h.dispose()),
   };
