@@ -333,6 +333,68 @@ function bulb(k: Kit, spot: V3, out: V3, radius: number, paint: number): Piece {
   return laid(dome, spot, moved(spot, out), [0.1, 1, 0.2]);
 }
 
+const STUDS = [-0.43, -0.25, 0.25, 0.43].flatMap((u) =>
+  [-0.4, -0.22, -0.08, 0.08, 0.22, 0.4].map((w) => [u, w] as const),
+);
+
+function rivets(spots: readonly V3[], radius: number, paint: number): Piece {
+  const p = new Piece();
+  const rim = [
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ] as const;
+  for (const [x, y, z] of spots)
+    rim.forEach(([u, w], n) => {
+      const [v, s] = rim[(n + 1) % 4]!;
+      const way: V3 = [(u + v) * 0.6, 0.55, (w + s) * 0.6];
+      const top = p.point([x, y + radius * 0.7, z], way, paint);
+      const [a, b] = [
+        p.point([x + u * radius, y, z + w * radius], way, paint),
+        p.point([x + v * radius, y, z + s * radius], way, paint),
+      ];
+      p.tri(top, a, b, way);
+    });
+  return p;
+}
+
+function knuckle(k: Kit, spot: V3, out: V3, up: V3, size: number, paint: number): Piece {
+  const ribs = [-1, 1].flatMap((s) => [
+    k.block(size * 1.04, 0.3, 0.08, paint, 0, 0).at(0, 0.14, s * size * 0.31),
+    k.block(0.08, 0.24, size * 0.6, paint, 0, 0).at(s * size * 0.13, 0.11, 0),
+  ]);
+  const strip = k.block(size * 1.12, 0.09, size * 0.24, paint, 0, 0).at(0, 0.06, 0);
+  const studs = STUDS.map(([u, w]): V3 => [u * size, Math.abs(w) < 0.12 ? 0.1 : 0.03, w * size]);
+  const plate = gusset(spot, out, up, [size, size * 1.15], paint);
+  const raised = joined(strip, ...ribs, rivets(studs, 0.1, paint));
+  return joined(plate, laid(raised, spot, moved(spot, up), out));
+}
+
+const LOOKOUT = { y: 16.4, half: 2.75, cut: 0.6, hole: 1.7 } as const;
+
+function lookout(k: Kit, c: number, p: Paints): Piece {
+  const { y, half, cut, hole } = LOOKOUT;
+  const [low, high] = [at(0, c), at(1, c)];
+  const mid = mixed(low, high, (y - low[1]) / (high[1] - low[1]));
+  const [x, z] = RING[c]!;
+  const rail = (s: number, up: number): V3 => {
+    const foot = mixed(low, high, (up - low[1]) / (high[1] - low[1]));
+    return [foot[0] + x * 1.72 + s * z * 0.24, up, foot[2] + z * 1.72 - s * x * 0.24];
+  };
+  const rungs = Array.from({ length: 19 }, (_, n) => 2.9 + n * 0.75);
+  const lines = [-1, 1].map((s) => strap(rail(s, 2.4), rail(s, y + 1.1), [x, 0, z], 0.08, p.steel));
+  const steps = rungs.map((up) => strap(rail(-1, up), rail(1, up), [x, 0, z], 0.06, p.steel));
+  const struts = Array.from({ length: 4 }, (_, n) => {
+    const [u, w] = RING[n]!;
+    const from: V3 = [mid[0] + u * half * 0.86, y, mid[2] + w * half * 0.86];
+    return strap(from, [mid[0] + u * 1.4, y - 2.1, mid[2] + w * 1.4], [u, 0, w], 0.16, p.dark);
+  });
+  const stage = slab({ half, cut, y }, 0.16, p.dark, hole).at(mid[0], 0, mid[2]);
+  const guard = railing(k, { half: half - 0.05, cut, y: y + 0.16 }, p.steel).at(mid[0], 0, mid[2]);
+  return joined(stage, guard, ...struts, ...lines, ...steps);
+}
+
 function legs(k: Kit, f: Frame, p: Paints): void {
   for (let i = 0; i < LEVELS.length - 1; i++)
     for (let c = 0; c < 4; c++) {
@@ -360,11 +422,16 @@ function legs(k: Kit, f: Frame, p: Paints): void {
       const up: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
       const size = i <= HALL ? 3.2 : i < DECK ? 2.1 - i * 0.1 : 0.9;
       const seat = (wide * (i === HALL ? 1.5 : 1)) / 2 + 0.05;
+      const plate = (spot: V3, way: V3): Piece =>
+        i <= HALL
+          ? knuckle(k, spot, way, up, size, paint)
+          : gusset(spot, way, up, [size, size * 1.15], paint);
       f.dress(
         `c${i}.${c}`,
-        gusset(moved(a, [x * seat, 0, 0]), [x, 0, 0], up, [size, size * 1.15], paint),
-        gusset(moved(a, [0, 0, z * seat]), [0, 0, z], up, [size, size * 1.15], paint),
+        plate(moved(a, [x * seat, 0, 0]), [x, 0, 0]),
+        plate(moved(a, [0, 0, z * seat]), [0, 0, z]),
       );
+      if (i === 1) f.dress(`c0.${c}`, lookout(k, c, p));
     }
 }
 
