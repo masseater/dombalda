@@ -59,6 +59,10 @@ export class Maestro {
     this.#deck = new Deck(rig, pantry);
   }
 
+  get tune(): number {
+    return this.#rate;
+  }
+
   get score(): string {
     return [this.#show, this.#conductor.family, this.#floor, this.#lid ?? "", this.#rate].join("/");
   }
@@ -121,8 +125,7 @@ export class Maestro {
   }
 
   #cue(cue: Cue, scene: Scene, now: number): void {
-    const past = "ago" in cue ? cue.ago / TICKS : 0;
-    if (cue.kind === "hashi") this.#hashi(cue, scene, now - past);
+    if (cue.kind === "hashi") this.#hashi(cue, scene, now);
     else if (cue.kind === "ladle" && cue.stage === "aim" && now > this.#halted) {
       const at = this.#edge(2);
       this.#restart(at, at);
