@@ -10,6 +10,7 @@ import type { Space } from "./space.ts";
 const FROM = 1000;
 const LASTS = 5600;
 const FIELD = { wide: 11, high: 7.4 };
+const MARGIN = 2.6;
 const FOV = 30;
 
 export class Showcase {
@@ -20,6 +21,7 @@ export class Showcase {
   #trial = new Rehearsal(trialOf("ebi", SHOWN[0]));
   #clock = FROM;
   #at = 0;
+  #wide = FIELD.wide;
 
   constructor(dolly: Dolly) {
     this.#dolly = dolly;
@@ -48,15 +50,17 @@ export class Showcase {
     this.#trial.beat(this.#clock);
     const scene = this.#trial.session.frame(this.#clock);
     if (!scene) return this.#slot;
-    const [mine, foe] = scene.heroes;
-    this.#at = chase(this.#at, ((mine?.x ?? 0) + (foe?.x ?? 0)) / 2, 3, secs);
+    const [mine = { x: 0 }, foe = { x: 0 }] = scene.heroes;
+    this.#at = chase(this.#at, (mine.x + foe.x) / 2, 3, secs);
+    const span = Math.abs(mine.x - foe.x) + 2 * MARGIN;
+    this.#wide = chase(this.#wide, Math.max(FIELD.wide, span), 3, secs);
     const goal = {
       x: this.#at,
       y: 1.4,
       z: 0,
       pitch: 0.46,
       turn: 0,
-      ...framing(space, FIELD, FOV),
+      ...framing(space, { ...FIELD, wide: this.#wide }, FOV),
     };
     stage.play(scene, secs, this.#dolly.toward(goal, secs));
     return this.#slot;
