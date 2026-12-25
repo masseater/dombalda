@@ -30,6 +30,61 @@ const FIGHTS: Pick[] = [
   ["shii-b", 6045, "negi,gyu,hamaguri,shiitake,mochi,ebi", 3879, [-10, 19], 0],
 ];
 
+type Angled = [...Pick, pitch: number, far: number];
+
+const ANGLED: Angled[] = [
+  ["ebi-a-v", 6065, "gyu,tofu,hamaguri,ebi,shiitake,kani", 3308, [5.5, -5.7], -1.2, 0.56, 14],
+  ["ebi-a-w", 6065, "gyu,tofu,hamaguri,ebi,shiitake,kani", 3308, [5.5, -5.7], -0.5, 0.56, 14],
+  ["ebi-b-v", 6053, "mochi,shiitake,tofu,gyu,negi,ebi", 12244, [0.7, 3.5], 0.4, 0.26, 14],
+  ["ebi-b-w", 6053, "mochi,shiitake,tofu,gyu,negi,ebi", 12244, [0.7, 3.5], -0.2, 0.56, 17],
+  ["kani-a-v", 6022, "kani,gyu,hamaguri,tofu,ebi,mochi", 13016, [1.8, -0.9], -0.2, 0.26, 20],
+  ["kani-a-w", 6022, "kani,gyu,hamaguri,tofu,ebi,mochi", 13016, [1.8, -0.9], 1.4, 0.36, 23],
+  ["kani-b-v", 6070, "kani,gyu,shiitake,tofu,ebi,hamaguri", 9449, [-2.9, -1.8], 1, 0.56, 17],
+  ["kani-b-w", 6070, "kani,gyu,shiitake,tofu,ebi,hamaguri", 9449, [-2.9, -1.8], 0.2, 0.46, 20],
+  ["gyu-a-v", 6050, "negi,gyu,hamaguri,kani,ebi,mochi", 12878, [5.5, -9.3], -0.7, 0.56, 14],
+  ["gyu-a-w", 6050, "negi,gyu,hamaguri,kani,ebi,mochi", 12878, [5.5, -9.3], -1.3, 0.56, 14],
+  ["gyu-b-v", 6016, "negi,mochi,gyu,hamaguri,ebi,shiitake", 9166, [-4.4, 0.3], 0.4, 0.56, 14],
+  ["gyu-b-w", 6016, "negi,mochi,gyu,hamaguri,ebi,shiitake", 9166, [-4.4, 0.3], 1, 0.56, 14],
+  ["negi-a-v", 6037, "kani,ebi,mochi,negi,gyu,tofu", 12894, [-0.5, -1.6], 0.1, 0.56, 17],
+  ["negi-b-v", 6052, "ebi,tofu,mochi,gyu,negi,hamaguri", 16852, [2.5, 0.1], 1.1, 0.56, 20],
+  ["negi-b-w", 6052, "ebi,tofu,mochi,gyu,negi,hamaguri", 16852, [2.5, 0.1], 0.6, 0.56, 17],
+  ["hama-a-v", 6055, "gyu,tofu,shiitake,mochi,hamaguri,kani", 6327, [4.9, 1.2], -1.2, 0.56, 14],
+  ["hama-a-w", 6055, "gyu,tofu,shiitake,mochi,hamaguri,kani", 6327, [4.9, 1.2], -0.6, 0.46, 14],
+  ["hama-b-v", 6062, "kani,gyu,tofu,hamaguri,mochi,shiitake", 13023, [3.7, 2.8], -0.3, 0.56, 14],
+  ["hama-b-w", 6062, "kani,gyu,tofu,hamaguri,mochi,shiitake", 13023, [3.7, 2.8], -1.4, 0.56, 14],
+  ["tofu-a-v", 6019, "gyu,mochi,ebi,tofu,shiitake,hamaguri", 4153, [18, -21.1], -0.9, 0.56, 14],
+  ["tofu-a-w", 6019, "gyu,mochi,ebi,tofu,shiitake,hamaguri", 4153, [18, -21.1], -0.1, 0.56, 14],
+  ["tofu-b-v", 6053, "mochi,shiitake,tofu,gyu,negi,ebi", 12889, [-5.2, 2.1], 1.3, 0.26, 17],
+  ["tofu-b-w", 6053, "mochi,shiitake,tofu,gyu,negi,ebi", 12889, [-5.2, 2.1], 0.8, 0.56, 17],
+  ["mochi-a-v", 6030, "gyu,negi,kani,mochi,tofu,hamaguri", 12687, [-1.5, -7.3], 1.4, 0.56, 17],
+  ["mochi-b-v", 6051, "mochi,hamaguri,shiitake,kani,gyu,tofu", 3973, [16.9, -21.4], 1.4, 0.56, 14],
+  ["mochi-b-w", 6051, "mochi,hamaguri,shiitake,kani,gyu,tofu", 3973, [16.9, -21.4], 0.9, 0.56, 14],
+  ["shii-a-v", 6032, "tofu,ebi,mochi,kani,hamaguri,shiitake", 10520, [-25.1, -10.7], 1.1, 0.56, 14],
+  ["shii-a-w", 6032, "tofu,ebi,mochi,kani,hamaguri,shiitake", 10520, [-25.1, -10.7], 0.6, 0.56, 14],
+  ["shii-b-v", 6045, "negi,gyu,hamaguri,shiitake,mochi,ebi", 3879, [-7.3, 19.8], -0.4, 0.56, 17],
+  ["shii-b-w", 6045, "negi,gyu,hamaguri,shiitake,mochi,ebi", 3879, [-7.3, 19.8], 0.2, 0.56, 14],
+  ["kani-c-v", 6003, "tofu,ebi,negi,kani,gyu,hamaguri", 3298, [4.5, 1.1], -1.3, 0.26, 14],
+  ["gyu-c-v", 6070, "kani,gyu,shiitake,tofu,ebi,hamaguri", 11066, [14.7, -22.3], 1.3, 0.56, 14],
+  ["gyu-c-w", 6070, "kani,gyu,shiitake,tofu,ebi,hamaguri", 11066, [14.7, -22.3], 0.7, 0.56, 14],
+  ["tofu-c-v", 6070, "kani,gyu,shiitake,tofu,ebi,hamaguri", 7267, [-25, -12.3], 1.4, 0.36, 14],
+  ["mochi-c-v", 6060, "kani,mochi,gyu,negi,shiitake,ebi", 5750, [-4.2, 3.4], 0.7, 0.56, 17],
+  ["mochi-c-w", 6060, "kani,mochi,gyu,negi,shiitake,ebi", 5750, [-4.2, 3.4], -0.8, 0.56, 17],
+  ["shii-c-v", 6031, "shiitake,tofu,gyu,negi,kani,mochi", 6881, [12.4, -9.1], 0.1, 0.56, 17],
+  ["shii-c-w", 6031, "shiitake,tofu,gyu,negi,kani,mochi", 6881, [12.4, -9.1], 0.7, 0.56, 17],
+  ["clash-a-v", 6051, "mochi,hamaguri,shiitake,kani,gyu,tofu", 3990, [15.7, -20.4], 1.2, 0.56, 14],
+  ["clash-a-w", 6051, "mochi,hamaguri,shiitake,kani,gyu,tofu", 3990, [15.7, -20.4], 0.7, 0.56, 14],
+  ["clash-b-v", 6003, "tofu,ebi,negi,kani,gyu,hamaguri", 3330, [4.9, 2.8], 0.2, 0.56, 17],
+  ["clash-b-w", 6003, "tofu,ebi,negi,kani,gyu,hamaguri", 3330, [4.9, 2.8], -0.4, 0.46, 17],
+  ["clash-c-v", 6053, "mochi,shiitake,tofu,gyu,negi,ebi", 12900, [-5.2, 2], 1.4, 0.56, 17],
+  ["clash-c-w", 6053, "mochi,shiitake,tofu,gyu,negi,ebi", 12900, [-5.2, 2], 0.9, 0.56, 17],
+  ["clash-d-v", 6050, "negi,gyu,hamaguri,kani,ebi,mochi", 12840, [1.6, -6], 1.4, 0.56, 17],
+  ["clash-d-w", 6050, "negi,gyu,hamaguri,kani,ebi,mochi", 12840, [1.6, -6], -1.2, 0.56, 17],
+  ["clash-e-v", 6021, "ebi,shiitake,mochi,gyu,hamaguri,tofu", 9780, [13, -18.2], -0.4, 0.56, 17],
+  ["clash-e-w", 6021, "ebi,shiitake,mochi,gyu,hamaguri,tofu", 9780, [13, -18.2], 1, 0.46, 17],
+  ["clash-f-v", 6009, "mochi,negi,gyu,tofu,kani,ebi", 12810, [10.3, 3.2], 1.4, 0.56, 14],
+  ["clash-f-w", 6009, "mochi,negi,gyu,tofu,kani,ebi", 12810, [10.3, 3.2], -0.6, 0.56, 14],
+];
+
 const CLASHES: Pick[] = [
   ["a", 6051, "mochi,hamaguri,shiitake,kani,gyu,tofu", 3990, [17, -20], 1.3],
   ["b", 6003, "tofu,ebi,negi,kani,gyu,hamaguri", 3330, [5, 2], 0.1],
@@ -83,7 +138,11 @@ export function tryouts(): Cut[] {
       track: { keys: [{ ...key, at: from, far }] },
     };
   };
+  const angled = ANGLED.map((each, at) =>
+    close((6 + (at % 4)).toString(), each.slice(0, 6) as Pick, each[7], each[6]),
+  );
   return [
+    ...angled,
     ...FIGHTS.map((each, at) => close(at < 8 ? "0" : "1", each, 16, 0.36)),
     ...CLASHES.map((each) => close("2-clash", each, 14, 0.3)),
     ...LADLES.map((each): Cut => {
