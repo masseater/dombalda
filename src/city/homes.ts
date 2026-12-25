@@ -430,7 +430,7 @@ export function flat(site: Site): void {
   const { dice, whole } = site;
   const reach = 1.5;
   const body: Volume = { ...whole, o: [whole.o[0] + 0.3, whole.o[1] - reach] };
-  const wall = dice.pick([0xb58c6c, 0xc9b495, 0x9d6a4c, 0xd9d2c2, 0xa9a398, 0x8a6a55, 0xdcd8cd]);
+  const wall = dice.pick([0xa9866c, 0xc8c3b6, 0x8a5c48, 0xdedcd6, 0xa3a8a8, 0x7c6456, 0xe2e3e0]);
   const pale = dice.pick([0xe0dcd1, 0xd6cfbf, 0xcfcdc5]);
   const ground = 3.3;
   const deck = site.lot.h - 0.7;

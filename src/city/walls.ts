@@ -7,6 +7,7 @@ import {
   floor,
   frontFacing,
   max,
+  min,
   mix,
   mod,
   normalize,
@@ -32,11 +33,13 @@ import { freshPaint } from "./facade.ts";
 import type { Facade, Paint } from "./facade.ts";
 import { FINISH_STEP, acrossAt } from "./panel.ts";
 import type { PanelTable } from "./panel.ts";
+import { LOOSE } from "./state.ts";
 import type { LotState } from "./state.ts";
+import { FINISHES } from "./styles.ts";
 import { who } from "./table.ts";
 import { bitten, cracks, ragged, rubbleTone } from "./tear.ts";
 import type { Peep } from "./tear.ts";
-import { lines, spun } from "./tsl.ts";
+import { flatGrain, lines, spun } from "./tsl.ts";
 
 export const flat = <T extends Node>(node: T): T =>
   varying(node as unknown as Node<"vec4">).setInterpolation("flat") as unknown as T;
@@ -64,6 +67,7 @@ export interface Makers {
 }
 
 const THIN = float(0.012) as unknown as F1;
+const PLATE = Object.keys(FINISHES).indexOf("plate");
 
 export function wallMaterial(
   { table, facade, state, peep }: Makers,
@@ -106,10 +110,14 @@ export function wallMaterial(
     Discard(peep.gone(f3(positionWorld)));
     const head = f4(state.head(lot).toVar());
     const rough = f1(ragged(p).toVar());
-    const above = f1(homeAt.y.sub(head.y).add(rough.mul(5)));
+    const tooth = flatGrain(f2(vec2(p.x.mul(0.021).add(look.w.mul(0.137)), lot.mul(0.071)))).x;
+    const stub = homeAt.y.sub(min(tooth.sub(0.52).mul(24), 4.2)).add(rough.mul(3));
+    const cut = homeAt.y.sub(head.y).add(rough.mul(5));
+    const above = f1(either(head.z.greaterThan(LOOSE.stub - 0.5), stub, cut).toVar());
     If(
       side
         .greaterThan(0.5)
+        .and(head.z.lessThan(LOOSE.split - 0.5))
         .and(either(side.greaterThan(1.5), above.negate(), above).greaterThan(0)),
       () => {
         Discard();
@@ -154,11 +162,9 @@ export function wallMaterial(
       paint.sun.assign(1);
     });
     const worn = f1(smoothstep(1.2, 0, bite.front).toVar());
-    const split = f1(
-      cracks(p, f1(max(head.w, smoothstep(5, 0.4, bite.front)))).mul(
-        max(head.w, smoothstep(5, 0.4, bite.front)),
-      ),
-    );
+    const strained = f1(max(head.w, smoothstep(5, 0.4, bite.front)));
+    const glassy = finish.sub(PLATE).abs().lessThan(0.5);
+    const split = f1(either(glassy.or(inner), 0, cracks(p, strained).mul(strained)));
     paint.color.assign(mix(paint.color, mix(raw, paint.color, 0.25), worn.mul(0.85)));
     paint.color.assign(mix(paint.color, vec3(0.035, 0.032, 0.03), split.mul(0.9)));
     paint.rough.assign(mix(paint.rough, 0.95, worn));

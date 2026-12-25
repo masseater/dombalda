@@ -143,8 +143,10 @@ export function facade(light: Light): Facade {
         .mul(kept),
     );
     const top = smoothstep(4.5, 0, size.y.sub(p.y));
+    const old = f1(mix(0.25, 1, dice1(floor(seed.div(3)), 7)));
     const streak = f1(
       smoothstep(0.44, 0.74, run.w)
+        .mul(old)
         .mul(drip.mul(0.8).add(top.mul(0.7)).add(0.28))
         .mul(coat.body.w)
         .toVar(),
@@ -159,7 +161,7 @@ export function facade(light: Light): Facade {
         .mul(close.w.sub(0.5).mul(0.1).add(1)),
     );
     wall = f3(wall.mul(float(1).sub(jointed.mul(coat.seam.w))));
-    wall = f3(mix(wall, wall.mul(vec3(0.44, 0.41, 0.37)), streak.mul(0.75)));
+    wall = f3(mix(wall, wall.mul(vec3(0.44, 0.41, 0.37)), streak.mul(0.62)));
     wall = f3(mix(wall, wall.mul(vec3(0.5, 0.47, 0.43)), foot.mul(0.6)));
 
     const recess = look.glass.x;
@@ -327,7 +329,15 @@ export function facade(light: Light): Facade {
     );
 
     paint.color.assign(mix(wall, windowColor, m));
-    paint.glow.assign(glassGlow.mul(paneOn).mul(m));
+    const street = smoothstep(11, 0, skin.homeY)
+      .mul(step(skin.shade, 0.5))
+      .mul(lamps)
+      .mul(cloud.y.mul(0.5).add(0.5));
+    const washed = wall
+      .mul(vec3(1, 0.72, 0.42))
+      .mul(street.mul(0.2))
+      .mul(float(1).sub(m));
+    paint.glow.assign(glassGlow.mul(paneOn).mul(m).add(washed));
     paint.normal.assign(spun(turn, f3(normalize(mixedN))));
     paint.rough.assign(
       clamp(

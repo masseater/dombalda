@@ -33,16 +33,14 @@ function sea(): Mesh {
   const m = new MeshBasicNodeMaterial();
   m.colorNode = Fn(() => {
     const p = f2(positionWorld.xz);
-    const drift = time.mul(0.012);
+    const drift = time.mul(0.011);
     const wave = (scale: number, way: number) =>
-      f4(texture(grainTexture(), f2(p.mul(scale).add(vec2(drift.mul(way), drift.mul(0.7))))));
-    const [a, b, c] = [wave(0.011, 1), wave(0.037, -1.3), wave(0.0043, 0.4)];
+      f4(texture(grainTexture(), f2(p.mul(scale).add(vec2(drift.mul(way), drift.mul(0.6))))));
+    const [a, b, c] = [wave(0.043, 1), wave(0.0137, -0.7), wave(0.0031, 0.2)];
     const far = f1(cameraPosition.distance(positionWorld));
-    const calm = smoothstep(1400, 60, far);
+    const calm = smoothstep(900, 40, far).mul(0.06).add(0.012);
     const slope = f2(
-      vec2(a.x.sub(0.5).add(b.y.sub(0.5)), a.w.sub(0.5).add(b.x.sub(0.5))).mul(
-        calm.mul(0.17).add(0.02),
-      ),
+      vec2(a.x.add(b.w.mul(0.7)).sub(0.85), a.w.add(b.x.mul(0.7)).sub(0.85)).mul(calm),
     );
     const n = f3(normalize(vec3(slope.x, 1, slope.y)));
     const way = f3(normalize(positionWorld.sub(cameraPosition)));
@@ -50,7 +48,7 @@ function sea(): Mesh {
     const up = f3(vec3(seen.x, seen.y.abs(), seen.z));
     const facing = clamp(dot(way.negate(), n), 0, 1);
     const shine = mix(float(0.03), float(1), power(float(1).sub(facing), 5));
-    const deep = f3(mix(vec3(0.012, 0.03, 0.032), vec3(0.03, 0.055, 0.052), c.x)).mul(
+    const deep = f3(mix(vec3(0.014, 0.034, 0.036), vec3(0.032, 0.058, 0.055), c.x)).mul(
       f3(air.sky).mul(2.2),
     );
     const glint = power(clamp(dot(up, f3(air.sun)), 0, 1), 260).mul(5);

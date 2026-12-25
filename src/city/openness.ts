@@ -1,4 +1,7 @@
+import { texture, vec2 } from "three/tsl";
 import { DataTexture, LinearFilter, RGBAFormat, UnsignedByteType } from "three/webgpu";
+import { f4 } from "#/render/index.ts";
+import type { F2, F4 } from "#/render/index.ts";
 import { EDGE, LOTS } from "#/rules/index.ts";
 import type { Lot } from "#/rules/index.ts";
 
@@ -10,8 +13,6 @@ const WAYS = Array.from({ length: 10 }, (_, n) => {
   const turn = ((n + 0.35) / 10) * Math.PI * 2;
   return [Math.cos(turn), Math.sin(turn)] as const;
 });
-
-export const MAP = { cell: CELL, wide: WIDE, deep: DEEP } as const;
 
 const columnOf = (x: number): number => (x + (WIDE * CELL) / 2) / CELL;
 const rowOf = (z: number): number => (z + (DEEP * CELL) / 2) / CELL;
@@ -31,30 +32,53 @@ export class Openness {
         this.heights[k * WIDE + i] = high;
   }
 
-  reset(high: (lot: Lot) => number): void {
+  seen(at: F2): F4 {
+    const [x, z] = [at.x.div(WIDE * CELL).add(0.5), at.y.div(DEEP * CELL).add(0.5)];
+    return f4(texture(this.texture, vec2(x, z)));
+  }
+
+  reset(high: (lot: Lot) => number, down: (lot: Lot) => boolean): void {
     this.heights.fill(0);
     this.#data.fill(0);
-    for (const lot of LOTS) this.raise(lot, high(lot));
+    for (const lot of LOTS) {
+      this.raise(lot, high(lot));
+      if (down(lot)) this.#litter(lot);
+    }
     this.#open(0, WIDE, 0, DEEP);
   }
 
-  fell(lot: Lot, high: number, reach: number): void {
+  fell(lot: Lot, high: number): void {
     this.raise(lot, high);
+    this.#litter(lot);
     const [i, k] = [Math.round(columnOf(lot.x)), Math.round(rowOf(lot.z))];
-    const wide = Math.ceil((Math.max(lot.w, lot.d) / 2 + reach) / CELL);
-    for (let row = Math.max(0, k - wide); row < Math.min(DEEP, k + wide); row++)
-      for (let column = Math.max(0, i - wide); column < Math.min(WIDE, i + wide); column++) {
-        const far = Math.hypot(column - i, row - k) / wide;
-        const at = (row * WIDE + column) * 4 + 1;
-        this.#data[at] = Math.max(this.#data[at]!, 255 * Math.max(0, 1 - far) ** 0.7);
-      }
-    const span = wide + 14;
+    const span = Math.ceil(Math.max(lot.w, lot.d) / 2 / CELL) + 18;
     this.#open(
       Math.max(0, i - span),
       Math.min(WIDE, i + span),
       Math.max(0, k - span),
       Math.min(DEEP, k + span),
     );
+  }
+
+  strew(x: number, z: number, w: number, d: number, reach: number, most: number): void {
+    const [i0, i1] = [columnOf(x - w / 2 - reach), columnOf(x + w / 2 + reach)].map(Math.floor);
+    const [k0, k1] = [rowOf(z - d / 2 - reach), rowOf(z + d / 2 + reach)].map(Math.floor);
+    for (let k = Math.max(0, k0!); k <= Math.min(DEEP - 1, k1!); k++)
+      for (let i = Math.max(0, i0!); i <= Math.min(WIDE - 1, i1!); i++) {
+        const px = (i + 0.5) * CELL - (WIDE * CELL) / 2 - x;
+        const pz = (k + 0.5) * CELL - (DEEP * CELL) / 2 - z;
+        const off = Math.hypot(
+          Math.max(0, Math.abs(px) - w / 2),
+          Math.max(0, Math.abs(pz) - d / 2),
+        );
+        const at = (k * WIDE + i) * 4 + 1;
+        this.#data[at] = Math.max(this.#data[at]!, most * Math.max(0, 1 - off / reach) * 255);
+      }
+    this.texture.needsUpdate = true;
+  }
+
+  #litter({ x, z, w, d, h }: Lot): void {
+    this.strew(x, z, w, d, 4 + Math.min(8, h * 0.14), 0.9);
   }
 
   #open(i0: number, i1: number, k0: number, k1: number): void {

@@ -6,6 +6,8 @@ import { flat, house } from "./homes.ts";
 import type { Panel } from "./panel.ts";
 import type { Prop } from "./props.ts";
 import { shore } from "./shore.ts";
+import { moundAt } from "./mounds.ts";
+import type { Mound } from "./mounds.ts";
 import { Site } from "./site.ts";
 import { depot, gas, rail } from "./works.ts";
 
@@ -28,10 +30,12 @@ export interface Town {
   panels: Panel[];
   boxes: Box[];
   props: Prop[];
+  mounds: Mound[];
 }
 
 const HEAPS = ["heapA", "heapB", "heapC", "heapD"] as const;
-const MOUND = 8.4;
+const PLOT = 130;
+const BURIED = 0.45;
 const CORNERS = [
   [0, 0],
   [1, 0],
@@ -39,20 +43,21 @@ const CORNERS = [
   [0, 1],
 ] as const;
 
+const tintOf = (site: Site): number => site.panels[0]?.wall ?? 0xb5b1a6;
+
 function heaped(site: Site, low: boolean): void {
   const { dice, lot, whole, wide, deep } = site;
-  const tint = site.panels[0]?.wall ?? 0xb5b1a6;
-  const spare = lot.kind === "depot" ? 0.6 : low ? 0.3 : 0;
-  const count = (long: number) => Math.max(1, Math.round(long / MOUND));
-  const [rows, columns] = [count(deep), count(wide)];
-  const spread = Math.min(1.25, wide / columns / MOUND, deep / rows / MOUND);
-  for (let n = 0; n < rows * columns; n++) {
-    if (dice.next() < spare) continue;
-    const [row, column] = [Math.floor(n / columns), n % columns];
-    const u = whole.u[0] + ((column + dice.between(0.35, 0.65)) * wide) / columns;
-    const o = whole.o[0] + ((row + dice.between(0.35, 0.65)) * deep) / rows;
-    const size = (low ? 0.62 : 1.02) * spread;
-    site.prop(dice.pick(HEAPS), site.spot(u, 0, o), { turn: dice.between(0, 6.28), size, tint });
+  const tint = tintOf(site);
+  const count = Math.max(1, Math.round((wide * deep) / (low ? PLOT * 2 : PLOT)));
+  const long = wide > deep;
+  for (let n = 0; n < count; n++) {
+    const [far, near] = [(n + dice.between(0.25, 0.75)) / count, dice.between(0.24, 0.76)];
+    const u = whole.u[0] + (long ? far : near) * wide;
+    const o = whole.o[0] + (long ? near : far) * deep;
+    const at = site.spot(u, 0, o);
+    at.y = moundAt(lot, at.x, at.z) - BURIED;
+    const size = dice.between(0.75, 1.1) * (low ? 0.62 : 1) * Math.min(1, Math.min(wide, deep) / 9);
+    site.prop(dice.pick(HEAPS), at, { turn: dice.between(0, 6.28), size, tint });
   }
 }
 
@@ -73,11 +78,12 @@ function ruins(site: Site): void {
 }
 
 export function built(): Town {
-  const town: Town = { panels: [], boxes: [], props: [] };
+  const town: Town = { panels: [], boxes: [], props: [], mounds: [] };
   const sites = LOTS.map((lot) => {
     const site = new Site(lot, FRONTS[lot.kind]);
     MAKERS[lot.kind](site);
     ruins(site);
+    town.mounds.push({ lot, tint: tintOf(site) });
     return site;
   });
   for (const site of [...sites, ...shore()]) {

@@ -2,8 +2,10 @@ import { Quaternion, Vector3 } from "three/webgpu";
 import type { Effects } from "#/effects/index.ts";
 import { LOTS, diceOf } from "#/rules/index.ts";
 import type { Dice, Lot } from "#/rules/index.ts";
-import { still } from "./state.ts";
+import { LOOSE, still } from "./state.ts";
 import type { Group, LotState } from "./state.ts";
+import { roofed } from "./yard.ts";
+import type { Item, Ridge } from "./yard.ts";
 
 type Way = "flatten" | "sink" | "topple" | "drop" | "blow";
 
@@ -20,13 +22,22 @@ interface Fall {
   down: boolean;
 }
 
-export type Struck = (x: number, z: number, y: number, size: number, except: number) => void;
+export interface Loose {
+  lot: Lot;
+  groups: readonly [Group, Group];
+  breakAt: number;
+}
+export interface Echo {
+  struck: (x: number, z: number, y: number, size: number, except: number) => void;
+  shed: (from: Loose, count: number) => void;
+}
 
 const UP = new Vector3(0, 1, 0);
 const ACROSS = new Vector3(0, 0, 1);
 const GRAVITY = 17;
-const STUB = 1.3;
 const FLAT = { house: 0.16, depot: 0.13 } as const;
+const CAVED = { house: 0.72, depot: 0.24 } as const;
+const LID = 0.1;
 
 const wayOf = ({ kind, h, id }: Lot): Way => {
   if (kind === "house" || kind === "depot") return "flatten";
@@ -51,13 +62,15 @@ export class Falls {
   readonly #falls = new Map<number, Fall>();
   readonly #state: LotState;
   readonly #effects: Effects;
-  readonly #struck: Struck;
+  readonly #echo: Echo;
+  readonly #ridges: readonly Ridge[];
   #live = 0;
 
-  constructor(state: LotState, effects: Effects, struck: Struck) {
+  constructor(state: LotState, effects: Effects, echo: Echo, ridgesOf: readonly Ridge[]) {
+    this.#ridges = ridgesOf;
     this.#state = state;
     this.#effects = effects;
-    this.#struck = struck;
+    this.#echo = echo;
   }
 
   clear(): void {
@@ -72,11 +85,17 @@ export class Falls {
     return this.#falls.get(lot)?.down ?? false;
   }
 
-  parts(lot: number, low: number, high: number, wall: boolean): readonly number[] {
-    const fall = this.#falls.get(lot);
+  parts(id: number, item: Item, wall: boolean): readonly number[] {
+    const fall = this.#falls.get(id);
     if (!fall) return WHOLE;
-    const { way, down, breakAt } = fall;
-    if (way === "flatten") return down && !wall && (low * 7) % 1 > 0.45 ? NONE : WHOLE;
+    const { lot, way, down, breakAt } = fall;
+    const { low, high } = item;
+    if (way === "flatten") {
+      if (!down) return WHOLE;
+      if (!roofed(item, lot.h)) return NONE;
+      const [x, z] = this.#ridges[id] ?? [0, 0];
+      return (item.x - lot.x) * x + (item.z - lot.z) * z >= 0 ? UPPER : LOWER;
+    }
     if (way === "drop") return down && low > 9.9 ? NONE : WHOLE;
     if (way === "blow") return high < 3 ? WHOLE : NONE;
     if (down) return low < 0.6 && (wall ? high > 1.5 : high < 1.5) ? LOWER : NONE;
@@ -98,6 +117,7 @@ export class Falls {
     const wide = Math.max(lot.w, lot.d);
     this.#effects.puff({ x: lot.x, y: 2, z: lot.z, size: wide * 0.6 + 5, secs: 3 });
     this.#burst(fall, 0, way === "topple" ? fall.breakAt : 4, 20, 1.5);
+    this.#echo.shed(fall, Math.min(12, 3 + lot.h * 0.14));
   }
 
   settle(id: number): void {
@@ -172,6 +192,29 @@ export class Falls {
     return t > long + 0.05;
   }
 
+  #cave({ lot, groups, dice }: Fall): void {
+    const ridge = this.#ridges[lot.id];
+    const kind = lot.kind === "depot" ? "depot" : "house";
+    groups.forEach((group, n) => {
+      const way = n ? 1 : -1;
+      const [x, z] = ridge ?? [dice.pick([1, -1]), 0];
+      const out = new Vector3(x * way, 0, z * way);
+      const reach = (x ? lot.w : lot.d) * (ridge ? 0.25 : 0);
+      const steep = ridge ? CAVED[kind] * dice.between(0.8, 1.15) : LID;
+      group.squash = 1;
+      group.turn.setFromAxisAngle(out.clone().cross(UP), steep);
+      const center = out
+        .clone()
+        .multiplyScalar(reach)
+        .setY(lot.h * 0.82);
+      const rest = out.multiplyScalar(reach + dice.between(0.1, 0.9));
+      rest.y = dice.between(0.9, 1.4) + (kind === "depot" ? 0.6 : 0);
+      group.at.copy(rest).sub(center.applyQuaternion(group.turn));
+      group.at.x += lot.x;
+      group.at.z += lot.z;
+    });
+  }
+
   #sink(fall: Fall, t: number): boolean {
     const { lot, groups, breakAt, face } = fall;
     const [lower, upper] = groups;
@@ -229,7 +272,7 @@ export class Falls {
       this.#effects.puff(puff);
       this.#effects.rubble({ x, y: 4, z, ...up, speed: 24, count: 16, size: 1.8 });
       this.#effects.glass({ x, y: 5, z, ...up, speed: 22, count: 14, size: 1 });
-      this.#struck(x, z, dice.between(5, 11), wide * 0.36, lot.id);
+      this.#echo.struck(x, z, dice.between(5, 11), wide * 0.36, lot.id);
     }
     const mid = half + rest * 0.5;
     this.#effects.thud(lot.x + c * mid, lot.z + s * mid, Math.sqrt(rest) * 0.9);
@@ -282,6 +325,7 @@ export class Falls {
     const at = { x: lot.x + dx * lot.w * 0.5, y: 2.5, z: lot.z + dz * lot.d * 0.5 };
     this.#effects.puff({ ...at, size, driftX: dx * 7, driftZ: dz * 7 });
     this.#burst(fall, turn, way === "topple" ? breakAt * dice.next() : 7, 9, 1.3);
+    this.#echo.shed(fall, 3);
   }
 
   #burst({ lot, dice }: Fall, turn: number, y: number, count: number, size: number): void {
@@ -303,14 +347,15 @@ export class Falls {
   #rest(fall: Fall): void {
     const { lot, way, groups, dice } = fall;
     fall.down = true;
+    let loose: number = LOOSE.split;
     if (way === "flatten") {
-      this.#flatten(fall, 9);
+      this.#cave(fall);
       for (let n = 0; n < 2; n++)
         this.#state.bore(lot.id, {
           x: lot.x + dice.between(-0.36, 0.36) * lot.w,
-          y: lot.h * dice.between(0.7, 1),
+          y: lot.h * dice.between(0.75, 0.95),
           z: lot.z + dice.between(-0.36, 0.36) * lot.d,
-          size: Math.min(lot.w, lot.d) * dice.between(0.16, 0.26),
+          size: Math.min(lot.w, lot.d) * dice.between(0.14, 0.24),
         });
     } else if (way === "drop") {
       const [own] = groups;
@@ -320,8 +365,8 @@ export class Falls {
       this.#state.bore(lot.id, { x, y: 9, z, size: 2.6 });
     } else {
       fall.groups = [still(lot.id), still(lot.id)];
-      fall.breakAt = STUB;
+      loose = LOOSE.stub;
     }
-    this.#state.pose(lot.id, fall.breakAt, fall.groups, 0.8);
+    this.#state.pose(lot.id, fall.breakAt, fall.groups, 0.8, loose);
   }
 }

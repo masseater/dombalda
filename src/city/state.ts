@@ -19,6 +19,8 @@ const ROW = { head: 0, group: 1, center: 5, holes: 6 } as const;
 const WIDE = LOTS.length + 1;
 const HIGH = ROW.holes + HOLES;
 
+export const LOOSE = { torn: 1, stub: 2, split: 3 } as const;
+
 export interface Hole {
   x: number;
   y: number;
@@ -83,8 +85,14 @@ export class LotState {
     this.#data[lot * 4] = own.length;
   }
 
-  pose(lot: number, breakAt: number, groups: readonly Group[], strain: number): void {
-    this.#put(lot, ROW.head, this.holes[lot]!.length, breakAt, 1, strain);
+  pose(
+    lot: number,
+    breakAt: number,
+    groups: readonly Group[],
+    strain: number,
+    loose: number = LOOSE.torn,
+  ): void {
+    this.#put(lot, ROW.head, this.holes[lot]!.length, breakAt, loose, strain);
     groups.forEach(({ at, turn, squash }, n) => {
       this.#put(lot, ROW.group + n * 2, at.x, at.y, at.z, squash);
       this.#put(lot, ROW.group + n * 2 + 1, turn.x, turn.y, turn.z, turn.w);

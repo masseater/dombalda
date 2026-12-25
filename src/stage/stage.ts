@@ -85,7 +85,7 @@ export class Stage {
     const daylight = new Daylight(renderer, scene, REACH, hour);
     const effects = await Effects.open(renderer, quality);
     const [city, fixtures] = await Promise.all([
-      City.open(renderer, effects),
+      City.open(renderer, effects, quality),
       Fixtures.open(effects, side),
       loadBeasts(),
       loadProps(),

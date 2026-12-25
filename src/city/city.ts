@@ -1,17 +1,21 @@
 import { Group, Vector3 } from "three/webgpu";
 import type { Object3D, WebGPURenderer } from "three/webgpu";
 import type { Effects } from "#/effects/index.ts";
+import type { Quality } from "#/render/index.ts";
 import { LOTS, diceOf } from "#/rules/index.ts";
 import type { Lot } from "#/rules/index.ts";
 import { beyond } from "./beyond.ts";
 import { Falls } from "./falls.ts";
+import type { Echo } from "./falls.ts";
 import { streets } from "./ground.ts";
 import { Openness } from "./openness.ts";
 import { Show } from "./show.ts";
 import { openSigns } from "./signs.ts";
 import { LotState } from "./state.ts";
+import { stencils } from "./stencils.ts";
 import { Peep } from "./tear.ts";
 import { built } from "./town.ts";
+import { ridges, yards } from "./yard.ts";
 
 const NEAR = 5;
 const RUIN = 1.6;
@@ -26,6 +30,14 @@ const struckAt = ({ x, z, w, d }: Lot, px: number, pz: number, c: number, s: num
   return { x: x + inside(from.x + c * t, w / 2), z: z + inside(from.z + s * t, d / 2) };
 };
 
+interface Parts {
+  state: LotState;
+  peep: Peep;
+  falls: Falls;
+  show: Show;
+  open: Openness;
+}
+
 export class City {
   readonly object: Object3D = new Group();
   readonly #effects: Effects;
@@ -33,29 +45,34 @@ export class City {
   readonly #peep: Peep;
   readonly #falls: Falls;
   readonly #show: Show;
-  readonly #open = new Openness();
+  readonly #open: Openness;
   readonly #dice = diceOf(77);
   readonly #seenFrom = new Vector3(0, -1e6, 0);
   #left = new Uint8Array(LOTS.length).fill(255);
   #cut: ReadonlySet<number> = new Set();
   #stale = true;
 
-  private constructor(
-    effects: Effects,
-    { state, peep, falls, show }: { state: LotState; peep: Peep; falls: Falls; show: Show },
-  ) {
+  private constructor(effects: Effects, { state, peep, falls, show, open }: Parts) {
+    this.#open = open;
     this.#effects = effects;
     this.#state = state;
     this.#peep = peep;
     this.#falls = falls;
     this.#show = show;
-    this.object.add(show.object, streets(this.#open), beyond());
+    this.object.add(show.object, streets(open), beyond());
     this.sync(this.#left);
   }
 
-  static async open(_renderer: WebGPURenderer, effects: Effects): Promise<City> {
-    const [state, peep] = [new LotState(), new Peep()];
-    const falls = new Falls(state, effects, (x, z, y, size, except) => {
+  static async open(
+    _renderer: WebGPURenderer,
+    effects: Effects,
+    quality: Quality = "high",
+  ): Promise<City> {
+    const [state, peep, open] = [new LotState(), new Peep(), new Openness()];
+    const town = built();
+    const grounds = yards(town);
+    const struck: Echo["struck"] = (x, z, y, size, except) => {
+      open.strew(x, z, size, size, size * 1.6, 0.62);
       const lot = LOTS.find(
         (each) =>
           each.id !== except &&
@@ -64,20 +81,32 @@ export class City {
           Math.abs(each.z - z) < each.d / 2,
       );
       if (lot && !falls.has(lot.id)) state.bore(lot.id, { x, y: Math.min(lot.h, y + 6), z, size });
-    });
-    const show = await Show.open(built(), await openSigns(), state, peep, falls);
-    return new City(effects, { state, peep, falls, show });
+    };
+    const shed: Echo["shed"] = ({ lot, groups, breakAt }, count) =>
+      show.slabs.shed(lot, groups, breakAt, count);
+    const falls = new Falls(state, effects, { struck, shed }, ridges(grounds));
+    const signs = await openSigns();
+    const light = quality === "low";
+    const means = { town, yards: grounds, signs, state, peep, falls, open, light };
+    const show: Show = await Show.open(means);
+    const city = new City(effects, { state, peep, falls, show, open });
+    city.object.add(stencils(signs, open));
+    return city;
   }
 
   sync(town: Uint8Array): void {
     this.#left = town.slice();
     this.#falls.clear();
+    this.#show.slabs.clear();
     for (const lot of LOTS) {
       this.#state.rest(lot.id);
       if (town[lot.id] === 0) this.#falls.settle(lot.id);
       else if (town[lot.id]! < 255) this.#hurt(lot, 1 - town[lot.id]! / 255);
     }
-    this.#open.reset((lot) => (town[lot.id]! > 0 ? lot.h : RUIN));
+    this.#open.reset(
+      (lot) => (town[lot.id]! > 0 ? lot.h : RUIN),
+      (lot) => town[lot.id] === 0 && lot.kind !== "rail",
+    );
     this.#stale = true;
   }
 
@@ -101,8 +130,9 @@ export class City {
     const [c, s] = [Math.cos(face), Math.sin(face)];
     const at = { ...struckAt(lot, x, z, c, s), y: this.#levelOf(lot) };
     const size = Math.min(6.4, 2.5 + power * 0.022);
-    if (lot.kind !== "gas")
-      this.#state.bore(id, { x: at.x + c * 0.5, y: at.y, z: at.z + s * 0.5, size });
+    const hole = { x: at.x + c * 0.5, y: at.y, z: at.z + s * 0.5, size };
+    if (lot.kind !== "gas") this.#state.bore(id, hole);
+    this.#show.slabs.knock(lot, hole, 2 + size * 0.8);
     this.#stale = true;
     const way = { ...at, dirX: -c, dirY: 0.25, dirZ: -s };
     const e = this.#effects;
@@ -117,7 +147,7 @@ export class City {
     const lot = LOTS[id]!;
     this.#left[id] = 0;
     this.#falls.start(id, face);
-    this.#open.fell(lot, RUIN, 9);
+    this.#open.fell(lot, RUIN);
     this.#stale = true;
   }
 
@@ -134,6 +164,7 @@ export class City {
 
   step(secs: number, eye: Vector3): void {
     if (this.#falls.step(secs)) this.#stale = true;
+    this.#show.slabs.step(secs);
     if (!this.#stale && eye.distanceTo(this.#seenFrom) < NEAR) return;
     this.#stale = false;
     this.#seenFrom.copy(eye);

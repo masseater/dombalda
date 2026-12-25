@@ -146,9 +146,36 @@ const STRIPS: readonly Strip[] = [
   { x: [620, 1100], z: [-520, 420], tall: 90 },
 ];
 
+function quay(): Site {
+  const site = new Site(lotAt(0, 0, EDGE.x * 2, EDGE.z * 2, 1), 0, 88);
+  const { dice, whole } = site;
+  for (const face of [0, 1, 2, 3] as const) {
+    const flank = site.flank(whole, face);
+    site.box(
+      flank,
+      { x: [0, flank.wide], y: [-3, 0.06], out: [0, 1.4] },
+      { look: "plain", color: 0xa7a296 },
+    );
+    for (let x = 1; x < flank.wide - 3; x += 3.5) {
+      const color = dice.next() < 0.94 ? 0xc99a1c : 0x9f9a8e;
+      site.box(
+        flank,
+        { x: [x, x + 2.7], y: [0, 0.34], out: [0.5, 0.95] },
+        { look: "plain", color },
+      );
+    }
+    for (let x = 9; x < flank.wide; x += 17.5) {
+      const iron: Dress = { look: "metal", color: 0x34373a };
+      site.box(flank, { x: [x - 0.24, x + 0.24], y: [0, 0.62], out: [-1.6, -1.12] }, iron);
+      site.box(flank, { x: [x - 0.36, x + 0.36], y: [0.62, 0.84], out: [-1.72, -1] }, iron);
+    }
+  }
+  return site;
+}
+
 export function shore(): Site[] {
   const dice = diceOf(5150);
-  const sites: Site[] = [bridge()];
+  const sites: Site[] = [bridge(), quay()];
   let seed = 1;
   for (const { x, z, tall } of STRIPS) {
     const land = new Site(

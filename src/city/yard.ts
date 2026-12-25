@@ -1,0 +1,79 @@
+import { Quaternion, Vector3 } from "three/webgpu";
+import { LOTS } from "#/rules/index.ts";
+import type { Box } from "./boxes.ts";
+import type { Panel } from "./panel.ts";
+import type { Town } from "./town.ts";
+
+export interface Item {
+  id: number;
+  x: number;
+  z: number;
+  low: number;
+  high: number;
+  bulk: number;
+}
+
+export interface Yard {
+  walls: Item[];
+  rooms: Item[];
+  boxes: Item[];
+  goods: Item[];
+  props: Item[];
+  ruins: Item[];
+}
+
+const up = new Vector3();
+const spin = new Quaternion();
+
+const ofPanel = ({ at, turn, wide, high }: Panel, id: number): Item => {
+  const far = up.set(wide, high, 0).applyQuaternion(turn);
+  return {
+    id,
+    x: at.x + far.x / 2,
+    z: at.z + far.z / 2,
+    low: Math.min(at.y, at.y + far.y),
+    high: Math.max(at.y, at.y + far.y),
+    bulk: Math.max(wide, high),
+  };
+};
+
+const ofBox = ({ at, turn, size }: Box, id: number): Item => {
+  up.set(0, 1, 0).applyQuaternion(spin.copy(turn).invert());
+  const half = (Math.abs(up.x) * size[0] + Math.abs(up.y) * size[1] + Math.abs(up.z) * size[2]) / 2;
+  return { id, x: at.x, z: at.z, low: at.y - half, high: at.y + half, bulk: Math.max(...size) };
+};
+
+export function yards({ panels, boxes, props }: Town): Yard[] {
+  const all = Array.from({ length: LOTS.length + 1 }, (): Yard => ({
+    walls: [],
+    rooms: [],
+    boxes: [],
+    goods: [],
+    props: [],
+    ruins: [],
+  }));
+  panels.forEach((panel, id) =>
+    all[panel.lot]![panel.inner ? "rooms" : "walls"].push(ofPanel(panel, id)),
+  );
+  boxes.forEach((box, id) => all[box.lot]![box.inner ? "goods" : "boxes"].push(ofBox(box, id)));
+  props.forEach(({ lot, at, size, ruin }, id) => {
+    const { x, y, z } = at;
+    all[lot]![ruin ? "ruins" : "props"].push({ id, x, z, low: y, high: y + size, bulk: size });
+  });
+  return all;
+}
+
+export type Ridge = readonly [x: number, z: number] | null;
+
+export const roofed = ({ low }: Item, high: number): boolean => low > high * 0.55;
+
+export const ridges = (all: readonly Yard[]): Ridge[] =>
+  LOTS.map((lot) => {
+    const [top] = all[lot.id]!.walls.filter((item) => roofed(item, lot.h)).toSorted(
+      (a, b) => b.bulk - a.bulk,
+    );
+    if (!top) return null;
+    const [x, z] = [top.x - lot.x, top.z - lot.z];
+    if (Math.hypot(x, z) < Math.min(lot.w, lot.d) * 0.12) return null;
+    return Math.abs(x) > Math.abs(z) ? [1, 0] : [0, 1];
+  });

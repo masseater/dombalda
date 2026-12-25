@@ -1,8 +1,8 @@
 import {
   Loop,
-  abs,
   dot,
   float,
+  floor,
   int,
   interleavedGradientNoise,
   max,
@@ -11,16 +11,17 @@ import {
   screenCoordinate,
   smoothstep,
   uniform,
+  vec2,
   vec3,
 } from "three/tsl";
 import { Vector3 } from "three/webgpu";
 import { f1, f2, f3 } from "#/render/index.ts";
 import type { F1, F2, F3 } from "#/render/index.ts";
 import type { LotState } from "./state.ts";
-import { flatGrain, num } from "./tsl.ts";
+import { dice1, flatGrain, num } from "./tsl.ts";
 import type { B1, Num } from "./tsl.ts";
 
-const SOFT = 1.16;
+const SOFT = 1.045;
 const MARGIN = 0.74;
 
 export class Peep {
@@ -116,8 +117,30 @@ export const rubbleTone = (at: F2): F3 => {
   );
 };
 
-export const cracks = (at: F2, wide: F1): F1 => {
-  const bend = flatGrain(f2At(at, 0.031), 0);
-  const line = min(abs(bend.x.sub(0.5)), abs(bend.w.sub(0.47)).mul(1.4));
-  return f1(smoothstep(wide.mul(0.035).add(0.002), 0, line));
+const jitter = (cell: F2): F2 => {
+  const [x, y] = [f1(cell.x.add(900)), f1(cell.y.add(900))];
+  return f2(vec2(dice1(x, y, 3), dice1(x, y, 4)));
+};
+
+export const cracks = (at: F2, strain: F1): F1 => {
+  const bend = flatGrain(f2At(at, 0.09), 0);
+  const p = f2(at.div(2.3).add(bend.xw.mul(0.6)).toVar());
+  const cell = f2(floor(p).toVar());
+  const near = f1(float(9).toVar());
+  const next = f1(float(9).toVar());
+  for (const i of [-1, 0, 1])
+    for (const j of [-1, 0, 1]) {
+      const each = f2(cell.add(vec2(i, j)));
+      const far = f1(each.add(jitter(each)).sub(p).length().toVar());
+      next.assign(min(next, max(near, far)));
+      near.assign(min(near, far));
+    }
+  const reach = flatGrain(f2At(at, 0.023), 0).x.add(strain.mul(0.35));
+  const wide = f1(
+    strain
+      .mul(smoothstep(0.55, 0.95, reach))
+      .mul(0.055)
+      .toVar(),
+  );
+  return f1(smoothstep(wide, wide.mul(0.25), next.sub(near)).mul(smoothstep(0.004, 0.012, wide)));
 };

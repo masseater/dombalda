@@ -1,84 +1,37 @@
-import { Group, Quaternion, Vector3 } from "three/webgpu";
-import type { Object3D, Texture } from "three/webgpu";
+import { Group } from "three/webgpu";
+import type { Object3D, Texture, Vector3 } from "three/webgpu";
 import { CASTERS } from "#/cast/index.ts";
 import { LOTS } from "#/rules/index.ts";
 import { boxMaterial, boxShape, boxTable } from "./boxes.ts";
-import type { Box } from "./boxes.ts";
 import { facade } from "./facade.ts";
 import type { Falls } from "./falls.ts";
 import { Light } from "./light.ts";
+import { openMounds } from "./mounds.ts";
+import type { Openness } from "./openness.ts";
 import { PanelTable } from "./panel.ts";
-import type { Panel } from "./panel.ts";
 import { openProps, propTable } from "./props.ts";
 import type { Cut, Prop, PropName } from "./props.ts";
+import { Slabs } from "./slabs.ts";
 import { NOWHERE } from "./state.ts";
 import type { LotState } from "./state.ts";
 import { PART, Sheet } from "./table.ts";
 import type { Peep } from "./tear.ts";
 import type { Town } from "./town.ts";
 import { panelShape, wallMaterial } from "./walls.ts";
+import type { Item, Yard } from "./yard.ts";
 
-const FINE = 0.0032;
-const CLOSE = 95;
-const SHADED = 170;
 const TORN = { walls: 6000, boxes: 12000 } as const;
 
-interface Item {
-  id: number;
-  low: number;
-  high: number;
-  bulk: number;
+interface Reach {
+  least: number;
+  prop: number;
+  fine: number;
+  shade: number;
+  mound: number;
 }
-
-interface Owned {
-  walls: Item[];
-  rooms: Item[];
-  boxes: Item[];
-  goods: Item[];
-  props: Item[];
-  ruins: Item[];
-}
-
-const up = new Vector3();
-const spin = new Quaternion();
-
-const heightOf = ({ at, turn, high }: Panel): readonly [number, number] => {
-  const rise = up.set(0, high, 0).applyQuaternion(turn).y;
-  return [Math.min(at.y, at.y + rise), Math.max(at.y, at.y + rise)];
-};
-
-const spanOf = ({ at, turn, size }: Box): readonly [number, number] => {
-  up.set(0, 1, 0).applyQuaternion(spin.copy(turn).invert());
-  const half = (Math.abs(up.x) * size[0] + Math.abs(up.y) * size[1] + Math.abs(up.z) * size[2]) / 2;
-  return [at.y - half, at.y + half];
-};
-
-const owned = ({ panels, boxes, props }: Town): Owned[] => {
-  const all = Array.from({ length: LOTS.length + 1 }, (): Owned => ({
-    walls: [],
-    rooms: [],
-    boxes: [],
-    goods: [],
-    props: [],
-    ruins: [],
-  }));
-  panels.forEach((panel, id) => {
-    const [low, high] = heightOf(panel);
-    all[panel.lot]![panel.inner ? "rooms" : "walls"].push({ id, low, high, bulk: panel.wide });
-  });
-  boxes.forEach((box, id) => {
-    const [low, high] = spanOf(box);
-    all[box.lot]![box.inner ? "goods" : "boxes"].push({
-      id,
-      low,
-      high,
-      bulk: Math.max(...box.size),
-    });
-  });
-  props.forEach(({ lot, at, size, ruin }, id) => {
-    all[lot]![ruin ? "ruins" : "props"].push({ id, low: at.y, high: at.y + size, bulk: size });
-  });
-  return all;
+const REACH: Record<"full" | "light", Reach> = {
+  full: { least: 0.0032, prop: 0.0045, fine: 46, shade: 170, mound: 120 },
+  light: { least: 0.007, prop: 0.012, fine: 14, shade: 70, mound: 45 },
 };
 
 interface Cast {
@@ -91,45 +44,61 @@ interface Cast {
 interface Lists {
   whole: number[];
   torn: number[];
+  stub: number[];
 }
-const fresh = (): Lists => ({ whole: [], torn: [] });
+const fresh = (): Lists => ({ whole: [], torn: [], stub: [] });
+
+export interface Means {
+  town: Town;
+  yards: readonly Yard[];
+  signs: Texture;
+  state: LotState;
+  peep: Peep;
+  falls: Falls;
+  open: Openness;
+  light: boolean;
+}
 
 export class Show {
   readonly object: Object3D = new Group();
-  readonly #owned: readonly Owned[];
+  readonly slabs: Slabs;
+  readonly #yards: readonly Yard[];
   readonly #props: readonly Prop[];
   readonly #state: LotState;
   readonly #falls: Falls;
-  readonly #walls: { whole: Sheet; torn: Sheet };
-  readonly #boxes: { whole: Sheet; torn: Sheet };
+  readonly #reach: Reach;
+  readonly #walls: Record<keyof Lists, Sheet>;
+  readonly #boxes: Record<"whole" | "torn", Sheet>;
+  readonly #mounds: { fine: Sheet; rough: Sheet };
   readonly #casts = new Map<PropName, Cast>();
 
-  private constructor(
-    town: Town,
-    cuts: Map<PropName, Cut>,
-    signs: Texture,
-    state: LotState,
-    peep: Peep,
-    falls: Falls,
-  ) {
-    this.#owned = owned(town);
+  private constructor(means: Means, cuts: Map<PropName, Cut>) {
+    const { town, state, peep, falls, open } = means;
+    this.#yards = means.yards;
     this.#props = town.props;
     this.#state = state;
     this.#falls = falls;
+    this.#reach = REACH[means.light ? "light" : "full"];
     const walls = { table: new PanelTable(town.panels), facade: facade(new Light()), state, peep };
-    const boxes = { table: boxTable(town.boxes), art: signs, state, peep };
+    const boxes = { table: boxTable(town.boxes), art: means.signs, state, peep };
+    const torn = wallMaterial(walls, true);
     this.#walls = {
       whole: new Sheet(panelShape(), wallMaterial(walls, false), town.panels.length),
-      torn: new Sheet(panelShape(), wallMaterial(walls, true), TORN.walls),
+      torn: new Sheet(panelShape(), torn, TORN.walls),
+      stub: new Sheet(panelShape(), torn, TORN.walls),
     };
     this.#boxes = {
       whole: new Sheet(boxShape(), boxMaterial(boxes, false), town.boxes.length),
       torn: new Sheet(boxShape(), boxMaterial(boxes, true), TORN.boxes),
     };
     for (const { mesh } of [...Object.values(this.#walls), ...Object.values(this.#boxes)]) {
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.castShadow = mesh !== this.#walls.stub.mesh;
+      mesh.receiveShadow = true;
       this.object.add(mesh);
     }
+    this.#mounds = openMounds(town.mounds, open);
+    this.slabs = new Slabs(town.panels, means.yards, walls);
+    this.object.add(this.#mounds.fine.mesh, this.#mounds.rough.mesh, this.slabs.mesh);
     for (const [name, { fine, rough, material, reach }] of cuts) {
       const most = town.props.filter((prop) => prop.name === name).length;
       const [a, b, c] = [fine, rough, rough].map((shape) => new Sheet(shape, material, most)) as [
@@ -145,19 +114,14 @@ export class Show {
     }
   }
 
-  static async open(
-    town: Town,
-    signs: Texture,
-    state: LotState,
-    peep: Peep,
-    falls: Falls,
-  ): Promise<Show> {
-    const cuts = await openProps({ table: propTable(town.props), state, peep });
-    return new Show(town, cuts, signs, state, peep, falls);
+  static async open(means: Means): Promise<Show> {
+    const { town, state, peep } = means;
+    return new Show(means, await openProps({ table: propTable(town.props), state, peep }));
   }
 
   gather(eye: Vector3, cut: ReadonlySet<number>): void {
     const [walls, boxes] = [fresh(), fresh()];
+    const mounds: Record<"fine" | "rough", number[]> = { fine: [], rough: [] };
     const props = new Map<PropName, Record<"fine" | "rough" | "shade", number[]>>();
     for (const name of this.#casts.keys()) props.set(name, { fine: [], rough: [], shade: [] });
     const order = LOTS.map((lot) => ({
@@ -165,45 +129,58 @@ export class Show {
       far: Math.max(1, Math.hypot(lot.x - eye.x, lot.z - eye.z) - Math.hypot(lot.w, lot.d) / 2),
     })).toSorted((a, b) => a.far - b.far);
     for (const { id, far } of [...order, { id: NOWHERE, far: 1 }]) {
-      const own = this.#owned[id]!;
-      const holes = this.#state.holes[id] ?? [];
-      const torn = cut.has(id) || holes.length > 0 || this.#falls.has(id);
-      const way = torn ? "torn" : "whole";
-      const least = far * FINE;
+      const own = this.#yards[id]!;
+      const down = this.#falls.down(id);
+      const torn = cut.has(id) || (this.#state.holes[id]?.length ?? 0) > 0 || this.#falls.has(id);
+      const least = far * this.#reach.least;
       const put = (into: number[], items: readonly Item[], wall: boolean) => {
-        for (const { id: item, low, high, bulk } of items)
-          if (wall || bulk > least)
-            for (const part of this.#falls.parts(id, low, high, wall))
-              into.push(item + part * PART);
+        for (const item of items)
+          if (wall || item.bulk > least)
+            for (const part of this.#falls.parts(id, item, wall)) into.push(item.id + part * PART);
       };
-      put(walls[way], own.walls, true);
+      const way = torn ? "torn" : "whole";
+      put(walls[down ? "stub" : way], own.walls, true);
       put(boxes[way], own.boxes, false);
-      if (torn && !this.#falls.down(id)) {
+      if (torn && !down) {
         put(walls.torn, own.rooms, true);
         put(boxes.torn, own.goods, false);
       }
-      const ruined = this.#falls.down(id);
-      for (const { id: item, low, high } of ruined ? own.ruins : own.props) {
-        const { name, at, size } = this.#props[item]!;
-        const cast = this.#casts.get(name)!;
-        const bulk = cast.reach * size;
-        if (bulk < least * 1.4) continue;
-        if (!ruined && holes.some((h) => Math.hypot(at.x - h.x, at.y - h.y, at.z - h.z) < h.size))
-          continue;
-        const parts = ruined ? [0] : this.#falls.parts(id, low, high, false);
-        const lists = props.get(name)!;
-        for (const part of parts) {
-          lists[far < CLOSE * Math.max(1, bulk * 0.3) ? "fine" : "rough"].push(item + part * PART);
-          if (far < SHADED) lists.shade.push(item + part * PART);
-        }
-      }
+      if (down && LOTS[id]!.kind !== "rail")
+        mounds[far < this.#reach.mound ? "fine" : "rough"].push(id);
+      this.#place(id, far, props);
     }
-    for (const way of ["whole", "torn"] as const) {
-      this.#walls[way].show(walls[way]);
-      this.#boxes[way].show(boxes[way]);
-    }
+    for (const way of ["whole", "torn", "stub"] as const) this.#walls[way].show(walls[way]);
+    for (const way of ["whole", "torn"] as const) this.#boxes[way].show(boxes[way]);
+    for (const level of ["fine", "rough"] as const) this.#mounds[level].show(mounds[level]);
     for (const [name, cast] of this.#casts)
       for (const level of ["fine", "rough", "shade"] as const)
         cast[level].show(props.get(name)![level]);
+  }
+
+  #place(
+    id: number,
+    far: number,
+    into: ReadonlyMap<PropName, Record<"fine" | "rough" | "shade", number[]>>,
+  ): void {
+    const { props, ruins } = this.#yards[id]!;
+    const down = this.#falls.down(id);
+    const holes = this.#state.holes[id] ?? [];
+    const { prop: least, fine, shade } = this.#reach;
+    const add = (item: Item, parts: readonly number[]) => {
+      const { name, size } = this.#props[item.id]!;
+      const bulk = this.#casts.get(name)!.reach * size;
+      if (bulk < far * least) return;
+      const lists = into.get(name)!;
+      for (const part of parts) {
+        lists[far < fine + bulk * 4 ? "fine" : "rough"].push(item.id + part * PART);
+        if (far < shade) lists.shade.push(item.id + part * PART);
+      }
+    };
+    if (down) for (const item of ruins) add(item, [0]);
+    for (const item of props) {
+      const { at } = this.#props[item.id]!;
+      if (holes.some((h) => Math.hypot(at.x - h.x, at.y - h.y, at.z - h.z) < h.size)) continue;
+      add(item, this.#falls.parts(id, item, false));
+    }
   }
 }

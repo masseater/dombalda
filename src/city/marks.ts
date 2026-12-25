@@ -107,6 +107,22 @@ const diamond: Design = {
   },
 };
 
+const NAMES = [
+  "stop",
+  "ahead",
+  "left",
+  "right",
+  "aheadLeft",
+  "speed",
+  "diamond",
+  "lid",
+  "drain",
+  "slow",
+  "station",
+] as const;
+export type MarkName = (typeof NAMES)[number];
+export const markOf = (name: MarkName): number => NAMES.indexOf(name);
+
 export const MARKS: Designs = [
   tall("止まれ"),
   arrow(stem(0.3), HEAD),

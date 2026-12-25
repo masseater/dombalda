@@ -232,8 +232,8 @@ export function boxMaterial(
     If(is("ribbed"), () => {
       const wave = sin(at.x.mul(20)).mul(smoothstep(0.16, 0.05, fine));
       paint.color.assign(paint.color.mul(wave.mul(0.14).add(0.95)));
-      paint.rough.assign(0.5);
-      paint.metal.assign(0.25);
+      paint.rough.assign(0.8);
+      paint.metal.assign(0.05);
     });
     If(is("block"), () => {
       const course = floor(p.y.div(0.2));
