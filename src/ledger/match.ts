@@ -122,7 +122,7 @@ class Watch {
     if (cue.kind === "hashi" && cue.stage === "seek") this.deeds[cue.prey]!.hunted += 1;
     if (cue.kind === "hashi" && cue.stage === "snap" && cue.prey < world.heroes.length) {
       this.picks += 1;
-      this.deeds[cue.prey]!.caught += 1;
+      for (const hero of world.heroes) if (hero.grabbed) this.deeds[hero.id]!.caught += 1;
     }
     if (cue.kind === "release" && cue.act === "ult") {
       this.deeds[cue.by]!.ults += 1;
