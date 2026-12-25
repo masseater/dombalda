@@ -193,6 +193,7 @@ export function tube(
   coat: CoatOf,
   around = 8,
   along = 14,
+  twist = 0,
 ): Cast {
   const spine = bones(path, along);
   return skin({
@@ -201,7 +202,7 @@ export function tube(
     loop: true,
     shape: (u, v) => {
       const { at, side, up } = spine[Math.round(v * along)]!;
-      const angle = u * TAU;
+      const angle = u * TAU + v * twist;
       const r = radius(v, angle);
       const c = Math.cos(angle) * r;
       const s = Math.sin(angle) * r;

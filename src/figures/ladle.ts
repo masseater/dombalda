@@ -19,6 +19,7 @@ const HIGH = 17;
 const AWAY = 72;
 const RATE = 14;
 const FLOWS = 4;
+const TWIST = 6.5;
 
 const steel = (worn: number): Coat => painted(mixPaint(STEEL, WORN, worn), 2.3);
 
@@ -65,14 +66,16 @@ function stream(phase: number): Cast {
     ],
     (v, angle) => (1.5 - v * 0.55 + clamp((v - 0.93) * 9, 0, 1) * 0.8) * ropy(v, angle),
     (u, v) => {
-      const curl = Math.sin(u * TAU * 3 + v * 17 - beat);
+      const angle = u * TAU + v * TWIST;
+      const curl = Math.sin(angle * 3 + v * 17 - beat);
       const foam = clamp((v - 0.9) * 12 + curl * 0.6, 0, 1);
-      const oil = clamp((Math.sin(u * TAU * 2 - v * 13 + beat) - 0.86) * 11, 0, 1) * (1 - foam);
-      const deep = clamp(1 - ropy(v, u * TAU), 0, 0.3);
+      const oil = clamp((Math.sin(u * TAU * 2 + beat) - 0.86) * 11, 0, 1) * (1 - foam);
+      const deep = clamp(1 - ropy(v, angle), 0, 0.3);
       return swirled(foam, oil, deep);
     },
     30,
     44,
+    TWIST,
   );
 }
 
