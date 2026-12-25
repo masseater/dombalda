@@ -980,6 +980,11 @@
     min-width: calc(62 * var(--u));
   }
 
+  .vend-back {
+    top: auto;
+    bottom: calc(16 * var(--u) + var(--safe-bottom));
+  }
+
   .closed {
     align-items: center;
     justify-items: end;

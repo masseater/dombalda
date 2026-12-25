@@ -27,6 +27,7 @@
 .overlay {
   position: absolute;
   inset: 0;
+  z-index: -2;
   width: 100%;
   height: 100%;
 }
@@ -1698,6 +1699,11 @@
 .hud[data-shape="low"] .strip:is(.strip-count, .strip-won, .strip-lost) {
   left: 34%;
   font-size: calc(66 * var(--u));
+}
+
+.hud:is([data-shape="tall"], [data-shape="low"]) .strip.strip-count {
+  padding-bottom: calc(6 * var(--u));
+  font-size: calc(56 * var(--u));
 }
 
 .hud[data-shape="low"] .strip-good {
