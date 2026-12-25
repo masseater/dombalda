@@ -3,8 +3,13 @@ import type { Scene } from "#/play/index.ts";
 import { MARK } from "#/rules/index.ts";
 import type { Cue } from "#/rules/index.ts";
 import type { Eye } from "#/stage/index.ts";
+import { Feeler } from "./feeler.ts";
+import { Maestro } from "./maestro.ts";
+import type { Place } from "./maestro.ts";
+import { Pantry } from "./pantry.ts";
+import { Rig } from "./rig.ts";
+import type { Bus } from "./rig.ts";
 
-export type Place = "front" | "gather" | "match" | "receipt";
 export type Tap =
   | "press"
   | "pick"
@@ -15,7 +20,6 @@ export type Tap =
   | "count"
   | "print"
   | "stamp";
-export type Bus = "music" | "effects";
 
 const TAPS: Record<Tap, number> = {
   press: 520,
@@ -35,30 +39,41 @@ interface Voice {
   at: number;
 }
 
+const EVERY = 60;
+const GESTURES = ["pointerup", "touchend", "click", "keydown"] as const;
+
 export class Sound {
-  #context: AudioContext | undefined;
+  readonly #open: () => BaseAudioContext;
+  readonly #pantry = new Pantry();
+  readonly #feeler = new Feeler();
+  readonly #share: Record<Bus, number> = { music: 1, effects: 1 };
+  readonly #last = new Map<string, number>();
+  #context: BaseAudioContext | undefined;
+  #rig: Rig | undefined;
+  #maestro: Maestro | undefined;
   #out: GainNode | undefined;
   #noise: AudioBuffer | undefined;
   #boil: GainNode | undefined;
-  #music: GainNode | undefined;
   #place: Place = "front";
-  readonly #share: Record<Bus, number> = { music: 1, effects: 1 };
-  readonly #last = new Map<string, number>();
+
+  constructor(
+    open: () => BaseAudioContext = () => new AudioContext({ latencyHint: "interactive" }),
+  ) {
+    this.#open = open;
+    void this.#pantry.want("front");
+    for (const name of GESTURES)
+      window.addEventListener(name, () => this.wake(), { capture: true, passive: true });
+    setInterval(() => this.step(), EVERY);
+  }
 
   wake(): void {
     if (this.#context) {
-      void this.#context.resume();
+      if (this.#context instanceof AudioContext) void this.#context.resume();
       return;
     }
-    const context = new AudioContext({ latencyHint: "interactive" });
-    const out = context.createGain();
-    const music = context.createGain();
-    const squash = context.createDynamicsCompressor();
-    squash.threshold.value = -14;
-    squash.ratio.value = 5;
-    out.connect(squash);
-    music.connect(squash);
-    squash.connect(context.destination);
+    const session = "audioSession" in navigator ? navigator.audioSession : undefined;
+    if (session) (session as { type: string }).type = "playback";
+    const context = this.#open();
     const noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
     const data = noise.getChannelData(0);
     let seed = 7;
@@ -67,20 +82,34 @@ export class Sound {
       data[at] = (seed / 2147483647) * 2 - 1;
     }
     this.#context = context;
-    this.#out = out;
-    this.#music = music;
+    this.#rig = new Rig(context);
+    this.#maestro = new Maestro(this.#rig, this.#pantry);
+    this.#out = this.#rig.front;
     this.#noise = noise;
     this.#mix();
+    this.#maestro.enter(this.#place);
     this.#simmer();
   }
 
+  step(): void {
+    if (this.#context?.state === "running" || this.#context instanceof OfflineAudioContext)
+      this.#maestro?.step();
+  }
+
+  stocked(): Promise<void> {
+    return this.#pantry.settled();
+  }
+
+  get score(): string {
+    return this.#maestro?.score ?? "";
+  }
+
   #mix(): void {
-    if (this.#out) this.#out.gain.value = 0.7 * this.#share.effects;
-    if (this.#music) this.#music.gain.value = 0.7 * this.#share.music;
+    for (const bus of ["music", "effects"] as const) this.#rig?.level(bus, this.#share[bus]);
   }
 
   level(bus: Bus, share: number): void {
-    this.#share[bus] = clamp(share, 0, 1);
+    this.#share[bus] = share;
     this.#mix();
   }
 
@@ -222,7 +251,8 @@ export class Sound {
   }
 
   hear(scene: Scene, ear: Pick<Eye, "project">): void {
-    if (!this.#context || this.#context.state !== "running") return;
+    if (!this.#context || !this.#maestro) return;
+    this.#maestro.hear(scene, this.#feeler.feel(scene));
     for (const cue of scene.cues) this.#cue(cue, scene, ear);
     if (this.#place !== "match") return;
     const under = scene.me && scene.me.marks & MARK.dive ? 0.02 : 0.05;
@@ -235,18 +265,20 @@ export class Sound {
 
   enter(place: Place): void {
     this.#place = place;
+    this.#maestro?.enter(place);
     if (this.#context && place !== "match")
       this.#boil!.gain.setTargetAtTime(0, this.#context.currentTime, 0.3);
   }
 
   tap(tap: Tap): void {
-    if (this.#context?.state !== "running") return;
+    if (!this.#context) return;
     const voice = { gain: 0.22, pan: 0, at: this.#context.currentTime };
     this.#wood(voice, TAPS[tap]);
   }
 
   hush(on: boolean): void {
-    if (on) void this.#context?.suspend();
-    else void this.#context?.resume();
+    if (!(this.#context instanceof AudioContext)) return;
+    if (on) void this.#context.suspend();
+    else void this.#context.resume();
   }
 }

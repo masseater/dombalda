@@ -1,3 +1,4 @@
+import { atan2, cos, sin } from "#/math.ts";
 import { kitOf } from "#/heroes/index.ts";
 import {
   AKA,
@@ -141,10 +142,10 @@ function heroOf(seat: Seat, id: number, arena: Arena, order: number): Hero {
   const kit = kitOf(seat.hero);
   const body = kit.body;
   const core = arena.posts.find((post) => post.side === seat.side && post.post === "core")!;
-  const inward = Math.atan2(-core.z, -core.x);
+  const inward = atan2(-core.z, -core.x);
   const fan = inward + (order - (CREW - 1) / 2) * 0.7;
-  const homeX = core.x + Math.cos(fan) * 4.6;
-  const homeZ = core.z + Math.sin(fan) * 4.6;
+  const homeX = core.x + cos(fan) * 4.6;
+  const homeZ = core.z + sin(fan) * 4.6;
   return {
     id,
     side: seat.side,

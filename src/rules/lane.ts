@@ -1,4 +1,4 @@
-import { gap } from "#/math.ts";
+import { atan2, gap } from "#/math.ts";
 import type { Arena, Dot } from "./arena.ts";
 import { AKA } from "./names.ts";
 import type { Side } from "./names.ts";
@@ -31,7 +31,7 @@ function trail(points: readonly Dot[]): Trail {
       return {
         x: a.x + (b.x - a.x) * share,
         z: a.z + (b.z - a.z) * share,
-        face: Math.atan2(b.z - a.z, b.x - a.x),
+        face: atan2(b.z - a.z, b.x - a.x),
       };
     },
     near(x, z) {

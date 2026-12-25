@@ -96,6 +96,7 @@ const HINTS: readonly Hint[] = [
     signs: (device) => (device === "desk" ? ["mouse"] : []),
     text: "たたく",
     at: ({ me, mobs, heroes }, device) => {
+      if (device === "touch") return undefined;
       const foe = nearest(
         [...mobs, ...heroes.filter((hero) => hero.out <= 0 && !(hero.marks & MARK.unseen))].filter(
           (each) => each.side !== me!.side,
@@ -103,7 +104,7 @@ const HINTS: readonly Hint[] = [
         me!,
       );
       if (!foe || gap(foe.x, foe.z, me!.x, me!.z) > SEEN) return undefined;
-      return device === "desk" ? { x: foe.x, z: foe.z, high: 2 } : "attack";
+      return { x: foe.x, z: foe.z, high: 2 };
     },
     done: ({ me }) => me!.xp > 0.18 || me!.level > 1,
   },

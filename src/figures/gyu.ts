@@ -1,6 +1,5 @@
 import { clamp, mix } from "#/math.ts";
-import { mixPaint, paintOf } from "#/gloss/index.ts";
-import { mottle, sheet, spline, vein } from "#/mold/index.ts";
+import { marbled, sheet, spline } from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 import type { Side } from "#/rules/index.ts";
 import { Figure } from "./figure.ts";
@@ -10,12 +9,6 @@ import { headband } from "./headband.ts";
 type Joint = "whip" | "twist" | "swirl";
 
 const NECK = 0.6;
-const RED = paintOf(0xb3252a);
-const DEEP = paintOf(0x86141d);
-const FAT = paintOf(0xfbeadb);
-const BROWN = paintOf(0x9a6b4c);
-const DARK = paintOf(0x6b4430);
-const TALLOW = paintOf(0xe2cba6);
 
 const LINE = spline([
   [-1.75, 0.02, 0],
@@ -34,19 +27,11 @@ function pinch(v: number): number {
 }
 
 function marble(u: number, v: number): Coat {
-  const warp = mottle(u * 3, v * 5, 7) * 1.6;
-  const streak = vein(u * 6 + warp, v * 9 - warp * 1.4, 3);
-  const fine = vein(u * 13 - warp, v * 17 + warp, 11);
-  const rim = clamp((0.13 + mottle(v * 7, 2) * 0.05 - u) * 26, 0, 1);
-  const fat = Math.max(rim, clamp((streak - 0.8) * 7, 0, 1), clamp((fine - 0.88) * 7, 0, 1) * 0.8);
-  const tone = mottle(u * 4, v * 6, 21);
   const edge = Math.abs(u - 0.5) * 2;
   const tail = clamp((0.34 - v) / 0.34, 0, 1);
   const hood = clamp((v - 0.84) / 0.16, 0, 1);
   return {
-    raw: mixPaint(mixPaint(RED, DEEP, tone), FAT, fat),
-    done: mixPaint(mixPaint(BROWN, DARK, tone), TALLOW, fat),
-    shine: mix(1.15, 1.5, fat),
+    ...marbled(u, v),
     loose: clamp(tail * 0.95 + hood * 0.35 + edge ** 3 * 0.16, 0, 1),
     beat: clamp((edge - 0.45) * 1.8, 0, 1) * (Math.sin(v * 46 + u * 6) * 0.5 + 0.5),
   };

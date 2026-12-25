@@ -1,4 +1,4 @@
-import { attribute, mix, vec3 } from "three/tsl";
+import { attribute, float, mix, smoothstep, vec3 } from "three/tsl";
 import {
   DoubleSide,
   DynamicDrawUsage,
@@ -27,6 +27,7 @@ function made(): MeshBasicNodeMaterial {
       tint: f3(mix(meat, camp, dyed)),
       shine: f1(shine),
       blur: f1(mix(3, 0.35, shine.mul(3).clamp(0, 1))),
+      fluff: f1(float(1).sub(smoothstep(0, 0.05, shine))),
     }),
     vec3(1, 0.98, 0.9),
     tag.z.mul(0.7),

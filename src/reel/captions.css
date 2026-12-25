@@ -43,5 +43,12 @@
   justify-content: center;
   width: 100vw;
   height: 100vh;
-  background: #241c16;
+  background: #3a4036;
+}
+
+#app.strips > div:not(.captions) {
+  flex: none;
+  border: 26px solid #1c1f1a;
+  border-radius: 84px;
+  box-shadow: 0 20px 0 #22261f;
 }

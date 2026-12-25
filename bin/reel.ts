@@ -54,7 +54,7 @@ function mine(cuts: readonly Cut[]): Cut[] {
 function takesOf(cut: Cut): object[] {
   const source = cut.drama ? { drama: cut.drama } : { match: cut.match };
   if (!cut.phones) return [{ width, height, ratio, hud: cut.hud, track: cut.track, ...source }];
-  const zoom = height / PHONE.height;
+  const zoom = (height * 0.86) / PHONE.height;
   return cut.phones.map((you) => ({
     ...PHONE,
     ratio,

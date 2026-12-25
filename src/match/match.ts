@@ -6,7 +6,7 @@ import type { Faces } from "#/paper/index.ts";
 import type { RoomCard, SeatCard } from "#/net/index.ts";
 import { Session } from "#/play/index.ts";
 import type { Host, Scene } from "#/play/index.ts";
-import { POT } from "#/rules/index.ts";
+import { FLOW_RULE, POT, TICKS } from "#/rules/index.ts";
 import type { Sound } from "#/sound/index.ts";
 import type { Stage } from "#/stage/index.ts";
 
@@ -28,7 +28,7 @@ interface Bells {
   rest: () => void;
 }
 
-const LINGER = 2600;
+const LINGER = 4800;
 const NOTE = 10;
 const RIPE = 24;
 
@@ -52,6 +52,7 @@ export class Match {
   #card: RoomCard;
   #last = 0;
   #ended = 0;
+  #left = 0;
 
   constructor(host: Host, card: RoomCard, floor: Floor, habits: Habits, bells: Bells) {
     this.#floor = floor;
@@ -118,6 +119,14 @@ export class Match {
     this.#hud.fit(width, height, ratio);
   }
 
+  #count({ flow, tick }: Scene): void {
+    const left = flow.phase === "ready" ? Math.ceil(FLOW_RULE.ready - tick / TICKS) : 0;
+    if (left === this.#left) return;
+    this.#left = left;
+    this.#hud.count(left);
+    if (left > 0) this.#floor.sound.tap("count");
+  }
+
   #note({ flow }: Scene): void {
     if (this.#shares.length <= flow.clock / NOTE) this.#shares.push(flow.share);
   }
@@ -130,6 +139,7 @@ export class Match {
     const { stage, sound } = this.#floor;
     this.#pilot.see(scene);
     this.#note(scene);
+    this.#count(scene);
     for (const cue of scene.cues)
       if (cue.kind === "done" && cue.to === scene.you && cue.done === "prime")
         this.#pilot.touch.feel(RIPE);

@@ -37,7 +37,7 @@ export function writeOrder(out: Writer, head: OrderHead, intents: readonly Inten
 }
 
 function tamed(intent: Intent): Intent {
-  const push = Math.sqrt(intent.moveX ** 2 + intent.moveZ ** 2);
+  const push = Math.sqrt(intent.moveX * intent.moveX + intent.moveZ * intent.moveZ);
   if (push > 1) {
     intent.moveX /= push;
     intent.moveZ /= push;

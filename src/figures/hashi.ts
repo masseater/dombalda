@@ -1,7 +1,7 @@
 import { Group, Mesh } from "three/webgpu";
 import { chase, clamp, ease, mix } from "#/math.ts";
 import { coated, mixPaint, paintOf } from "#/gloss/index.ts";
-import { geometryOf, tube } from "#/mold/index.ts";
+import { geometryOf, tube, painted } from "#/mold/index.ts";
 import { HASHI_RULE, TICKS } from "#/rules/index.ts";
 import type { FlowState } from "#/rules/index.ts";
 
@@ -22,7 +22,7 @@ function stick(): Mesh {
         : at < 15
           ? black
           : mixPaint(lacquer, black, clamp((at - 47) * 4, 0, 1));
-      return { raw: paint, done: paint, shine: 1.5 };
+      return painted(paint, 1.5);
     },
     20,
     222,

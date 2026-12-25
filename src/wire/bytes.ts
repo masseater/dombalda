@@ -97,7 +97,9 @@ export class Reader {
 
 export function readable<T>(bytes: Uint8Array, read: (from: Reader) => T): T | undefined {
   try {
-    return read(new Reader(bytes));
+    const from = new Reader(bytes);
+    const value = read(from);
+    return from.left === 0 ? value : undefined;
   } catch (error) {
     if (error instanceof RangeError) return undefined;
     throw error;

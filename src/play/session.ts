@@ -31,6 +31,7 @@ export class Session {
   #length = STEP;
   #before = 0;
   #seq = -1;
+  #epoch = -1;
   #over = false;
   #held = false;
   #seen: Scene | undefined;
@@ -44,6 +45,7 @@ export class Session {
     this.host = host;
     this.you = card.you;
     this.#watching = !card.seats[card.you]?.human;
+    this.#held = card.held;
     this.#sample = sample;
     this.#eager = eager;
     host.onFrame((frame: Frame, at) => {
@@ -55,7 +57,16 @@ export class Session {
     return { delay: this.#timeline.delay, ping: this.host.delay(), slip: this.#foresight.slip };
   }
 
+  #restart(): void {
+    this.#timeline = new Timeline();
+    this.#metronome = new Metronome();
+    this.#foresight.forget();
+    this.#seq = -1;
+  }
+
   #hear(frame: Frame, at: number): void {
+    if (frame.epoch !== this.#epoch) this.#restart();
+    this.#epoch = frame.epoch;
     this.#timeline.push(frame, at);
     if (!frame.newest) return;
     const { sheet, note } = frame;
@@ -114,12 +125,9 @@ export class Session {
     const secs = (now - this.#before) / 1000;
     this.#metronome.frame(now - this.#before);
     this.#before = now;
-    if (this.#held) {
-      this.#clock = now;
-      return this.#seen && { ...this.#seen, cues: [] };
-    }
-    this.#tick(now);
-    const moment = this.#timeline.at(now);
+    if (this.#held) this.#clock = now;
+    else this.#tick(now);
+    const moment = this.#held && this.#seen ? undefined : this.#timeline.at(now);
     if (!moment) return this.#seen && { ...this.#seen, cues: [] };
     const [slate, other] = this.#slates;
     this.#slates = [other, slate];

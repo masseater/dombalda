@@ -115,7 +115,7 @@ function made(): MeshBasicNodeMaterial {
   const meat = mix(mix(coat.raw, coat.done, cooked), band, coat.dyed);
   const gloss = mix(float(0.62), float(1.15), cooked).mul(float(1).sub(burnt.mul(0.75)));
   const light = lit({
-    tint: f3(mix(meat, vec3(0.022, 0.012, 0.007), burnt.mul(0.84))),
+    tint: f3(mix(meat, vec3(0.05, 0.027, 0.015), burnt.mul(0.74))),
     normal,
     shine: f1(coat.shine.mul(mix(gloss, float(1), coat.dyed))),
     blur: f1(mix(3, 0.3, coat.shine.mul(3).clamp(0, 1))),

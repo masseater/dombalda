@@ -56,7 +56,8 @@ jobs:
           COMMIT: ${{ inputs.commit }}
       - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*/bin; do echo "$d" >> "$GITHUB_PATH"; done
       - run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
-      - run: |
+      - timeout-minutes: 50
+        run: |
           mkdir -p out
           bash -euo pipefail -c "$RUN" 2>&1 | tee out/log.txt
         env:

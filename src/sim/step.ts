@@ -4,6 +4,8 @@ import type { BodyVerbs } from "./body.ts";
 import { paintHeroes, stepHeroes } from "./heroes.ts";
 import { stepAku } from "./aku.ts";
 import { stepHashi } from "./hashi.ts";
+import { restored } from "./keep.ts";
+import type { StoredWorld } from "./keep.ts";
 import { stepLadle } from "./ladle.ts";
 import { paintMobs, stepMobs } from "./mobs.ts";
 import { paintPosts, stepPosts } from "./posts.ts";
@@ -60,8 +62,8 @@ export class Bout {
   readonly world: World;
   readonly #verbs: BodyVerbs;
 
-  constructor(setup: Setup) {
-    this.world = createWorld(setup);
+  constructor(start: Setup | StoredWorld) {
+    this.world = "seats" in start ? createWorld(start) : restored(start);
     this.#verbs = verbsOf(this.world);
   }
 

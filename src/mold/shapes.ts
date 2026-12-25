@@ -100,7 +100,7 @@ export function block(
   return whole;
 }
 
-function curve(list: readonly number[], v: number): number {
+export function curve(list: readonly number[], v: number): number {
   const last = list.length - 1;
   const t = v * last;
   const at = Math.min(last - 1, Math.floor(t));

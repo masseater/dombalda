@@ -20,17 +20,22 @@ import {
 } from "three/tsl";
 import { chase, clamp, mix, TAU } from "#/math.ts";
 import { CAMPS, coated, f1, f3, lit, mixPaint, paintOf } from "#/gloss/index.ts";
-import { block, geometryOf, joined, kneaded, placed, skin, tube } from "#/mold/index.ts";
+import {
+  block,
+  geometryOf,
+  joined,
+  kneaded,
+  placed,
+  skin,
+  tube,
+  painted,
+  plain,
+  CLOTH,
+} from "#/mold/index.ts";
 import type { Cast, Coat } from "#/mold/index.ts";
 import { AKA, SHIRO } from "#/rules/index.ts";
 import type { PostKind, PostState, Side } from "#/rules/index.ts";
 import { Flesh, fleshed, Tone } from "./flesh.ts";
-
-const plain = (hex: number, shine: number): Coat => {
-  const paint = paintOf(hex);
-  return { raw: paint, done: paint, shine };
-};
-const CLOTH: Coat = { raw: [1, 1, 1], done: [1, 1, 1], shine: 0.12, dyed: 1 };
 
 function bagCast(): Cast {
   const fold = (a: number, v: number) => Math.sin(a * 11 + Math.sin(a * 3) * 1.4) * 0.16 * v ** 2;
@@ -53,7 +58,7 @@ function bagCast(): Cast {
         paintOf(0xf2cb7d),
         clamp((blister - 0.6) * 3, 0, 1),
       );
-      return { raw: paint, done: paint, shine: 0.8 };
+      return painted(paint, 0.8);
     },
   });
   const frill = skin({
@@ -71,7 +76,7 @@ function bagCast(): Cast {
     },
     coat: (_, v) => {
       const paint = mixPaint(paintOf(0xc78733), paintOf(0xf0c579), v);
-      return { raw: paint, done: paint, shine: 0.7 };
+      return painted(paint, 0.7);
     },
   });
   const knot = tube(
@@ -187,7 +192,7 @@ function narutoCast(): Cast {
         const r = 1 - round(v);
         const curl = Math.sin(u * TAU + r * 15) > 0.42 && r > 0.06 && r < 0.82 ? 1 : 0;
         const paint = mixPaint(paintOf(0xfdf7ea), paintOf(0xe8567d), curl);
-        return { raw: paint, done: paint, shine: 1.1 };
+        return painted(paint, 1.1);
       },
     }),
     skin({

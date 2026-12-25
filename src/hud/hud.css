@@ -7,6 +7,7 @@
 .hud {
   --u: 1px;
   --dish: 1;
+  --eave: 104;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -20,6 +21,7 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  isolation: isolate;
 }
 
 .overlay {
@@ -1112,6 +1114,24 @@
   border-top-color: var(--ink);
 }
 
+.hud[data-shape] .strip:is(.strip-count, .strip-won, .strip-lost) {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: -1;
+  padding: calc(var(--eave) * var(--u) + var(--safe-top)) calc(26 * var(--u)) calc(20 * var(--u));
+  font-size: calc(92 * var(--u));
+  color: var(--aka);
+  writing-mode: horizontal-tb;
+  border: 0;
+  translate: -50%;
+  width: max-content;
+}
+
+.hud[data-shape] .strip.strip-lost {
+  color: var(--ink);
+}
+
 .strip .sign {
   font-size: calc(30 * var(--u));
 }
@@ -1213,6 +1233,10 @@
 }
 
 .hud.down .tray {
+  visibility: hidden;
+}
+
+.hud.over > :not(.rail, .strips) {
   visibility: hidden;
 }
 
@@ -1428,6 +1452,10 @@
   background: var(--yolk);
 }
 
+.hud:is([data-shape="tall"], [data-shape="low"]) {
+  --eave: 74;
+}
+
 .hud[data-shape="tall"] .tray {
   scale: 0.76;
   transform-origin: 50% 100%;
@@ -1526,8 +1554,15 @@
   font-size: calc(20 * var(--u));
 }
 
+.hud[data-shape="tall"] .strip:is(.strip-won, .strip-lost) {
+  padding-right: calc(16 * var(--u));
+  padding-left: calc(16 * var(--u));
+  font-size: calc(76 * var(--u));
+  writing-mode: vertical-rl;
+}
+
 .hud[data-shape="tall"] .offers {
-  top: calc(62 * var(--u) + var(--safe-top));
+  top: calc(67 * var(--u) + var(--safe-top));
   right: calc(6 * var(--u) + var(--safe-right));
   bottom: auto;
   left: calc(118 * var(--u) + var(--safe-left));
@@ -1541,8 +1576,8 @@
   flex-direction: column;
   gap: calc(2 * var(--u));
   align-items: center;
-  height: calc(108 * var(--u));
-  padding: calc(3 * var(--u)) calc(4 * var(--u));
+  min-height: calc(100 * var(--u));
+  padding: calc(2 * var(--u)) calc(3 * var(--u)) calc(4 * var(--u));
 }
 
 .hud[data-shape="tall"] .offer .saucer {
@@ -1558,9 +1593,34 @@
   line-height: 1.1;
 }
 
-.hud[data-shape="tall"] .offers.shown ~ .rest,
-.hud:is([data-shape="tall"], [data-shape="low"]) .offers.shown ~ .hint {
-  display: none;
+.hud.squat .offers {
+  left: calc(6 * var(--u) + var(--safe-left));
+}
+
+.hud.squat .offer {
+  display: grid;
+  grid-template-columns: calc(22 * var(--u)) 1fr;
+  gap: calc(1 * var(--u)) calc(5 * var(--u));
+  align-content: start;
+  min-height: calc(66 * var(--u));
+  padding: calc(3 * var(--u)) calc(5 * var(--u));
+}
+
+.hud.squat .offer .saucer {
+  grid-row: 1;
+  width: 100%;
+}
+
+.hud.squat .offer-note {
+  grid-column: 1 / 3;
+}
+
+.hud.squat:has(.offers.shown) .chart {
+  visibility: hidden;
+}
+
+.hud:is([data-shape="tall"], [data-shape="low"]):has(.offers.shown) :is(.rest, .hint, .feed) {
+  visibility: hidden;
 }
 
 .hud[data-shape="tall"] .link {
@@ -1568,7 +1628,11 @@
 }
 
 .hud[data-shape="low"] .rail {
-  padding-top: calc(5 * var(--u) + var(--safe-top));
+  padding-top: calc(3 * var(--u) + var(--safe-top));
+}
+
+.hud[data-shape="low"] .rail::before {
+  height: calc(4 * var(--u) + var(--safe-top));
 }
 
 .hud[data-shape="low"] .tag {
@@ -1617,6 +1681,11 @@
   border-left: calc(7 * var(--u)) solid var(--steel-dark);
 }
 
+.hud[data-shape="low"] .strip:is(.strip-count, .strip-won, .strip-lost) {
+  left: 34%;
+  font-size: calc(66 * var(--u));
+}
+
 .hud[data-shape="low"] .strip-good {
   border-left-color: var(--ally);
 }
@@ -1635,34 +1704,112 @@
 }
 
 .hud[data-shape="low"][data-device="touch"] :is(.bell, .spill) {
-  right: calc(162 * var(--u) + var(--safe-right));
-  bottom: calc(150 * var(--u) + var(--safe-bottom));
+  right: calc(126 * var(--u) + var(--safe-right));
+  bottom: calc(152 * var(--u) + var(--safe-bottom));
 }
 
 .hud[data-shape="low"][data-device="touch"][data-hand="left"] :is(.bell, .spill) {
   right: auto;
-  left: calc(162 * var(--u) + var(--safe-left));
+  left: calc(126 * var(--u) + var(--safe-left));
+}
+
+.hud[data-shape="low"]:has(.offers.shown) .rail {
+  left: calc(50% - 46 * var(--u));
 }
 
 .hud[data-shape="low"] .offers {
-  top: calc(8 * var(--u) + var(--safe-top));
+  top: calc(6 * var(--u) + var(--safe-top));
+  right: calc(6 * var(--u) + var(--safe-right));
   bottom: auto;
-  width: calc(210 * var(--u));
+  gap: calc(3 * var(--u));
+  width: calc(172 * var(--u));
 }
 
 .hud[data-shape="low"] .offer {
-  grid-template-columns: calc(36 * var(--u)) 1fr auto;
-  min-height: calc(46 * var(--u));
-  padding: calc(3 * var(--u)) calc(6 * var(--u));
+  grid-template-columns: calc(20 * var(--u)) 1fr;
+  column-gap: calc(5 * var(--u));
+  min-height: calc(52 * var(--u));
+  padding: calc(2 * var(--u)) calc(6 * var(--u));
+}
+
+.hud[data-shape="low"] .offer .saucer {
+  grid-row: 1;
 }
 
 .hud[data-shape="low"] .offer-name {
-  font-size: max(12px, calc(13 * var(--u)));
+  font-size: max(12px, calc(12.5 * var(--u)));
 }
 
-.hud:is([data-shape="tall"], [data-shape="low"])[data-device="touch"] .fallen {
-  bottom: calc(18 * var(--u) + var(--safe-bottom));
+.hud[data-shape="low"] .offer-note {
+  grid-column: 1 / 3;
+  line-height: 1.12;
+}
+
+.hud[data-shape="low"] .offer .key {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.hud[data-shape="low"] .dish {
+  --d: calc(var(--dish) * 0.94 * var(--u));
+}
+
+.hud[data-shape="low"] .fallen {
+  grid-template-columns: calc(54 * var(--u)) 1fr calc(54 * var(--u));
+  min-height: 0;
+  padding: calc(4 * var(--u)) calc(8 * var(--u));
+  border-top-width: calc(5 * var(--u));
+}
+
+.hud[data-shape="low"] .fallen-photo {
+  height: calc(54 * var(--u));
+}
+
+.hud[data-shape="low"] .fallen-bill {
+  grid-template-columns: auto 1fr;
+  column-gap: calc(12 * var(--u));
+  align-items: baseline;
+  gap: calc(1 * var(--u)) calc(12 * var(--u));
+}
+
+.hud[data-shape="low"] .fallen-by {
+  font-size: calc(17 * var(--u));
+}
+
+.hud[data-shape="low"] .fallen-lines {
+  grid-row: 2;
+  grid-column: 1 / 3;
+  gap: 0;
+}
+
+.hud[data-shape="low"] .fallen-line:nth-child(n + 3) {
+  display: none;
+}
+
+.hud[data-shape="low"] .fallen-left {
+  height: calc(54 * var(--u));
+  font-size: calc(28 * var(--u));
+}
+
+.hud[data-shape="tall"] .fallen {
+  bottom: calc(12 * var(--u) + var(--safe-bottom));
+  grid-template-columns: calc(76 * var(--u)) 1fr calc(66 * var(--u));
   width: min(calc(372 * var(--u)), calc(100% - 16px));
+  min-height: calc(98 * var(--u));
+}
+
+.hud[data-shape="tall"] .fallen-photo {
+  height: calc(76 * var(--u));
+}
+
+.hud[data-shape="tall"] .fallen-left {
+  height: calc(66 * var(--u));
+}
+
+.hud[data-shape="low"] .fallen {
+  bottom: 0;
+  width: calc(376 * var(--u));
 }
 
 .hud.down[data-device="touch"] :is(.stick, .dish, .bell) {

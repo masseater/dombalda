@@ -1,4 +1,5 @@
 export interface Dice {
+  readonly state: number;
   next(): number;
   between(low: number, high: number): number;
   pick<T>(items: readonly T[]): T;
@@ -15,6 +16,9 @@ export function diceOf(seed: number): Dice {
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
   return {
+    get state() {
+      return state;
+    },
     next,
     between: (low, high) => low + (high - low) * next(),
     pick: (items) => items[Math.floor(next() * items.length)]!,

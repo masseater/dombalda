@@ -1,11 +1,8 @@
 import { clamp, mix, TAU } from "#/math.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
-import type { Paint } from "#/gloss/index.ts";
-import { joined, mottle, placed, skin, strand, vein } from "#/mold/index.ts";
+import { joined, mottle, placed, skin, strand, vein, painted } from "#/mold/index.ts";
 import type { Cast, Coat, Point } from "#/mold/index.ts";
 import type { Arena } from "#/rules/index.ts";
-
-const plain = (paint: Paint, shine: number): Coat => ({ raw: paint, done: paint, shine });
 
 interface Slab {
   high: number;
@@ -57,7 +54,7 @@ function lotus(r: number): Cast {
       const rim = clamp((share - 0.93) * 16, 0, 1);
       const ray = vein(Math.atan2(z, x) * 7, Math.hypot(x, z) * 0.6) ** 6 * 0.4;
       const face = mixPaint(paintOf(0xf7ecd0), paintOf(0xd6b27c), ray + rim * 0.5);
-      return plain(
+      return painted(
         mixPaint(mixPaint(face, paintOf(0x7d5230), deep), paintOf(0xb07a4a), wall * 0.7),
         mix(1.2, 0.5, deep),
       );
@@ -81,7 +78,10 @@ function daikon(r: number): Cast {
       const soak = clamp(share * 0.4 + mottle(x, z, 4) * 0.25 - 0.1, 0, 1);
       const face = mixPaint(paintOf(0xf6e9c6), paintOf(0xd09a4e), ring + ray + soak);
       const deep = cut(x, z, share) * 0.6;
-      return plain(mixPaint(mixPaint(face, paintOf(0x9a6528), deep), paintOf(0xc28a42), wall), 1.3);
+      return painted(
+        mixPaint(mixPaint(face, paintOf(0x9a6528), deep), paintOf(0xc28a42), wall),
+        1.3,
+      );
     },
     across: 90,
     along: 50,
@@ -104,7 +104,7 @@ function konjac(r: number): Cast {
       const speck = mottle(x * 6, z * 6, wall * 9) > 0.73 ? 0.75 : 0;
       const face = mixPaint(paintOf(0xa79f8f), paintOf(0x827a6d), mottle(x * 1.2, z * 1.2, 8));
       const dent = score(x, z) * clamp((0.93 - share) * 9, 0, 1) * 0.3;
-      return plain(mixPaint(face, paintOf(0x3a3630), Math.max(speck, dent)), 1.5);
+      return painted(mixPaint(face, paintOf(0x3a3630), Math.max(speck, dent)), 1.5);
     },
     across: 110,
     along: 56,
@@ -121,7 +121,7 @@ function carrot(r: number): Cast {
       const heart = clamp((0.2 - share) * 14, 0, 1);
       const side = petal(Math.atan2(z, x));
       const face = mixPaint(paintOf(0xe06a1e), paintOf(0xf59a3c), side * 0.7 + heart);
-      return plain(mixPaint(face, paintOf(0xb8480f), wall * 0.6), 1.4);
+      return painted(mixPaint(face, paintOf(0xb8480f), wall * 0.6), 1.4);
     },
     across: 120,
     along: 36,
@@ -136,7 +136,7 @@ function kelp(r: number): Cast {
     coat: (x, z, share, wall) => {
       const curl = Math.sin(share * 24 - Math.atan2(z, x)) > 0.35 ? 1 : 0;
       const face = mixPaint(paintOf(0x2c3a1e), paintOf(0x6d7a3a), curl * 0.7);
-      return plain(mixPaint(face, paintOf(0x24301a), wall), 1.5);
+      return painted(mixPaint(face, paintOf(0x24301a), wall), 1.5);
     },
     across: 90,
     along: 60,
@@ -147,7 +147,7 @@ function kelp(r: number): Cast {
       return [Math.cos(turn) * (r + 0.04), 0.85, Math.sin(turn) * (r + 0.04)];
     }),
     (_, angle) => 0.2 + Math.abs(Math.cos(angle)) * 0.16,
-    () => plain(paintOf(0xe6c98c), 1),
+    () => painted(paintOf(0xe6c98c), 1),
     8,
     72,
   );

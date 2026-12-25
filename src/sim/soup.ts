@@ -3,6 +3,8 @@ import { SOUP, tint } from "#/rules/index.ts";
 import type { Arena, Side } from "#/rules/index.ts";
 
 const N = SOUP.cells;
+const SHADES = 64;
+const FIRST = 48;
 
 export class Soup {
   readonly #radius: number;
@@ -12,15 +14,18 @@ export class Soup {
   #next = new Float32Array(N * N);
   #count = 0;
 
-  constructor(arena: Arena) {
+  constructor(arena: Arena, stain?: string) {
     this.#radius = arena.radius;
     this.#size = (arena.radius * 2) / N;
     this.#inside = new Uint8Array(N * N);
+    const rim = arena.radius + this.#size;
     for (let at = 0; at < N * N; at++) {
       const x = this.#place(at % N);
       const z = this.#place(Math.floor(at / N));
-      this.#cells[at] = arena.start(x, z);
-      if (x * x + z * z <= (arena.radius + this.#size) ** 2) this.#inside[at] = 1;
+      this.#cells[at] = stain
+        ? ((stain.charCodeAt(at) - FIRST) / (SHADES - 1)) * 2 - 1
+        : arena.start(x, z);
+      if (x * x + z * z <= rim * rim) this.#inside[at] = 1;
       this.#count += this.#inside[at]!;
     }
   }
@@ -89,6 +94,13 @@ export class Soup {
     let red = 0;
     for (let at = 0; at < N * N; at++) if (this.#inside[at] && this.#cells[at]! > 0) red++;
     return red / this.#count;
+  }
+
+  stain(): string {
+    const shades = Array.from(this.#cells, (cell) =>
+      String.fromCharCode(FIRST + Math.round(((cell + 1) / 2) * (SHADES - 1))),
+    );
+    return shades.join("");
   }
 
   pack(): Uint8Array {

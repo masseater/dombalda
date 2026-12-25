@@ -1,6 +1,16 @@
 import { clamp, mix, TAU } from "#/math.ts";
 import { mixPaint, paintOf } from "#/gloss/index.ts";
-import { ball, block, joined, kneaded, mottle, skin } from "#/mold/index.ts";
+import {
+  ball,
+  block,
+  joined,
+  kneaded,
+  mottle,
+  painted,
+  SCORCH,
+  skin,
+  toasted,
+} from "#/mold/index.ts";
 import type { Cast, Coat, Point } from "#/mold/index.ts";
 import type { Side } from "#/rules/index.ts";
 import { Figure } from "./figure.ts";
@@ -11,20 +21,6 @@ type Joint = "puff" | "tip";
 
 const HALF: Point = [1.3, 0.82, 1.3];
 const CENTER = 0.72;
-const WHITE = paintOf(0xfdf9ee);
-const CREAM = paintOf(0xfbeed2);
-const TOAST = paintOf(0xc27a2c);
-const SCORCH = paintOf(0x5e2c10);
-
-function toasted(at: Point, amount: number): Coat {
-  const cloud = mottle(at[0] * 1.6 + 3, at[1] * 1.6, at[2] * 1.6);
-  const brown = clamp((amount + cloud - 0.72) * 2.4, 0, 1);
-  return {
-    raw: mixPaint(WHITE, paintOf(0xefe4cb), clamp(cloud * 0.7 - 0.2, 0, 1)),
-    done: mixPaint(mixPaint(CREAM, TOAST, brown), SCORCH, clamp((brown - 0.72) * 2.6, 0, 1)),
-    shine: mix(1.05, 0.7, brown),
-  };
-}
 
 function grilled(at: Point): Coat {
   const [x, y, z] = at;
@@ -60,7 +56,7 @@ function cake(): Cast {
         paintOf(0x2c3a22),
         mottle(Math.cos(u * TAU) * 14, v * 5, Math.sin(u * TAU) * 14) ** 2,
       );
-      return { raw: paint, done: paint, shine: 1.05 };
+      return painted(paint, 1.05);
     },
   });
   return joined([body, wrap]);

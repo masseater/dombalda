@@ -1,8 +1,6 @@
 import type { Stamps, Taste, Usual } from "#/menus/index.ts";
 import { AKA, HEROES, TEMPERS } from "#/rules/index.ts";
 
-const TOKEN = "dombalda.token";
-
 interface Kept {
   taste: Partial<Taste>;
   usual: Partial<Usual>;
@@ -10,15 +8,15 @@ interface Kept {
   name: string;
 }
 
-function drawer(name: "localStorage" | "sessionStorage"): Storage | undefined {
+function drawer(): Storage | undefined {
   try {
-    return window[name];
+    return localStorage;
   } catch {
     return undefined;
   }
 }
 
-const kept = drawer("localStorage");
+const kept = drawer();
 
 function left<K extends keyof Kept>(key: K): Kept[K] | undefined {
   try {
@@ -64,11 +62,4 @@ export function stampsLeft(): Stamps {
 
 export function nameLeft(): string {
   return left("name") ?? "";
-}
-
-export function tokenLeft(): string {
-  const session = drawer("sessionStorage");
-  const token = session?.getItem(TOKEN) ?? crypto.randomUUID();
-  session?.setItem(TOKEN, token);
-  return token;
 }

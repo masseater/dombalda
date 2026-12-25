@@ -1,5 +1,5 @@
 import { kitOf } from "#/heroes/index.ts";
-import { clamp, gap } from "#/math.ts";
+import { atan2, clamp, cos, gap, sin } from "#/math.ts";
 import {
   AKA,
   doneOf,
@@ -167,7 +167,7 @@ function wound(
     heavy,
     x: hero.x,
     z: hero.z,
-    face: by ? Math.atan2(hero.z - by.z, hero.x - by.x) : 0,
+    face: by ? atan2(hero.z - by.z, hero.x - by.x) : 0,
   });
   if (hero.hp <= 0) {
     let killer = by;
@@ -243,7 +243,7 @@ export function hurtPost(
       heavy: false,
       x: post.x,
       z: post.z,
-      face: Math.atan2(post.z - by.z, post.x - by.x),
+      face: atan2(post.z - by.z, post.x - by.x),
     });
   if (post.hp > 0) return;
   if (post.post === "naruto") {
@@ -310,8 +310,8 @@ export function afflict(
     hero.rush = Math.max(1, ticks(secs));
     hero.hopSpan = 0;
     hero.lift = 0;
-    hero.rushX = (Math.cos(face) * blow.push.far) / secs;
-    hero.rushZ = (Math.sin(face) * blow.push.far) / secs;
+    hero.rushX = (cos(face) * blow.push.far) / secs;
+    hero.rushZ = (sin(face) * blow.push.far) / secs;
   }
 }
 
