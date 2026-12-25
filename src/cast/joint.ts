@@ -17,22 +17,27 @@ import { DataTexture, FloatType, Matrix4, Mesh, RGBAFormat, Sphere, Vector3 } fr
 import type { Bone, BufferGeometry, Material, Node, NodeMaterial } from "three/webgpu";
 import { f3, f4 } from "#/render/index.ts";
 import type { F1, F3, F4 } from "#/render/index.ts";
+import type { Depot } from "./depot.ts";
 
 const ROWS = 3;
 const BLANK = new DataTexture(new Float32Array(ROWS * 4), ROWS, 1, RGBAFormat, FloatType);
 const into = new Matrix4();
-const m = new Matrix4();
 
 export class Joints {
   readonly bones: readonly Bone[];
   readonly rest: readonly Matrix4[];
   readonly sheet: DataTexture;
+  whole = 1;
+  readonly #depot: () => Depot;
+  readonly #skins: Matrix4[];
   readonly #rows: Float32Array;
   #frame = -1;
 
-  constructor(bones: readonly Bone[], rest: readonly Matrix4[]) {
+  constructor(bones: readonly Bone[], rest: readonly Matrix4[], depot: () => Depot) {
     this.bones = bones;
     this.rest = rest;
+    this.#depot = depot;
+    this.#skins = bones.map(() => new Matrix4());
     this.#rows = new Float32Array(bones.length * ROWS * 4);
     this.sheet = new DataTexture(this.#rows, bones.length * ROWS, 1, RGBAFormat, FloatType);
   }
@@ -41,10 +46,13 @@ export class Joints {
     if (frame === this.#frame) return;
     this.#frame = frame;
     into.copy(root).invert();
-    this.bones.forEach((bone, i) => {
-      const e = m.multiplyMatrices(into, bone.matrixWorld).multiply(this.rest[i]!).elements;
+    this.#skins.forEach((skin, i) => {
+      skin.multiplyMatrices(into, this.bones[i]!.matrixWorld).multiply(this.rest[i]!);
+    });
+    if (this.whole < 1) this.#depot().scatter(this.#skins, this.whole);
+    this.#skins.forEach(({ elements }, i) => {
       for (let r = 0; r < ROWS; r++)
-        for (let c = 0; c < 4; c++) this.#rows[(i * ROWS + r) * 4 + c] = e[c * 4 + r]!;
+        for (let c = 0; c < 4; c++) this.#rows[(i * ROWS + r) * 4 + c] = elements[c * 4 + r]!;
     });
     this.sheet.needsUpdate = true;
   }

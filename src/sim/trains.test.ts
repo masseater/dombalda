@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { idle, KEY, LOTS, RAIL, TICKS, TRAIN_RULE } from "#/rules/index.ts";
+import { FLOW_RULE, idle, KEY, LOTS, RAIL, TICKS, TRAIN_RULE } from "#/rules/index.ts";
 import type { Cue, Intent } from "#/rules/index.ts";
 import { Bout } from "./step.ts";
 
@@ -13,7 +13,7 @@ class Line {
   readonly cues: Cue[] = [];
 
   constructor() {
-    this.pass(3);
+    this.pass(FLOW_RULE.ready);
     this.world.flow.clock = TRAIN_RULE.every - TRAIN_RULE.bell;
   }
 

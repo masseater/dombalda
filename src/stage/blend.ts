@@ -7,7 +7,10 @@ const BEYOND = 3;
 export interface Seen extends HeroState {
   vx: number;
   vz: number;
+  whole: number;
 }
+
+export type Led = Omit<Seen, "whole">;
 
 export function blended(was: HeroState, now: HeroState, share: number, span = 1): Seen {
   const s = clamp(share, 0, 1);
@@ -25,9 +28,10 @@ export function blended(was: HeroState, now: HeroState, share: number, span = 1)
     since: (same ? mix(was.since, now.since, s) : now.since - 1 + s) * TICK,
     vx: (now.x - from.x) / (TICK * span),
     vz: (now.z - from.z) / (TICK * span),
+    whole: 1,
   };
 }
 
-export function led(me: Seen): Seen {
-  return { ...me, since: me.since * TICK };
+export function led(me: Led): Seen {
+  return { ...me, since: me.since * TICK, whole: 1 };
 }
