@@ -844,7 +844,7 @@
   display: grid;
   align-items: end;
   justify-items: center;
-  padding: calc(40 * var(--u));
+  padding: calc(16 * var(--u)) calc(16 * var(--u)) 17vh;
 }
 
 .notice {
@@ -860,6 +860,10 @@
 @media (max-aspect-ratio: 9/10) {
   .room {
     --u: clamp(0.86px, min(100vw / 390, 100dvh / 700), 1.6px);
+  }
+
+  .closed {
+    padding-bottom: 20vh;
   }
 
   .machine {
@@ -974,6 +978,16 @@
 
   .vend-enter {
     min-width: calc(62 * var(--u));
+  }
+
+  .closed {
+    align-items: center;
+    justify-items: end;
+    padding: calc(16 * var(--u));
+  }
+
+  .notice {
+    width: calc(50vw - 56 * var(--u));
   }
 
   .gather .machine {

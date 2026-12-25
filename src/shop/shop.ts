@@ -59,10 +59,6 @@ function companyOf(card: RoomCard | undefined): number {
   return card?.seats.filter((seat) => seat.human).length ?? 0;
 }
 
-function drawable(): boolean {
-  return "gpu" in navigator || document.createElement("canvas").getContext("webgl2") !== null;
-}
-
 export class Shop {
   readonly #root: HTMLElement;
   readonly #canvas = document.createElement("canvas");
@@ -123,14 +119,17 @@ export class Shop {
   }
 
   async open(): Promise<void> {
-    if (!drawable()) {
-      this.#shut("この端末では鍋を描けない。新しい Chrome か Safari で開く");
-      return;
-    }
     const code = location.hash.slice(1).toUpperCase();
     const kept = resume(code);
-    await this.#stage.open();
+    try {
+      await this.#stage.open();
+    } catch (error) {
+      kept?.leave();
+      this.#shut("この端末では鍋を描けない。新しい Chrome か Safari で開く");
+      throw error;
+    }
     this.#stage.renderer.onDeviceLost = () => {
+      void this.#stage.renderer.setAnimationLoop(null);
       this.#shut("画面を描けなくなった", {
         name: "店を開け直す",
         go: () => {
@@ -153,7 +152,6 @@ export class Shop {
   #shut(text: string, press?: { name: string; go: () => void }): void {
     this.#errand++;
     void this.#noren.drop();
-    void this.#stage.renderer.setAnimationLoop(null);
     this.#clear();
     this.#push(new Closed(text, press));
   }

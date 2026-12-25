@@ -11,6 +11,7 @@ const HIGH = 1350;
 const SKY = 760;
 const TOOTH = 30;
 const EDGE = 60;
+const HANDOVER = 60_000;
 const ADDRESS = "masseater.github.io/dombalda";
 
 type Pen = CanvasRenderingContext2D;
@@ -126,5 +127,7 @@ export async function hand(file: File): Promise<void> {
   link.href = URL.createObjectURL(file);
   link.download = file.name;
   link.click();
-  URL.revokeObjectURL(link.href);
+  window.setTimeout(() => {
+    URL.revokeObjectURL(link.href);
+  }, HANDOVER);
 }
