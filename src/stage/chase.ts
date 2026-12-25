@@ -67,6 +67,7 @@ const CROWDED = { better: 0.3, patience: 0.5, highest: 0.85 } as const;
 const LOWEST = 0.22;
 const PLAIN = 27;
 const GROWS = 0.55;
+const FLIGHT = { eye: 0.3, aim: 0.8, back: 0.55 } as const;
 
 const blend = (a: Framing, b: Framing, share: number): Framing => ({
   back: a.back + (b.back - a.back) * share,
@@ -141,18 +142,21 @@ export class Chase {
     this.#over += (Math.min(1, shut) - this.#over) * ease(shut > this.#over ? 3 : 1.2);
     const [dx, dz] = [Math.cos(this.#turn), Math.sin(this.#turn)];
     const look = blend(lens.roam, blend(lens.fight, lens.hand, this.#own), this.#fight);
-    const lift = subject.y * 0.55;
+    const lift = subject.y / h;
     const place = (along: number, side: number, up: number, into: Vector3) =>
       into.set(
         subject.x + (dx * along - dz * side) * h,
-        up * h + lift,
+        up * h,
         subject.z + (dz * along + dx * side) * h,
       );
     const apart = Math.hypot(this.#prey.x - subject.x, this.#prey.z - subject.z);
-    const back = look.back + this.#fight * clamp((apart - 20) / h, 0, 2.4) * 0.3;
+    const back =
+      look.back + this.#fight * clamp((apart - 20) / h, 0, 2.4) * 0.3 + lift * FLIGHT.back;
     this.#lean += ((prey ? -this.#hand : 1) - this.#lean) * ease(2.4);
-    const eyeUp = Math.max(LOWEST, look.up + this.#over * CROWDED.highest + this.#tilt * 1.7);
-    const aimUp = look.aimUp - this.#tilt * 1.2;
+    const eyeUp =
+      Math.max(LOWEST, look.up + this.#over * CROWDED.highest + this.#tilt * 1.7) +
+      lift * FLIGHT.eye;
+    const aimUp = look.aimUp - this.#tilt * 1.2 + lift * FLIGHT.aim;
     const eye = place(-back, look.side * this.#lean, eyeUp, new Vector3());
     const aim = place(look.ahead, look.aimSide * this.#lean, aimUp, new Vector3());
     const heed = lens.heed * this.#fight * (1 - this.#own);

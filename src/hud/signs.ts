@@ -29,6 +29,7 @@ export class Signs {
   readonly buttons = new Map<Slot, HTMLElement>();
   readonly #posts = new Map<Shown, Post>();
   #hero = "";
+  #ripe = false;
 
   constructor(keys: Keys = DESK_KEYS) {
     for (const slot of SLOTS) {
@@ -47,6 +48,10 @@ export class Signs {
     this.root.append(attack);
   }
 
+  get ripe(): boolean {
+    return this.#ripe;
+  }
+
   show(me: HeroState & OwnState): void {
     for (const [slot, { root, face, left, name }] of this.#posts) {
       const move = actionOf(me.hero, slot, 0);
@@ -57,6 +62,7 @@ export class Signs {
       const cool = me[COOLS[slot]];
       const short = slot === "ult" ? me.cap * MASS.ult - me.mass : 0;
       const ready = cool === 0 && short <= 0;
+      if (slot === "ult") this.#ripe = ready && me.out === 0;
       mark(root, "ready", ready);
       mark(root, "used", me.act === slot);
       mark(root, "cooling", cool > 0);

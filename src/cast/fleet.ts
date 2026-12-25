@@ -121,7 +121,7 @@ export class Fleet {
       f4((sheet as unknown as { load(at: unknown): F4 }).load(ivec2(at as never, row)));
     const [dye, state] = [0, 1].map((at) => f4(cell(at).toVarying())) as [F4, F4];
     const { friend, foe } = livery;
-    const sided = (key: keyof Livery): F3 =>
+    const sided = (key: "first" | "second" | "lamp"): F3 =>
       f3(mix(tinted(friend[key]), tinted(foe[key]), state.z));
     const { material } = coat(decals, wear, friend, {
       first: dyed ? f3(dye.xyz) : sided("first"),

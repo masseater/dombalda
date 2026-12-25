@@ -26,7 +26,7 @@ import {
 import { Color, MeshStandardNodeMaterial, Vector3 } from "three/webgpu";
 import type { Node, Texture } from "three/webgpu";
 import { f1, f2, f3, f4, grainTexture, lamps } from "#/render/index.ts";
-import type { F1, F2, F3, F4 } from "#/render/index.ts";
+import type { F1, F2, F3, F4, Team } from "#/render/index.ts";
 
 export interface Dyes {
   first?: F3;
@@ -43,6 +43,10 @@ export interface Livery {
   first: number;
   second: number;
   lamp: number;
+}
+
+export interface TeamLivery extends Livery {
+  team: Team;
 }
 
 export interface Coat {
@@ -207,6 +211,6 @@ export function coat(decals: Texture, wear: number, livery: Livery, dyes: Dyes =
 }
 
 export const LIVERY = {
-  friend: { first: 0x2f6f96, second: 0xdfe6e8, lamp: 0x35f0c0 },
-  foe: { first: 0xa83a26, second: 0xe6ddd2, lamp: 0xff2a1a },
-} as const satisfies Record<string, Livery>;
+  friend: { first: 0x2f6f96, second: 0xdfe6e8, lamp: 0x35f0c0, team: "friend" },
+  foe: { first: 0xa83a26, second: 0xe6ddd2, lamp: 0xff2a1a, team: "foe" },
+} as const satisfies Record<string, TeamLivery>;

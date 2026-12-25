@@ -65,7 +65,7 @@ const night: HourLook = {
   zenith: 0x0a121c,
   mid: 0x233038,
   haze: 0x6a5e50,
-  ground: 0x3a3733,
+  ground: 0x9a7549,
   sun: 0xc6d3e2,
   sunPower: 1.5,
   sunDir: [-0.45, 0.6, 0.5],

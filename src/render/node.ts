@@ -8,6 +8,8 @@ export type F4 = Node<"vec4">;
 
 export const either = (c: unknown, a: unknown, b: unknown): F1 =>
   select(c as Node<"bool">, a as F1, b as F1) as unknown as F1;
+export const either2 = (c: unknown, a: unknown, b: unknown): F2 =>
+  select(c as Node<"bool">, a as F2, b as F2) as unknown as F2;
 export const either3 = (c: unknown, a: unknown, b: unknown): F3 =>
   select(c as Node<"bool">, a as F3, b as F3) as unknown as F3;
 export const power = (a: unknown, n: number): F1 => pow(a as F1, n) as unknown as F1;

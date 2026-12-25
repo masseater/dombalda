@@ -44,6 +44,7 @@ import {
 import { Bloom } from "./bloom.ts";
 import { f1, f3, type F2, type F3 } from "./node.ts";
 import { crisp, luma, smooth } from "./smooth.ts";
+import { standing } from "./stand.ts";
 
 const GLARE = 6;
 const BRIGHT = 1.9;
@@ -80,23 +81,26 @@ export function createPipeline(
   const scenePass = pass(scene, camera, { samples: 0 });
   const held: { dispose(): void }[] = [scenePass];
   const useAo = quality !== "low";
-  if (useAo) {
-    const targets = mrt({ output, normal: vec4(packNormalToRGB(normalView), 1) });
-    (targets as unknown as { setBlendMode(n: string, b: unknown): void }).setBlendMode(
-      "normal",
-      new BlendMode(MaterialBlending),
-    );
-    scenePass.setMRT(targets);
-    const t = scenePass.getTexture("normal");
+  const plain = { output, mark: vec4(0) };
+  const targets = mrt(
+    useAo ? { ...plain, normal: vec4(packNormalToRGB(normalView), 1) } : plain,
+  ) as unknown as Node & { setBlendMode(n: string, b: unknown): void };
+  const small = (name: string): TextureNode => {
+    targets.setBlendMode(name, new BlendMode(MaterialBlending));
+    const t = scenePass.getTexture(name);
     t.type = UnsignedByteType;
     t.minFilter = t.magFilter = NearestFilter;
-  }
+    return scenePass.getTextureNode(name);
+  };
+  scenePass.setMRT(targets as never);
+  const marks = small("mark");
   const color = scenePass.getTextureNode("output");
+  const depth = scenePass.getTextureNode("depth");
   let lit: Node<"vec3"> = color.rgb as unknown as Node<"vec3">;
   if (useAo) {
-    const facing = scenePass.getTextureNode("normal");
+    const facing = small("normal");
     const gtao = ao(
-      scenePass.getTextureNode("depth"),
+      depth,
       sample((at: Node<"vec2">) =>
         unpackRGBToNormal(facing.sample(at).rgb),
       ) as unknown as Node<"vec3">,
@@ -112,6 +116,8 @@ export function createPipeline(
     const shade = mix(float(1), gtao.getTextureNode().r, facing.a);
     lit = lit.mul(mix(vec3(0.36, 0.35, 0.37), vec3(1, 1, 1), shade)) as unknown as Node<"vec3">;
   }
+  const stands = standing(marks, depth, camera);
+  lit = stands.over(f3(lit));
   const modern = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
   const blaze = (at: F2): F3 => {
     const read = (name: string): Node<"vec4"> =>
@@ -178,6 +184,7 @@ export function createPipeline(
   held.push(glow);
   const lay = ({ rough, even, near, far }: Show): RenderPipeline => {
     renderer.getDrawingBufferSize(size);
+    stands.size(size.x, size.y);
     rough.draw();
     if (!lost.value) return near;
     even.draw();

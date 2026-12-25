@@ -1,6 +1,7 @@
 import { Bone, Quaternion, Vector3 } from "three/webgpu";
+import { marked } from "#/render/index.ts";
 import { coat } from "./coat.ts";
-import type { Coat, Livery } from "./coat.ts";
+import type { Coat, TeamLivery } from "./coat.ts";
 import { joint, Jointed, Joints } from "./joint.ts";
 import type { Model } from "./model.ts";
 
@@ -26,10 +27,11 @@ export class Rig {
   readonly #caster: Jointed;
   readonly #hop = new Vector3();
 
-  constructor(model: Model, livery: Livery) {
+  constructor(model: Model, livery: TeamLivery) {
     const { head, levels, decals, wide } = model;
     this.#model = model;
     this.coat = coat(decals, head.wear, livery, { backlit: true, lit: head.lit ?? false });
+    this.coat.material.mrtNode = marked(livery.team);
     this.#home = head.joints.map(({ at, parent }) => {
       const from = parent < 0 ? [0, 0, 0] : head.joints[parent]!.at;
       return new Vector3(at[0] - from[0]!, at[1] - from[1]!, at[2] - from[2]!);

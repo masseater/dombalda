@@ -6,6 +6,7 @@ import { bodyOf, make, mark, write } from "#/signs/index.ts";
 const LASTS = 3.4;
 const FEED = 6;
 const MOST = 4;
+const REPEATS = 10;
 
 interface Line {
   root: HTMLElement;
@@ -23,11 +24,22 @@ export class Board {
   readonly feed = make("div", "feed");
   readonly #lines: Line[] = [];
   #left = 0;
+  #ripe = false;
+  #hushed = 0;
 
   #say(text: string, kind: "good" | "bad" | "plain"): void {
     write(this.root, text);
     this.root.dataset["kind"] = kind;
     this.#left = LASTS;
+  }
+
+  ripen(ripe: boolean, secs: number): void {
+    this.#hushed -= secs;
+    if (ripe && !this.#ripe && this.#hushed <= 0) {
+      this.#say("大技が撃てる", "good");
+      this.#hushed = REPEATS;
+    }
+    this.#ripe = ripe;
   }
 
   hear(cues: readonly Cue[], { heroes, posts }: Snapshot, you: number): void {
@@ -39,9 +51,8 @@ export class Board {
         const ours = post.side === own;
         const what = post.post === "tower" ? "塔" : "鉄塔";
         this.#say(ours ? `味方の${what}が倒された` : `敵の${what}を倒した`, ours ? "bad" : "good");
-      } else if (cue.kind === "brink" && cue.to === you && cue.on)
-        this.#say("大技が撃てる", "good");
-      else if (cue.kind === "phase" && cue.phase === "night") this.#say("夜。塔がもろい", "plain");
+      } else if (cue.kind === "phase" && cue.phase === "night")
+        this.#say("夜。塔がもろい", "plain");
     }
   }
 
