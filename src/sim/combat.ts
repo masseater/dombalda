@@ -32,6 +32,10 @@ export function mightOf(hero: Hero): number {
   return powerOf(hero.level) * DONENESS.might[doneOf(hero.done)];
 }
 
+function rise(hero: Hero, amount: number): void {
+  hero.price += Math.round(amount * (kitOf(hero.hero).worth ?? 1));
+}
+
 function earn(world: World, hero: Hero, amount: number): void {
   if (hero.level >= LEVELS.most) return;
   const lead = Math.max(...world.heroes.map((each) => each.level)) - hero.level;
@@ -42,7 +46,7 @@ function earn(world: World, hero: Hero, amount: number): void {
     const more = kitOf(hero.hero).body.hpUp;
     hero.hpMax += more;
     if (alive(hero)) hero.hp += more;
-    hero.price += PRICE.level;
+    rise(hero, PRICE.level);
     cue(world, { kind: "level", ago: 0, to: hero.id, level: hero.level });
   }
   hero.xp = hero.level >= LEVELS.most ? 1 : points / xpTo(hero.level);
@@ -85,7 +89,7 @@ export function felled(world: World, hero: Hero, by: Hero | undefined, act: Act)
   if (by) {
     by.kills += 1;
     by.streak += 1;
-    by.price += PRICE.kill;
+    rise(by, PRICE.kill);
     earn(world, by, LEVELS.hero + Math.max(0, price - by.price * 0.5) * LEVELS.heroPrice * 2);
   }
   let aid = 0;
@@ -94,7 +98,7 @@ export function felled(world: World, hero: Hero, by: Hero | undefined, act: Act)
     if (!helper || helper === by || tick < since) continue;
     aid |= 1 << id;
     helper.assists += 1;
-    helper.price += PRICE.assist;
+    rise(helper, PRICE.assist);
     earn(world, helper, LEVELS.hero * 0.6);
   }
   hero.wrongs.clear();
@@ -257,8 +261,7 @@ export function hurtPost(
     for (const hero of world.heroes)
       if (hero.side === side) {
         earn(world, hero, LEVELS.bag);
-        if (hero === by || gap(hero.x, hero.z, post.x, post.z) < LEVELS.near)
-          hero.price += PRICE.bag;
+        if (hero === by || gap(hero.x, hero.z, post.x, post.z) < LEVELS.near) rise(hero, PRICE.bag);
       }
     for (const other of world.posts)
       if (other.side === post.side && other.post === "core") other.shut = false;
@@ -295,7 +298,7 @@ export function afflict(
   }
   if (blow.tag && by) {
     const moved = Math.round(by.price * blow.tag);
-    by.price -= moved;
+    by.price = Math.max(priceOf(kitOf(by.hero)), by.price - moved);
     hero.price += moved;
   }
   if (blow.root) hero.rooted = Math.max(hero.rooted, ticks(blow.root));

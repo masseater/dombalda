@@ -158,6 +158,11 @@ export function stepBody(body: Body, intent: Intent, ground: Ground, verbs: Body
   move(body, intent, ground);
 }
 
+function steers(body: Body): boolean {
+  if (body.act === "none") return true;
+  return body.act === "ult" || actionOf(body.hero, body.act, body.step).during !== undefined;
+}
+
 function move(body: Body, intent: Intent, ground: Ground): void {
   if (body.rush > 0) {
     body.rush -= 1;
@@ -186,7 +191,7 @@ function move(body: Body, intent: Intent, ground: Ground): void {
     body.z += body.vz * TICK;
     if (body.act === "none" && size > 0.05 && !stuck)
       body.face = turnToward(body.face, atan2(intent.moveZ, intent.moveX), 14 * TICK);
-    else if (body.act === "ult" && body.fired && size > 0.05)
+    else if (body.fired && size > 0.05 && steers(body))
       body.face = turnToward(body.face, atan2(intent.moveZ, intent.moveX), 6 * TICK);
   }
   if (body.hopSpan === 0) settleOut(ground, body, HERO_BODY.radius);

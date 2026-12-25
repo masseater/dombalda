@@ -135,6 +135,7 @@ export const MOB_BODY = {
 
 export const AKU_RULE = {
   leash: 12,
+  hush: 30,
   mend: 0.06,
   slam: { size: 3.4, arm: 0.85 },
 } as const;
@@ -174,6 +175,7 @@ export const HASHI_RULE = {
   lift: 1.4,
   size: 3.3,
   out: 9,
+  hush: 25,
   bag: 600,
 } as const;
 

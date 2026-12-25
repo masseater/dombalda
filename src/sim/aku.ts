@@ -64,6 +64,13 @@ function rage(world: World, beast: Mob): void {
   slam(world, beast, prey);
 }
 
+function nextRise(world: World): number {
+  const { akuEvery, akuShime, shime } = world.arena.times;
+  if (world.flow.phase === "shime") return world.tick + ticks(akuShime);
+  const left = shime - world.flow.clock;
+  return world.tick + ticks(akuEvery > left - AKU_RULE.hush ? left + 1 : akuEvery);
+}
+
 export function stepAku(world: World): void {
   const flow = world.flow;
   const { x, z } = world.arena.aku;
@@ -79,8 +86,7 @@ export function stepAku(world: World): void {
     rage(world, beast);
     return;
   }
-  const { akuEvery, akuShime } = world.arena.times;
-  world.nextAku = world.tick + ticks(flow.phase === "shime" ? akuShime : akuEvery);
+  world.nextAku = nextRise(world);
   reward(world, beast.last, x, z, LEVELS.aku);
   cue(world, { kind: "aku", ago: 0, risen: false, side: beast.last, x, z });
   pourFor(world, beast.last);

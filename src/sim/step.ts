@@ -1,4 +1,4 @@
-import { FLOW_RULE, SOUP, TICK, ticks } from "#/rules/index.ts";
+import { FLOW_RULE, HASHI_RULE, SOUP, TICK, ticks } from "#/rules/index.ts";
 import type { Intent, Phase } from "#/rules/index.ts";
 import type { BodyVerbs } from "./body.ts";
 import { paintHeroes, stepHeroes } from "./heroes.ts";
@@ -38,7 +38,11 @@ function judge(world: World): void {
   if (flow.phase === "over") return;
   if (flow.phase === "boil" && flow.clock >= world.arena.times.shime) {
     world.nextAku = Math.min(world.nextAku, world.tick);
-    for (const hero of world.heroes) if (!hero.grabbed) hero.outLeft = Math.min(hero.outLeft, 1);
+    world.nextHashi = Math.max(world.nextHashi, world.tick + ticks(HASHI_RULE.hush));
+    for (const hero of world.heroes)
+      if (hero.outLeft === 0) hero.hp = hero.hpMax;
+      else if (!hero.grabbed) hero.outLeft = 1;
+    for (const post of world.posts) post.shut = false;
     enter(world, "shime");
   }
   if (flow.winner === "none" && flow.clock >= world.arena.times.end) {
