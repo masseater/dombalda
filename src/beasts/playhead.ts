@@ -1,3 +1,4 @@
+import { actionOf } from "#/heroes/index.ts";
 import { MARK } from "#/rules/index.ts";
 import type { Stance } from "./stance.ts";
 
@@ -15,6 +16,10 @@ export type Scene =
   | "calm"
   | "dead";
 
+export type Beats = Partial<
+  Record<Scene, readonly [windup: number, hold: number, recover: number]>
+>;
+
 function sceneOf({ act, step, marks, fallen, out }: Stance): Scene {
   if (out > 0 || fallen > 0) return "dead";
   for (const mark of LOOSE) if (marks & MARK[mark]) return mark;
@@ -25,7 +30,12 @@ function sceneOf({ act, step, marks, fallen, out }: Stance): Scene {
 export class Playhead {
   scene: Scene = "calm";
   at = 0;
+  readonly #beats: Beats;
   #was = -1;
+
+  constructor(beats: Beats = {}) {
+    this.#beats = beats;
+  }
 
   play(stance: Stance, secs: number): void {
     const scene = sceneOf(stance);
@@ -35,7 +45,20 @@ export class Playhead {
     if (scene === "dead") this.at = stance.fallen;
     else if (scene === "calm" || LOOSE.some((each) => each === scene))
       this.at = cut ? 0 : this.at + secs;
-    else this.at = stance.since;
+    else this.at = this.#paced(stance);
+  }
+
+  #paced({ hero, act, step, since }: Stance): number {
+    const drawn = this.#beats[this.scene];
+    if (!drawn || act === "none") return since;
+    const { windup, hold = 0, recover } = actionOf(hero, act, step);
+    let [left, at] = [since, 0];
+    [windup, hold, recover].forEach((long, n) => {
+      const spent = Math.min(left, long);
+      if (long > 0) at += (spent / long) * drawn[n]!;
+      left -= spent;
+    });
+    return at + left;
   }
 
   stop(): void {

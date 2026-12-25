@@ -29,10 +29,10 @@ export const WRECK: readonly (readonly [yaw: number, high: number, roll: number]
 const LONGS = [9.8, 9.8, 9.4, 8.4, 7.2, 6.2] as const;
 
 const LASHED = {
-  tip: score("0:-3.14 0.1:-3.2:out 0.3:-0.1:in 0.42:0.6:out 0.66:-1.1"),
-  wrap: score("0:2.2 0.12:3.2 0.24:3.3 0.32:2.2:in 0.46:1.8 0.66:2.4"),
-  far: score("0:18 0.24:17 0.32:25:in 0.46:22 0.66:20"),
-  high: score("0:0 0.14:3 0.3:9 0.44:3 0.6:0"),
+  tip: score("0:-3.14 0.16:-3.5:out 0.28:-3.45 0.46:-0.1:in 0.58:0.6:out 0.95:-1.1"),
+  wrap: score("0:2.2 0.16:3.2 0.34:3.3 0.46:2.2:in 0.62:1.8 0.95:2.4"),
+  far: score("0:18 0.34:17 0.46:25:in 0.62:22 0.95:20"),
+  high: score("0:0 0.18:7:out 0.3:10 0.46:9 0.62:3 0.9:0"),
 };
 
 export const laid = (spots: readonly Spot[]): Vector3[] =>

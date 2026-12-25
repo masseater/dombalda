@@ -20,7 +20,7 @@ import type { Haste } from "./kanjo/coil.ts";
 import { Feast } from "./kanjo/feast.ts";
 import { Folds } from "./kanjo/folds.ts";
 import { flown, laid, lashed, looped, RESTING, WRECK, wrecked } from "./kanjo/lines.ts";
-import { CALM, DEEDS, SIDEWAYS } from "./kanjo/moves.ts";
+import { BEATS, CALM, DEEDS, SIDEWAYS } from "./kanjo/moves.ts";
 import type { Deed, Posture } from "./kanjo/moves.ts";
 import { FIRED, Show } from "./kanjo/show.ts";
 import type { Motion, Mover } from "./motion.ts";
@@ -39,7 +39,7 @@ const TIRED = score("0:0 0.86:0 1.25:1 2.5:0.85 3.2:0");
 const DIMMED = score(
   "0:1 0.3:1 0.34:0.15 0.42:0.9 0.5:0.06 0.58:0.5 0.66:0.02 2.2:0.02 2.24:0.7 2.3:0.04 2.5:0.04 2.54:1",
 );
-const LOOP = score("0:-0.5 0.16:-0.9:out 0.5:1.2:in 1.9:12.4:even 2.3:13.6:out");
+const LOOP = score("0:-0.5 0.28:-1:out 0.7:1.2:in 2.25:13.6:even 2.65:14.8:out");
 const HASTE = {
   rest: { quick: 6, lazy: 1.5 },
   wary: { quick: 10, lazy: 2.8 },
@@ -112,7 +112,7 @@ class Kanjo implements Motion {
   readonly #coil = new Coil();
   readonly #folds = new Folds();
   readonly #feast = new Feast();
-  readonly #head = new Playhead();
+  readonly #head = new Playhead(BEATS);
   readonly #ease = new Settle<Posture>(0.045, ["yaw", "roll"]);
   readonly #sway = new Swing(70, 0.42);
   readonly #wag = new Swing(26, 0.3);

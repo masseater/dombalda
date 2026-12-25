@@ -35,9 +35,9 @@ const SWUNG = {
 const SWINGS: Partial<Record<Scene, readonly [keyof typeof SWUNG, number, number]>> = {
   attack0: ["head", 0.1, 0.26],
   attack1: ["head", 0.09, 0.34],
-  attack2: ["tail", 0.1, 0.54],
-  a: ["head", 0.24, 0.96],
-  b: ["head", 0.2, 2],
+  attack2: ["tail", 0.26, 0.64],
+  a: ["head", 0.44, 1.16],
+  b: ["head", 0.4, 2.35],
   eat: ["head", 0.17, 0.3],
 };
 export const FIRED = 0.62;
@@ -181,28 +181,28 @@ export class Show {
 
   #whips(stance: Stance): void {
     const { head } = this.#with;
-    if (head.every(0.04) && head.within(0.1, 0.5)) this.#grinds(stance, 4, 9, 46);
-    if (!head.hits(0.31)) return;
+    if (head.every(0.04) && head.within(0.12, 0.66)) this.#grinds(stance, 4, 9, 46);
+    if (!head.hits(0.46)) return;
     this.stamp(stance, inward(stance, this.#spot(stance, "tail"), new Vector3()), 9);
   }
 
   #rushes(stance: Stance): void {
     const { effects, head } = this.#with;
     const { size, x, z, face } = stance;
-    if (head.within(0.08, 0.26) && head.every(0.03))
+    if (head.within(0.12, 0.46) && head.every(0.03))
       for (const car of [3, 4]) this.#grinds(stance, car, 10, 48);
-    if (head.hits(0.12)) this.stamp(stance, new Vector3(-8, 0, 0), 9);
-    if (head.hits(0.27)) {
+    if (head.hits(0.22)) this.stamp(stance, new Vector3(-8, 0, 0), 9);
+    if (head.hits(0.47)) {
       const { reach, area } = actionOf("kanjo", "a", 0, size);
       effects.peel({ x, z, face, long: reach, wide: area!.wide * 0.8, secs: 0.62 });
     }
-    if (head.within(0.26, 0.96) && head.every(0.025))
-      for (const car of [3, 5]) this.#grinds(stance, car, head.at > 0.85 ? 16 : 9, 58);
+    if (head.within(0.46, 1.16) && head.every(0.025))
+      for (const car of [3, 5]) this.#grinds(stance, car, head.at > 1.05 ? 16 : 9, 58);
   }
 
   #circles(stance: Stance): void {
     const { effects, head } = this.#with;
-    if (!head.within(0.2, 2)) return;
+    if (!head.within(0.4, 2.35)) return;
     if (head.every(0.05)) for (const car of [3, 5, 7]) this.#grinds(stance, car, 8, 52);
     if (!head.every(0.09)) return;
     const { x, z } = this.#spot(stance, "jaw");
