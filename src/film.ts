@@ -112,7 +112,7 @@ class Film {
 
   async rehearse(): Promise<number> {
     const from = stopwatch();
-    await this.stage.rehearse();
+    await this.stage.rehearse(this.#match.now.heroes);
     return stopwatch() - from;
   }
 

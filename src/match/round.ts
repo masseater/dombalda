@@ -54,7 +54,7 @@ export class Round {
     const { side } = card.seats[card.you]!;
     const stage = await Stage.open(canvas, size, side, quality);
     const round = new Round(app, stage, host, card);
-    await Promise.all([stage.rehearse(), document.fonts.ready]);
+    await Promise.all([stage.rehearse(card.seats), document.fonts.ready]);
     return round;
   }
 

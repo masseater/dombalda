@@ -11,6 +11,8 @@ import type { Seen } from "./blend.ts";
 const NEARBY = 150;
 const CATCH_UP = 0.14;
 
+export type Role = Pick<HeroState, "id" | "hero" | "side">;
+
 interface Frozen {
   seen: Seen;
   left: number;
@@ -23,6 +25,7 @@ export const wideOf = ({ hero, mass }: HeroState): number => kitOf(hero).body.wi
 export class Crowd {
   readonly object = new Group();
   readonly #beasts = new Map<number, Beast>();
+  readonly #roles = new Map<number, Role>();
   readonly #fallen = new Map<number, { secs: number; size: number }>();
   readonly #sizes = new Map<number, number>();
   readonly #frozen = new Map<number, Frozen>();
@@ -35,18 +38,26 @@ export class Crowd {
     this.#own = own;
   }
 
+  cast(roles: readonly Role[]): void {
+    for (const { id, hero, side } of roles) {
+      const played = this.#roles.get(id);
+      if (played?.hero === hero && played.side === side) continue;
+      const left = this.#beasts.get(id);
+      left?.object.removeFromParent();
+      left?.dispose();
+      const beast = new Beast(hero, side !== this.#own, this.#effects);
+      this.#beasts.set(id, beast);
+      this.#roles.set(id, { id, hero, side });
+      this.object.add(beast.object);
+    }
+  }
+
   reset(heroes: readonly HeroState[]): void {
-    for (const beast of this.#beasts.values()) beast.dispose();
-    this.#beasts.clear();
+    this.cast(heroes);
+    for (const beast of this.#beasts.values()) beast.reset();
     this.#fallen.clear();
     this.#frozen.clear();
     this.#last.clear();
-    this.object.clear();
-    for (const { id, hero, side } of heroes) {
-      const beast = new Beast(hero, side !== this.#own, this.#effects);
-      this.#beasts.set(id, beast);
-      this.object.add(beast.object);
-    }
   }
 
   felled(id: number): void {

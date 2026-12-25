@@ -14,6 +14,7 @@ import { blended, led } from "./blend.ts";
 import type { Seen } from "./blend.ts";
 import { Chase } from "./chase.ts";
 import { Crowd, tallOf, wideOf } from "./crowd.ts";
+import type { Role } from "./crowd.ts";
 import { Litter, Piles } from "./litter.ts";
 import { Marks } from "./marks.ts";
 import { Reacts } from "./reacts.ts";
@@ -190,7 +191,8 @@ export class Stage {
     return { x: ((at.x + 1) / 2) * width, y: y * height, far };
   }
 
-  async rehearse(): Promise<void> {
+  async rehearse(roles: readonly Role[]): Promise<void> {
+    this.#players.crowd.cast(roles);
     await rehearse(this.renderer, this.scene, this.#view);
   }
 
