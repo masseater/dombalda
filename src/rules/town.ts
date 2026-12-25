@@ -153,9 +153,9 @@ function viaduct(): Draft[] {
 function weighed(draft: Draft, id: number): Lot {
   const bulk = draft.w * draft.d * draft.h;
   const mass = Math.round(
-    draft.kind === "rail" ? 26 : draft.kind === "gas" ? 60 : Math.sqrt(bulk) * 1.05,
+    draft.kind === "rail" ? 40 : draft.kind === "gas" ? 90 : Math.sqrt(bulk) * 2.3,
   );
-  const hp = Math.round(draft.kind === "gas" ? 90 : draft.kind === "rail" ? 30 : mass * 1.7);
+  const hp = Math.round(draft.kind === "gas" ? 90 : draft.kind === "rail" ? 30 : mass * 1.1);
   return { id, ...draft, mass, hp };
 }
 

@@ -1,4 +1,4 @@
-export { DAY, HOMES, POSTS_AT } from "./arena.ts";
+export { DAY, hourAt, HOMES, POSTS_AT } from "./arena.ts";
 export type { Dot, PostSpot } from "./arena.ts";
 export { CUE } from "./cues.ts";
 export type { Cue } from "./cues.ts";

@@ -122,7 +122,7 @@ export const FUTO: Kit = {
           blow: {
             harm: 260,
             heavy: true,
-            raze: 6,
+            raze: 4,
             fling: { far: 34, secs: 0.7, high: 17 },
           },
         },

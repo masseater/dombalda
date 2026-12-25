@@ -42,6 +42,8 @@ const COOL = {
   leap: "coolLeap",
 } as const;
 
+const BENDS = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4] as const;
+
 const wideOf = (hero: HeroState) => BODY.radius * sizeOf(hero.mass);
 const powerOf = (hero: HeroState) => hero.mass * mightOf(hero.mass);
 const between = (a: { x: number; z: number }, b: { x: number; z: number }) =>
@@ -56,6 +58,10 @@ export class Brain {
   #foe = NOBODY;
   #turn = 0;
   #react = 0;
+  #bold = false;
+  #look = 0;
+  #bend = 0;
+  #best = 0;
 
   constructor(seed: number, temper: TemperId) {
     this.#dice = diceOf(seed);
@@ -77,7 +83,22 @@ export class Brain {
     else if (this.#errand === "scrap") this.#glean(world, self, intent);
     else if (this.#errand === "push") this.#push(world, self, intent);
     else this.#eat(world, self, intent);
+    if (this.#errand !== "eat") this.#round(world, self, intent);
+    this.#unstick(world, self, intent);
     return intent;
+  }
+
+  #unstick(world: Snapshot, self: Self, intent: Intent): void {
+    const going = Math.abs(intent.moveX) + Math.abs(intent.moveZ) > 0.1;
+    const pace = Math.abs(self.vx) + Math.abs(self.vz);
+    if (!going || self.act !== "none" || pace > 14) return;
+    const reach = wideOf(self) + 5;
+    const lot = lotsNear(self.x + intent.moveX * reach, self.z + intent.moveZ * reach, 5).find(
+      ({ id, kind }) => world.town[id] !== 0 && kind !== "gas",
+    );
+    if (!lot) return;
+    const at = nearestIn(lot, self.x, self.z);
+    this.#press(self, "attack", intent, at.x + 0.01, at.z);
   }
 
   #decide(world: Snapshot, self: Self, foes: HeroState[], mates: HeroState[]): void {
@@ -100,8 +121,10 @@ export class Brain {
       if (this.#errand !== "eat") return;
     }
     const heap = world.scraps.some((scrap) => scrap.scrap !== "town" && between(scrap, self) < 60);
-    if (heap && full < 0.95) this.#errand = "scrap";
-    else this.#errand = full < 0.82 ? "eat" : "push";
+    const chance = mates.length > foes.length && full > 0.4;
+    if (heap && full < (chance ? 0.6 : 0.95)) this.#errand = "scrap";
+    else this.#errand = full < 0.78 && !chance ? "eat" : "push";
+    this.#bold = chance || full > 0.85;
   }
 
   #pick(close: { foe: HeroState; far: number }[]): number {
@@ -124,6 +147,40 @@ export class Brain {
     if (gap(x, z, self.x, self.z) < near) return;
     intent.moveX = cos(face);
     intent.moveZ = sin(face);
+  }
+
+  #round(world: Snapshot, self: Self, intent: Intent): void {
+    if (Math.abs(intent.moveX) + Math.abs(intent.moveZ) < 0.1) return;
+    const face = atan2(intent.moveZ, intent.moveX);
+    if (world.tick >= this.#look) {
+      this.#look = world.tick + 5;
+      let least = Infinity;
+      for (const bend of BENDS) {
+        const cost = Math.abs(bend) * 0.9 + Math.abs(bend - this.#bend) * 0.25;
+        const total = cost + this.#thick(world, self, face + bend);
+        if (total >= least) continue;
+        least = total;
+        this.#best = bend;
+      }
+      this.#bend = this.#best;
+    }
+    intent.moveX = cos(face + this.#bend);
+    intent.moveZ = sin(face + this.#bend);
+  }
+
+  #thick(world: Snapshot, self: Self, face: number): number {
+    const wide = wideOf(self);
+    const [c, s] = [cos(face), sin(face)];
+    let cost = 0;
+    for (const far of [0.6, 1.7, 2.8]) {
+      const x = self.x + c * (wide + far * 12);
+      const z = self.z + s * (wide + far * 12);
+      if (Math.abs(x) > EDGE.x || Math.abs(z) > EDGE.z) cost += 2;
+      for (const lot of lotsNear(x, z, wide))
+        if (world.town[lot.id] !== 0 && nearestIn(lot, x, z).far < wide * 0.8)
+          cost += (lot.kind === "gas" ? 3 : lot.kind === "rail" ? 0.1 : lot.hp / 220) / far;
+    }
+    return cost;
   }
 
   #press(self: Self, slot: Slot, intent: Intent, x: number, z: number): boolean {
@@ -246,7 +303,7 @@ export class Brain {
     const escorted = own.some((mob) => between(mob, goal) < POST_BODY[goal.post].reach);
     const reach = POST_BODY[goal.post].radius + wideOf(self);
     const far = between(goal, self);
-    if (!escorted && self.mass < self.cap * 0.9 && far > POST_BODY[goal.post].reach + 10) {
+    if (!escorted && !this.#bold && far > POST_BODY[goal.post].reach + 10) {
       const front = own.sort((a, b) => Math.abs(b.x) - Math.abs(a.x))[0];
       const wait = front ?? { x: self.side === 0 ? -80 : 80, z: 0 };
       this.#go(self, clamp(wait.x, -200, 200), 0, intent, 14);

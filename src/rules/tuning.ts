@@ -1,8 +1,8 @@
-import { clamp, cubeRoot } from "#/math.ts";
+import { clamp } from "#/math.ts";
 
 export const MASS = {
   plain: 1000,
-  first: 620,
+  first: 480,
   cap: 1000,
   capUp: 5.6,
   capMost: 3200,
@@ -10,8 +10,8 @@ export const MASS = {
   ult: 0.75,
   cost: 0.3,
   segments: 10,
-  scraps: 0.55,
-  burst: 0.32,
+  scraps: 0.7,
+  burst: 0.42,
 } as const;
 
 export function capAt(clock: number): number {
@@ -19,7 +19,8 @@ export function capAt(clock: number): number {
 }
 
 export function sizeOf(mass: number): number {
-  return cubeRoot(clamp(mass, 260, 6000) / MASS.plain);
+  const root = Math.sqrt(Math.sqrt(clamp(mass, 260, 6000) / MASS.plain));
+  return root * Math.sqrt(root);
 }
 
 export function mightOf(mass: number): number {
@@ -47,8 +48,9 @@ export const BODY = {
 } as const;
 
 export const CRUSH = {
-  low: 0.42,
-  push: 95,
+  low: 0.34,
+  raze: 0.9,
+  push: 42,
   dragLow: 0.82,
   dragHigh: 0.88,
   smash: 330,
@@ -59,10 +61,10 @@ export const CRUSH = {
 } as const;
 
 export const SCRAP_RULE = {
-  most: 72,
+  most: 96,
   ripe: 0.5,
   near: 9,
-  lasts: 26,
+  lasts: 34,
 } as const;
 
 export const MOB_BODY = {
@@ -73,9 +75,9 @@ export const MOB_BODY = {
 export const WAVES = { first: 5, every: 24, dumps: 3, pumps: 1, gapBetween: 0.75 } as const;
 
 export const POST_BODY = {
-  pylon: { hp: 1500, radius: 7, reach: 62, harm: 34, every: 0.8, high: 64 },
-  tower: { hp: 3200, radius: 17, reach: 66, harm: 52, every: 0.9, high: 210 },
-  hero: 0.55,
+  pylon: { hp: 2000, radius: 7, reach: 62, harm: 34, every: 0.8, high: 64 },
+  tower: { hp: 4600, radius: 17, reach: 66, harm: 52, every: 0.9, high: 210 },
+  hero: [0.6, 0.8, 1],
 } as const;
 
 export const GAS_RULE = { size: 42, harm: 190 } as const;

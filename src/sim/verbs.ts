@@ -65,7 +65,7 @@ export function smite(
       hits += 1;
       hurtPost(world, post, harm, by, by.id, by.act);
     }
-  if (!once) razed(world, area, at, harm * (blow.raze ?? 1.5), by);
+  if (!once) razed(world, area, at, harm * (blow.raze ?? CRUSH.raze), by);
   return hits;
 }
 

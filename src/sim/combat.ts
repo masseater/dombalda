@@ -2,6 +2,7 @@ import { atan2, gap } from "#/math.ts";
 import {
   AKA,
   BODY,
+  hourAt,
   MARK,
   MASS,
   NOBODY,
@@ -183,7 +184,7 @@ export function hurtPost(
   act: Act,
 ): void {
   if (post.hp <= 0 || post.shut || world.flow.winner !== "none") return;
-  const dealt = Math.max(1, Math.round(harm * (by ? POST_BODY.hero : 1)));
+  const dealt = Math.max(1, Math.round(harm * (by ? POST_BODY.hero[hourAt(world.flow.clock)] : 1)));
   post.hp = Math.max(0, post.hp - dealt);
   const face = by ? atan2(post.z - by.z, post.x - by.x) : post.x > 0 ? 0 : Math.PI;
   if (by) {

@@ -121,7 +121,7 @@ export const KANJO: Kit = {
         last: 1.3,
         every: {
           secs: 0.1,
-          blow: { harm: 150, heavy: true, raze: 4, fling: { far: 60, secs: 0.8, high: 14 } },
+          blow: { harm: 150, heavy: true, raze: 3, fling: { far: 60, secs: 0.8, high: 14 } },
         },
       });
     },

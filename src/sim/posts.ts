@@ -1,14 +1,15 @@
 import { atan2, gap } from "#/math.ts";
-import { DAY, NOBODY, POST_BODY, rival, ticks } from "#/rules/index.ts";
+import { hourAt, NOBODY, POST_BODY, rival, ticks } from "#/rules/index.ts";
 import { radiusOf } from "./body.ts";
 import { hurtHero, hurtMob } from "./combat.ts";
 import { nearestMob } from "./mobs.ts";
 import { alive, cue } from "./world.ts";
 import type { World } from "./world.ts";
 
+const SURGE = [1, 1.3, 1.7] as const;
+
 export function stepPosts(world: World): void {
-  const { clock } = world.flow;
-  const surge = clock > DAY.night ? 1.7 : clock > DAY.dusk ? 1.3 : 1;
+  const surge = SURGE[hourAt(world.flow.clock)];
   for (const post of world.posts) {
     post.prey = NOBODY;
     if (post.hp <= 0) continue;

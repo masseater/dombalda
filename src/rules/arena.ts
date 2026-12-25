@@ -34,3 +34,7 @@ export const HOMES: readonly (readonly Dot[])[] = [
 ];
 
 export const DAY = { dusk: 130, night: 270, end: 450 } as const;
+
+export function hourAt(clock: number): 0 | 1 | 2 {
+  return clock >= DAY.night ? 2 : clock >= DAY.dusk ? 1 : 0;
+}
