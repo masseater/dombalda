@@ -9,7 +9,7 @@ export interface Card {
   temper?: TemperId;
 }
 
-export const DRIVES = ["idle", "walk", "hurt", "flung", "fall"] as const;
+export const DRIVES = ["idle", "walk", "hurt", "flung", "fall", "break"] as const;
 export type Drive = (typeof DRIVES)[number];
 
 export interface Trial {
@@ -40,6 +40,15 @@ export function still(world: Snapshot): Snapshot {
 
 const FROM = 15;
 
+function lastBlow({ world }: Bout, x: number, share: number): void {
+  const near = world.posts
+    .filter(({ side }) => side === 1)
+    .toSorted((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]!;
+  for (const post of world.posts)
+    if (post === near) Object.assign(post, { hp: Math.ceil(post.hpMax * share), shut: false });
+    else if (near.post === "tower" && post.side === near.side) post.hp = 0;
+}
+
 function driven(slot: Slot | Drive, tick: number, far: number, step: number): Intent[] {
   const own = { ...idle(tick), aim: 0, reach: far };
   const foe = { ...idle(tick), aim: Math.PI, reach: far };
@@ -49,6 +58,8 @@ function driven(slot: Slot | Drive, tick: number, far: number, step: number): In
     own.moveZ = Math.sin(turn);
   } else if (slot === "hurt" || slot === "fall" || slot === "flung") {
     if (tick >= FROM && tick < FROM + 60) foe.keys = KEY[slot === "flung" ? "b" : "attack"];
+  } else if (slot === "break") {
+    if (step === 0 && tick >= FROM && tick < FROM + 60) own.keys = KEY.attack;
   } else if (slot === "attack") {
     if (tick >= FROM && tick < FROM + 12 + step * 24) own.keys = KEY.attack;
   } else if (slot !== "idle" && tick === FROM) own.keys = KEY[slot];
@@ -90,6 +101,10 @@ export class Match {
     place(0, x, 0);
     place(1, x + far, Math.PI);
     if (slot === "fall") world.heroes[0]!.mass = 60;
+    if (slot === "break") {
+      Object.assign(world.heroes[1]!, { x, z: z + 90 });
+      lastBlow(bout, x, step ? step / 100 : 0.002);
+    }
     return new Match(bout, (_, tick) => driven(slot, tick, far, step));
   }
 

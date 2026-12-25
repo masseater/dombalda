@@ -32,7 +32,7 @@ const { values } = parseArgs({
 });
 
 const SLOTS: readonly Slot[] = ["attack", "a", "b", "ult", "leap"];
-const DRIVES = ["idle", "walk", "hurt", "flung", "fall"] as const;
+const DRIVES = ["idle", "walk", "hurt", "flung", "fall", "break"] as const;
 type Deed = Slot | (typeof DRIVES)[number];
 
 function ticksOf(text: string): number[] {

@@ -1,6 +1,7 @@
 import type { Kit } from "./kit.ts";
 import { Piece } from "./piece.ts";
 import type { V3 } from "./piece.ts";
+import type { Shading } from "./shade.ts";
 
 export interface Joint {
   name: string;
@@ -16,6 +17,7 @@ export class Blueprint {
   readonly stages: string[][] = [];
   readonly body = new Piece();
   wear = 0.5;
+  shading: Partial<Shading> = {};
 
   constructor(id: string, kit: Kit) {
     this.id = id;

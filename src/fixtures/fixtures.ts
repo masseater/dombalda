@@ -1,19 +1,18 @@
 import {
   BoxGeometry,
   Color,
-  CylinderGeometry,
   Group,
   InstancedMesh,
   Matrix4,
-  Mesh,
   MeshStandardNodeMaterial,
   Quaternion,
   Vector3,
 } from "three/webgpu";
 import type { Object3D } from "three/webgpu";
+import { openView } from "#/cast/index.ts";
 import type { Effects } from "#/effects/index.ts";
-import { POST_BODY, POST_IDS, POSTS_AT } from "#/rules/index.ts";
 import type { MobState, PostState, Side } from "#/rules/index.ts";
+import { Grid } from "./grid.ts";
 
 const MOST = 128;
 
@@ -22,12 +21,13 @@ const paint = (color: number) =>
 
 export class Fixtures {
   readonly object: Object3D = new Group();
-  readonly #posts = new Map<number, Mesh>();
+  readonly #grid: Grid;
   readonly #mobs: readonly InstancedMesh[];
   readonly #effects: Effects;
   readonly #own: Side;
 
-  private constructor(effects: Effects, own: Side) {
+  private constructor(grid: Grid, effects: Effects, own: Side) {
+    this.#grid = grid;
     this.#effects = effects;
     this.#own = own;
     this.#mobs = [0x2f6f8c, 0xb0452f].map((color) => {
@@ -37,35 +37,23 @@ export class Fixtures {
       this.object.add(mesh);
       return mesh;
     });
-    POSTS_AT.forEach(({ side, post, x, z }, n) => {
-      const { high, radius } = POST_BODY[post];
-      const mesh = new Mesh(
-        new CylinderGeometry(radius * 0.12, radius, high, 4),
-        paint(side === own ? 0x2f6f8c : 0xb0452f),
-      );
-      mesh.position.set(x, high / 2, z);
-      mesh.castShadow = true;
-      this.#posts.set(POST_IDS + n, mesh);
-      this.object.add(mesh);
-    });
+    this.object.add(...grid.objects);
   }
 
   static async open(effects: Effects, own: Side): Promise<Fixtures> {
-    return await Promise.resolve(new Fixtures(effects, own));
+    return new Fixtures(await Grid.open(effects, own), effects, own);
   }
 
   posts(states: readonly PostState[]): void {
-    for (const post of states) this.#posts.get(post.id)!.visible = post.hp > 0;
+    this.#grid.posts(states);
   }
 
   topple(post: number, face: number): void {
-    const { x, z } = POSTS_AT[post - POST_IDS]!;
-    this.#effects.puff({ x, y: 10, z, size: 40, driftX: Math.cos(face) * 8 });
+    this.#grid.topple(post, face);
   }
 
   top(post: number, into: Vector3): Vector3 {
-    const { x, z, post: kind } = POSTS_AT[post - POST_IDS]!;
-    return into.set(x, POST_BODY[kind].high * 0.92, z);
+    return this.#grid.top(post, into);
   }
 
   mobs(was: readonly MobState[], now: readonly MobState[], share: number): void {
@@ -91,7 +79,15 @@ export class Fixtures {
     this.#effects.fire({ x, y: 2, z, size: 5 });
   }
 
-  tread(_x: number, _z: number, _radius: number): void {}
+  tread(x: number, z: number, radius: number): void {
+    this.#grid.tear(x, z, radius, radius * 2.6);
+  }
 
-  step(_secs: number, _eye: Vector3): void {}
+  clear(eye: Vector3, subject: Vector3, wide: number): void {
+    openView(eye, subject, wide);
+  }
+
+  step(secs: number, eye: Vector3): void {
+    this.#grid.step(secs, eye);
+  }
 }
