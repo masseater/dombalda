@@ -7,26 +7,29 @@ import {
   Quaternion,
   Vector3,
 } from "three/webgpu";
+import type { Material } from "three/webgpu";
 import { propOf } from "#/beasts/index.ts";
-import type { PropName } from "#/beasts/index.ts";
+import type { Kind, PropName } from "#/beasts/index.ts";
 import { CASTERS } from "#/cast/index.ts";
 import { ease } from "#/math.ts";
 import { TICK } from "#/rules/index.ts";
 import type { HeroState, ScrapState, Side } from "#/rules/index.ts";
 
 const MOST = 96;
+const laid = new Matrix4();
 const FALLS = 0.5;
 const EATEN = 0.32;
 const HEFT = 34;
 
-class Pile {
+class Heap {
   readonly object = new Group();
   readonly #seen: InstancedMesh;
   readonly #cast: InstancedMesh;
+  readonly #home: Matrix4;
   #count = 0;
 
-  constructor(name: PropName, foe: boolean) {
-    const { shape, rough, material } = propOf(name, foe);
+  constructor({ shape, rough, home }: Kind, material: Material) {
+    this.#home = home;
     this.#seen = new InstancedMesh(shape, material, MOST);
     this.#cast = new InstancedMesh(rough, material, MOST);
     this.#seen.receiveShadow = true;
@@ -46,13 +49,37 @@ class Pile {
   }
 
   put(at: Matrix4): void {
-    if (this.#count < MOST) this.#seen.setMatrixAt(this.#count++, at);
+    if (this.#count < MOST)
+      this.#seen.setMatrixAt(this.#count++, laid.multiplyMatrices(at, this.#home));
   }
 
   end(): void {
     this.#seen.count = this.#cast.count = this.#count;
     this.#seen.visible = this.#cast.visible = this.#count > 0;
     this.#seen.instanceMatrix.needsUpdate = true;
+  }
+}
+
+class Pile {
+  readonly object = new Group();
+  readonly #heaps: readonly Heap[];
+
+  constructor(name: PropName, foe: boolean) {
+    const { kinds, material } = propOf(name, foe);
+    this.#heaps = kinds.map((kind) => new Heap(kind, material));
+    this.object.add(...this.#heaps.map((heap) => heap.object));
+  }
+
+  begin(): void {
+    for (const heap of this.#heaps) heap.begin();
+  }
+
+  put(at: Matrix4, pick = 0): void {
+    this.#heaps[pick % this.#heaps.length]!.put(at);
+  }
+
+  end(): void {
+    for (const heap of this.#heaps) heap.end();
   }
 }
 
@@ -162,6 +189,7 @@ export class Litter {
       big *= 1 - gone * 0.75;
     }
     matrix.compose(at, turn.setFromEuler(lean), scale.setScalar(big));
-    this.#piles.of(`${scrap.scrap}-scrap`, foe && scrap.scrap !== "town").put(matrix);
+    const pile = this.#piles.of(`${scrap.scrap}-scrap`, foe && scrap.scrap !== "town");
+    pile.put(matrix, scrap.id);
   }
 }
