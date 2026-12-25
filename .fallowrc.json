@@ -4,6 +4,7 @@
   "includeEntryExports": true,
   "ignoreExportsUsedInFile": true,
   "failOnParseError": true,
+  "ignoreBinaries": ["safaridriver"],
   "typeAware": {
     "enabled": true,
     "projects": ["tsconfig.json"]

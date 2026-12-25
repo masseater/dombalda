@@ -67,13 +67,13 @@
 - `vp run verify` は型、書式、使われないコード、部品の向き。`vp run ci` は試験。PR を開く前に 1 回ずつ通す。
 - `vp dev` で動かし、http://localhost:5173/dombalda/ を開く。
 - `node bin/shoot.ts --ticks 420,1500 --out out` は、同じ種の試合の静止画を撮る。`--ticks 900-960:6 --sheet 5x3` で、動きを一覧の 1 枚にする。`--trial ebi:ult` は、その具の技 1 つを本物の計算で動かして撮る。`all` なら全員、技を書かなければ全部の技。
-- `node bin/visit.ts --size 390x844 --touch --do "wait:4000,text:なべ合戦,wait:3000,shot:gather"` は、書いた順に画面を操作して静止画を撮る。
+- `node bin/visit.ts --size 390x844 --touch --do "wait:4000,text:なべ合戦,wait:3000,shot:gather"` は、書いた順に画面を操作して静止画を撮る。macOS では、`--on safari` で Safari、`--on iphone` で iPhone のシミュレーターの Safari を操作する。
 - `node bin/gauge.ts --secs 20` は、試合の続きを画面の更新を待たずに描き、1 枚にかかる時間、描く回数、三角形の数を測る。`--webgl` で WebGL2、`--throttle 4` で遅い端末のまね。
 - `node bin/reel.ts --only sea --size 640x360 --fps 24` は、`src/reel/storyboard.ts` の場面を動画に書き出す。
 - `node bin/scout.ts --count 40 --kinds lift,brawl` は、CPU どうしの試合を回し、箸が吊る、必殺技が何体にも当たる、続けて倒れる、といった見どころを、`shoot` にそのまま渡せる形で並べる。
 - `node bin/bout.ts --count 200` は AI 同士の試合を回し、勝率と時間と逆転を数える。
 - `node bin/guests.ts --lag 80 --loss 3` は画面なしの客 3 人で、遅延と取りこぼしのある回線の試合を早回しし、予測のずれと切断からの復帰を測る。
-- `node bin/lab.ts --parts 8 -- 命令` は、push 済みの今のコミットを GitHub の機械で動かし、`out` に置いた物を下ろす。`--machine macos-15` なら本物の GPU で描く。命令の中の `$PART` が 0 からの番号になる。
+- `node bin/lab.ts --parts 8 -- 命令` は、push 済みの今のコミットを GitHub の機械で動かし、`out` に置いた物を下ろす。`--machine macos-26` には、本物の GPU、Safari、iPhone のシミュレーターがある。命令の中の `$PART` が 0 からの番号になる。
 - 画面のある変更は、PC の横長とスマホの縦長の両方で、実際に動かして静止画を見る。
 
 ## 取り込みと公開
