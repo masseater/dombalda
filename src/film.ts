@@ -8,6 +8,7 @@ import type { HeroState, OwnState } from "#/rules/index.ts";
 import type { Hour } from "#/sky/index.ts";
 import { Stage } from "#/stage/index.ts";
 import type { Orbit } from "#/stage/index.ts";
+import type { WebGPURenderer } from "three/webgpu";
 
 interface Take {
   width: number;
@@ -15,13 +16,29 @@ interface Take {
   you: number;
   hour?: Hour;
   quality: Quality;
+  ratio?: number;
   orbit?: Orbit;
   hud?: boolean;
   card?: Card;
   trial?: Trial;
 }
 
+interface Beat {
+  own: number;
+  whole: number;
+  calls: number;
+  triangles: number;
+}
+
 const WARM = 60;
+
+async function drained({ backend }: WebGPURenderer): Promise<void> {
+  if ("device" in backend) await (backend.device as GPUDevice).queue.onSubmittedWorkDone();
+  else {
+    const { gl } = backend as unknown as { gl: WebGL2RenderingContext };
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+}
 
 class Film {
   readonly stage: Stage;
@@ -65,14 +82,36 @@ class Film {
     return await this.#shown();
   }
 
-  async roll(secs: number): Promise<object> {
+  #run(secs: number): void {
     this.#share += secs * TICKS;
     while (this.#share > 1) {
       this.#turn(true);
       this.#share -= 1;
     }
     this.#draw(secs);
+  }
+
+  async roll(secs: number): Promise<object> {
+    this.#run(secs);
     return await this.#shown();
+  }
+
+  async gauge(count: number): Promise<Beat[]> {
+    const { renderer } = this.stage;
+    renderer.info.autoReset = false;
+    const beats: Beat[] = [];
+    for (let frame = 0; frame < count; frame++) {
+      renderer.info.reset();
+      const from = performance.now();
+      this.#run(1 / 60);
+      this.stage.render();
+      const own = performance.now() - from;
+      const { drawCalls: calls, triangles } = renderer.info.render;
+      await drained(renderer);
+      beats.push({ own, whole: performance.now() - from, calls, triangles });
+      if (frame % 30 === 29) await new Promise(requestAnimationFrame);
+    }
+    return beats;
   }
 
   async #shown(): Promise<object> {
@@ -91,6 +130,7 @@ async function open(take: Take): Promise<void> {
   const { side } = match.now.heroes[take.you]!;
   const size = [take.width, take.height] as const;
   const stage = await Stage.open(canvas, size, side, take.quality, take.hour);
+  if (take.ratio) stage.size(take.width, take.height, take.ratio);
   stage.chase.orbit = take.orbit ?? null;
   const hud = take.hud ? new Hud() : undefined;
   if (hud) document.body.append(hud.root);

@@ -121,6 +121,82 @@
           "module/effects",
           "module/rules"
         ]
+      },
+      {
+        "from": "module/type",
+        "allow": []
+      },
+      {
+        "from": "module/signs",
+        "allow": ["module/rules"]
+      },
+      {
+        "from": "module/controls",
+        "allow": ["math", "module/rules", "module/heroes", "module/signs"]
+      },
+      {
+        "from": "module/hud",
+        "allow": ["module/rules", "module/heroes", "module/signs"]
+      },
+      {
+        "from": "module/net",
+        "allow": ["math", "module/wire", "module/rules", "module/heroes", "module/sim"]
+      },
+      {
+        "from": "module/table",
+        "allow": ["module/wire", "module/rules", "module/sim", "module/brains", "module/net"]
+      },
+      {
+        "from": "module/play",
+        "allow": [
+          "math",
+          "module/wire",
+          "module/rules",
+          "module/sim",
+          "module/brains",
+          "module/net",
+          "module/table"
+        ]
+      },
+      {
+        "from": "module/friends",
+        "allow": ["module/net"]
+      },
+      {
+        "from": "module/party",
+        "allow": ["module/wire", "module/rules", "module/net", "module/play", "module/friends"]
+      },
+      {
+        "from": "module/stage",
+        "allow": [
+          "math",
+          "module/rules",
+          "module/heroes",
+          "module/render",
+          "module/sky",
+          "module/cast",
+          "module/beasts",
+          "module/city",
+          "module/effects",
+          "module/fixtures"
+        ]
+      },
+      {
+        "from": "module/match",
+        "allow": [
+          "module/rules",
+          "module/net",
+          "module/play",
+          "module/render",
+          "module/signs",
+          "module/controls",
+          "module/hud",
+          "module/stage"
+        ]
+      },
+      {
+        "from": "module/darkroom",
+        "allow": []
       }
     ]
   }
