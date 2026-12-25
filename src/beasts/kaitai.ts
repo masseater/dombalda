@@ -53,49 +53,50 @@ type Posture = typeof CALM;
 type Moves = Partial<Record<keyof Posture, string>>;
 
 const CRUSH: Moves = {
-  x: "0:0 0.08:-2.2:out 0.2:2.6:in 0.3:1.2 0.42:0",
-  y: "0:0 0.08:-2.6:out 0.2:-1.4 0.27:-2.4 0.42:0",
-  pitch: "0:0 0.08:0.1 0.2:-0.14:in 0.27:-0.2 0.42:0",
-  waist: "0:0 0.08:-0.22 0.2:0.2:in 0.28:0.26 0.42:0",
-  neck: "0:0 0.09:0.5:out 0.2:-0.55:in 0.27:-0.66 0.42:0",
-  nape: "0:0 0.09:-0.1 0.2:0.18:in 0.42:0",
-  nod: "0:0 0.09:0.42:out 0.2:-0.2:in 0.27:-0.34 0.42:0",
-  cock: "0:0 0.09:0.35 0.17:1.05 0.28:0.9 0.42:0",
-  look: "0:0 0.09:-0.12 0.2:0.05 0.26:0.16 0.32:-0.08 0.42:0",
-  jaw: "0:0 0.09:0.95:out 0.165:1.0 0.2:0.02:in 0.42:0",
-  snout: "0:0 0.09:0.42:out 0.165:0.46 0.2:0:in 0.42:0",
-  tail: "0:0 0.08:-0.12 0.2:0.3 0.3:0.2 0.42:0",
-  whip: "0:0 0.09:0.25 0.24:-0.4 0.42:0",
-  paws: "0:0 0.1:0.5 0.2:-0.4 0.42:0",
+  x: "0:0 0.09:-2.4:out 0.2:2.8:in 0.3:1.4 0.42:0",
+  y: "0:0 0.09:1.5:out 0.2:-0.4:in 0.27:-1.1 0.42:0",
+  pitch: "0:0 0.09:0.16:out 0.2:-0.05:in 0.27:-0.08 0.42:0",
+  waist: "0:0 0.09:-0.34:out 0.2:0.24:in 0.28:0.34 0.42:0",
+  tilt: "0:0 0.09:-0.1 0.2:0.08 0.42:0",
+  neck: "0:0 0.09:0.42:out 0.2:-0.16:in 0.27:-0.22 0.42:0",
+  nape: "0:0 0.09:0.1 0.2:0.05:in 0.42:0",
+  nod: "0:0 0.09:0.5:out 0.2:-0.3:in 0.27:-0.42 0.42:0",
+  cock: "0:0 0.09:-0.45 0.18:0.75 0.28:0.8 0.42:0",
+  look: "0:0 0.09:-0.5:out 0.2:0.2:in 0.26:0.42 0.33:0.12 0.42:0",
+  jaw: "0:0 0.09:1.0:out 0.165:1.05 0.2:-0.45:in 0.33:-0.45 0.42:0",
+  snout: "0:0 0.09:0.46:out 0.165:0.5 0.2:0:in 0.42:0",
+  tail: "0:0 0.09:-0.2 0.2:0.34 0.3:0.2 0.42:0",
+  whip: "0:0 0.09:0.35 0.24:-0.5 0.42:0",
+  paws: "0:0 0.1:0.9 0.2:-0.4 0.42:0",
 };
 
 const RIP: Moves = {
-  x: "0:0 0.08:-1.4:out 0.2:2.8:in 0.3:0.6 0.44:0",
-  y: "0:0 0.09:-4.0:out 0.2:0.4:in 0.28:0.9 0.44:0",
-  pitch: "0:0 0.09:-0.24:out 0.2:0.2:in 0.28:0.28 0.44:0",
-  waist: "0:0 0.08:0.2 0.2:-0.2:in 0.28:-0.28 0.44:0",
-  neck: "0:0 0.09:-0.55:out 0.2:0.1:in 0.28:0.42 0.44:0",
-  nape: "0:0 0.09:-0.2 0.2:0.1 0.44:0",
-  nod: "0:0 0.09:-0.4:out 0.2:0.42:in 0.28:0.66 0.44:0",
-  cock: "0:0 0.09:-0.4 0.16:-1.0 0.24:-0.9 0.32:-0.3 0.44:0",
-  look: "0:0 0.09:0.14 0.2:0 0.26:-0.2 0.33:0.1 0.44:0",
-  jaw: "0:0 0.09:0.9:out 0.165:1.0 0.2:0.02:in 0.44:0",
-  snout: "0:0 0.09:0.3:out 0.165:0.4 0.2:0:in 0.44:0",
-  tail: "0:0 0.09:0.3 0.22:-0.3 0.3:-0.2 0.44:0",
-  whip: "0:0 0.09:-0.25 0.24:0.4 0.44:0",
-  paws: "0:0 0.1:-0.4 0.2:0.7 0.44:0",
+  x: "0:0 0.09:-1.6:out 0.2:2.6:in 0.3:0.4 0.44:0",
+  y: "0:0 0.09:-1.6:out 0.2:0.8:in 0.28:1.9 0.44:0",
+  pitch: "0:0 0.09:-0.12:out 0.2:0.16:in 0.28:0.24 0.44:0",
+  waist: "0:0 0.09:0.36:out 0.2:-0.16:in 0.28:-0.36 0.44:0",
+  tilt: "0:0 0.09:0.1 0.2:-0.08 0.44:0",
+  neck: "0:0 0.09:-0.3:out 0.2:0.12:in 0.28:0.34 0.44:0",
+  nod: "0:0 0.09:-0.2:out 0.2:0.4:in 0.28:0.62 0.44:0",
+  cock: "0:0 0.09:0.5 0.16:-0.7 0.25:-0.95 0.34:-0.4 0.44:0",
+  look: "0:0 0.09:0.5:out 0.2:-0.2:in 0.27:-0.46 0.34:-0.14 0.44:0",
+  jaw: "0:0 0.09:0.95:out 0.165:1.05 0.2:-0.45:in 0.34:-0.45 0.44:0",
+  snout: "0:0 0.09:0.4:out 0.165:0.5 0.2:0:in 0.44:0",
+  tail: "0:0 0.09:0.25 0.22:-0.25 0.3:-0.15 0.44:0",
+  whip: "0:0 0.09:-0.35 0.24:0.5 0.44:0",
+  paws: "0:0 0.1:-0.4 0.2:1.0 0.44:0",
 };
 
 const LASH: Moves = {
-  y: "0:0 0.08:-2.8:out 0.3:-2.0 0.42:-3.0 0.68:0",
-  pitch: "0:0 0.08:-0.06 0.3:0.1 0.68:0",
-  roll: "0:0 0.12:0.12 0.3:-0.16 0.46:-0.1 0.68:0",
+  y: "0:0 0.08:-1.6:out 0.2:1.8 0.4:2.2 0.52:-1.4:in 0.68:0",
+  pitch: "0:0 0.08:-0.04 0.24:0.14 0.42:0.12 0.68:0",
+  roll: "0:0 0.12:0.1 0.3:-0.14 0.46:-0.08 0.68:0",
   yaw: "0:0 0.07:-0.42 0.3:3.0:in 0.5:5.7:out 0.68:6.2832",
   waist: "0:0 0.07:-0.3 0.22:0.3 0.34:-0.1 0.68:0",
-  neck: "0:0 0.12:-0.35 0.4:-0.3 0.68:0",
+  neck: "0:0 0.12:0.2 0.4:0.24 0.68:0",
   look: "0:0 0.07:0.35 0.24:0.7 0.4:0.5 0.68:0",
-  jaw: "0:0 0.12:0.35 0.3:0.75 0.45:0.3 0.68:0",
-  tail: "0:0 0.1:0.22 0.3:-0.1:in 0.4:-0.08 0.68:0",
+  jaw: "0:0 0.12:0.45 0.3:0.95 0.45:0.4 0.68:0",
+  tail: "0:0 0.1:-0.1 0.3:-0.62:in 0.42:-0.55 0.68:0",
   whip: "0:0 0.12:0.8 0.22:0.9 0.32:-0.5:in 0.45:-0.7 0.68:0",
   curl: "0:0 0.12:0.1 0.3:-0.06 0.68:0",
 };
@@ -106,7 +107,7 @@ const SNATCH: Moves = {
   pitch: "0:0 0.13:0.12 0.32:-0.13:in 0.44:-0.08 0.6:0.15 0.92:0",
   neck: "0:0 0.13:0.42:out 0.3:-0.36:in 0.5:-0.3 0.62:0.3 0.92:0",
   nod: "0:0 0.13:0.3 0.3:0 0.62:0.3 0.92:0",
-  jaw: "0:0 0.12:1.0:out 0.29:1.05 0.325:0.04:in 0.92:0",
+  jaw: "0:0 0.12:1.0:out 0.29:1.05 0.325:-0.45:in 0.74:-0.45 0.92:0",
   snout: "0:0 0.12:0.4:out 0.29:0.45 0.325:0:in 0.92:0",
   aim: "0:0 0.12:0 0.18:1 0.6:1 0.76:0",
   far: "0:0 0.13:0 0.32:1:in 0.36:1 0.62:0 0.92:0",
@@ -305,6 +306,7 @@ class Kaitai implements Motion {
   readonly #lag = new Spring(16, 1);
   readonly #lean = new Spring(60, 0.6);
   readonly #proud = new Spring(22, 0.7);
+  readonly #wary = new Spring(46, 0.8);
   readonly #run = new Spring(70, 1);
   readonly #gaze = new Swing(240, 0.75);
   readonly #sides = [new Spring(60, 0.3), new Spring(46, 0.26), new Spring(38, 0.22)];
@@ -328,6 +330,7 @@ class Kaitai implements Motion {
   #tumble = 0;
   #aloft = false;
   #high = 0;
+  #alert = 0;
 
   constructor(rig: Rig, effects: Effects) {
     this.#rig = rig;
@@ -451,7 +454,8 @@ class Kaitai implements Motion {
     const duty = clamp(0.68 - speed * 0.0076, 0.34, 0.66);
     const once = (phase - duty / 2) * TAU;
     const going = Math.min(1, run * 1.2);
-    pose.y = -0.5 + breath * 0.14 + proud * 1.0 - weak * 1.7;
+    const wary = this.#guards(stance, secs);
+    pose.y = -0.5 + breath * 0.14 + mix(proud - weak * 1.7, 1.9, wary);
     pose.y += going * (-1.0 - 0.8 * Math.cos(once * 2));
     pose.z = going * 0.75 * Math.cos(once);
     pose.pitch = -0.1 * run + going * 0.025 * Math.cos(once * 2 + 0.7);
@@ -459,17 +463,19 @@ class Kaitai implements Motion {
     pose.yaw = going * -0.12 * Math.cos(phase * TAU);
     pose.tilt = going * 0.075 * Math.cos(once);
     pose.waist = going * 0.17 * Math.cos(phase * TAU);
-    pose.bow = proud * 0.13 - weak * 0.08 + breath * 0.01;
-    pose.neck = proud * 0.32 - weak * 0.34 - run * (0.02 + proud * 0.14);
+    pose.bow = mix(proud * 0.13 - weak * 0.08, 0.27, wary) + breath * 0.01;
+    pose.neck = mix(proud * 0.32 - weak * 0.34, 0.5, wary) - run * (0.02 + proud * 0.14);
     pose.neck += going * 0.11 * Math.sin(once * 2 + 0.4) + breath * 0.012;
     pose.nape = -proud * 0.1;
     pose.nod = proud * 0.06 - weak * 0.12;
-    pose.tail = proud * (0.3 - run * 0.22) - weak * 0.22;
+    pose.waist += wary * 0.12 * Math.sin(this.#secs * 1.9);
+    pose.look = wary * 0.24 * Math.sin(this.#secs * 1.9 + 0.7);
+    pose.tail = mix(proud * (0.3 - run * 0.22) - weak * 0.22, 0.44, wary);
     pose.tail += going * 0.06 * Math.cos(once * 2 + 1.6);
     pose.curl = proud * 0.2 + going * 0.06 * Math.cos(once * 2 + 0.5);
     pose.whip =
       going * 0.3 * Math.sin(phase * TAU + 0.5) + (1 - going) * 0.12 * Math.sin(this.#secs * 0.9);
-    pose.jaw = 0.05 + run * 0.14 + proud * (0.26 + 0.08 * breath);
+    pose.jaw = 0.05 + run * 0.14 + Math.max(proud, wary) * (0.26 + 0.08 * breath);
     pose.snout = proud * 0.09;
     pose.paws = run * 0.45 + going * 0.12 * Math.sin(once * 2);
     pose.fins = proud;
@@ -487,6 +493,14 @@ class Kaitai implements Motion {
     else if (scene === "held") this.#struggles(pose);
     else if (scene !== "calm") this.#acts(pose, DEEDS[scene]);
     return this.#ease.into(pose, scene, secs);
+  }
+
+  #guards({ x, z, prey, size }: Stance, secs: number): number {
+    const { scene } = this.#head;
+    const near = prey ? Math.hypot(prey.x - x, prey.z - z) / size : Infinity;
+    const fights = scene !== "calm" && scene !== "ult" && scene !== "leap" && scene !== "stun";
+    this.#alert = near < 48 || fights ? 1.2 : Math.max(0, this.#alert - secs);
+    return this.#wary.to(this.#alert > 0 ? 1 : 0, secs);
   }
 
   #acts(pose: Posture, moves: ReadonlyMap<keyof Posture, readonly Key[]>): void {
