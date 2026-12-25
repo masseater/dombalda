@@ -26,9 +26,9 @@ export class Pace {
     return mix(from.speed, to.speed, (at - from.at) / (to.at - from.at));
   }
 
-  run(until: number): number {
-    const turns = this.#gears.map(({ at }) => at).filter((at) => at > 0 && at < until);
-    const stops = [0, ...turns, until];
+  run(from: number, until: number): number {
+    const turns = this.#gears.map(({ at }) => at).filter((at) => at > from && at < until);
+    const stops = [from, ...turns, until];
     let passed = 0;
     for (const [index, stop] of stops.slice(1).entries()) {
       const start = stops[index]!;
@@ -37,7 +37,7 @@ export class Pace {
     return passed;
   }
 
-  opening({ tick, at }: Landing): number {
-    return tick - this.run(at) * TICKS;
+  opening(from: number, { tick, at }: Landing): number {
+    return tick - this.run(from, at) * TICKS;
   }
 }

@@ -65,7 +65,7 @@ const take = {
   width,
   height,
   ratio: Number(values.ratio),
-  hud: !values.bare,
+  hud: values.bare ? undefined : "whole",
   shot: values.shot && (JSON.parse(values.shot) as object),
 };
 
@@ -81,8 +81,12 @@ async function open(opening: Opening, plan: object): Promise<void> {
 async function shoot(folder: string, ticks: string): Promise<void> {
   mkdirSync(folder, { recursive: true });
   for (const tick of ticksOf(ticks)) {
-    await page.evaluate((at) => {
-      (window as unknown as { film: { seek(tick: number): void } }).film.seek(at);
+    await page.evaluate(async (at) => {
+      const { film } = window as unknown as {
+        film: { seek(tick: number): void; settled(): Promise<void> };
+      };
+      film.seek(at);
+      await film.settled();
     }, tick);
     await page.screenshot({ path: join(folder, `${tick.toString().padStart(5, "0")}.png`) });
   }
@@ -104,7 +108,7 @@ if (values.still) {
   }
 } else if (values.trial) {
   for (const [hero, slot] of trialsOf(values.trial)) {
-    await open("openTrial", { trial: [hero, slot], hud: false });
+    await open("openTrial", { trial: [hero, slot], hud: undefined });
     await shoot(join(values.out, `${hero}-${slot}`), values.ticks ?? "60-102:6");
   }
 } else if (values.drama) {

@@ -1,5 +1,6 @@
 export { Broadcast } from "./broadcast.ts";
 export type { Match } from "./broadcast.ts";
+export type { Caption } from "./captions.ts";
 export { EyeTrack } from "./eye-track.ts";
 export type { Track } from "./eye-track.ts";
 export { Pace } from "./pace.ts";
@@ -8,5 +9,6 @@ export type { Drama } from "./rehearsal.ts";
 export { scout, SIGHTS } from "./scout.ts";
 export type { Sight } from "./scout.ts";
 export type { Shown } from "./shown.ts";
-export { STORYBOARD } from "./storyboard.ts";
-export type { Cut } from "./storyboard.ts";
+export type { Score } from "./score.ts";
+export { storyboard } from "./storyboard.ts";
+export type { Cut } from "./cut.ts";

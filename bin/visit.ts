@@ -77,7 +77,7 @@ try {
     await deed(more.join(":"));
   }
 } finally {
-  for (const fault of (await visitor.read("window.faults")) as string[]) console.log(fault);
+  for (const fault of (await visitor.read("window.faults ?? []")) as string[]) console.log(fault);
   await visitor.close();
   await served.close();
 }

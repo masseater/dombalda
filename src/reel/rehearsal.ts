@@ -2,7 +2,7 @@ import { Brain } from "#/brains/index.ts";
 import { Feed } from "#/net/index.ts";
 import { Guest, Session } from "#/play/index.ts";
 import { AKA, idle, KEY, TICKS } from "#/rules/index.ts";
-import type { HeroId, Intent, Side, Slot, TemperId } from "#/rules/index.ts";
+import type { Cue, HeroId, Intent, Side, Slot, TemperId } from "#/rules/index.ts";
 import { Bout } from "#/sim/index.ts";
 import type { Shown } from "./shown.ts";
 
@@ -34,10 +34,12 @@ export interface Drama {
   you?: number;
   clock?: number;
   busy?: boolean;
+  hashi?: number;
   soup?: readonly { side: Side; x: number; z: number; size: number }[];
 }
 
 const STEP = 1000 / TICKS;
+const PATIENCE = 40 * TICKS;
 
 export class Rehearsal implements Shown {
   readonly session: Session;
@@ -80,10 +82,11 @@ export class Rehearsal implements Shown {
 
   #stage(): void {
     const { world } = this.#bout;
-    const { parts, clock = 0, busy = false, soup = [] } = this.#drama;
+    const { parts, clock = 0, busy = false, hashi, soup = [] } = this.#drama;
     world.flow.phase = "boil";
     world.flow.clock = clock;
     if (!busy) world.nextWave = world.nextHashi = world.nextAku = Infinity;
+    if (hashi !== undefined) world.nextHashi = hashi;
     for (const { side, x, z, size } of soup) world.field.paint(side, x, z, size, 1);
     world.soup = world.field.pack();
     for (const [id, part] of parts.entries()) {
@@ -127,6 +130,15 @@ export class Rehearsal implements Shown {
       this.#guest.hear(this.#feed.whole(this.session.you));
     }
   }
+}
+
+export function tickOf(drama: Drama, awaited: (cue: Cue) => boolean): number {
+  const rehearsal = new Rehearsal(drama);
+  for (let tick = 1; tick < PATIENCE; tick++) {
+    rehearsal.beat(tick * STEP);
+    if (rehearsal.session.frame(tick * STEP)?.cues.some(awaited)) return tick;
+  }
+  throw new Error("待っていた出来事が起きない");
 }
 
 export function trialOf(hero: HeroId, slot: Slot): Drama {
