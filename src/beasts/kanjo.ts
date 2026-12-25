@@ -197,6 +197,7 @@ const DEEDS = {
   b: scores(LOOP),
   ult: scores(EXPRESS),
   leap: scores(POUNCE),
+  eat: scores(BITE),
   down: scores(FLOORED),
   dead: scores(DERAIL),
 };
@@ -237,6 +238,7 @@ const SIGNS: Record<Scene, number> = {
   b: 3,
   ult: 2,
   leap: 1,
+  eat: 0,
   flung: 4,
   down: 4,
   held: 5,

@@ -130,6 +130,7 @@ export class Crowd {
         full: Math.min(1, hero.mass / Math.max(1, hero.cap)),
         parts: segmentsOf(hero.mass, hero.cap),
         prey: prey ? new Vector3(prey.x, prey.lift + tallOf(prey) * 0.65, prey.z) : null,
+        eye,
         fallen: hero.out > 0 ? (fallen?.secs ?? 99) : 0,
       },
       secs,

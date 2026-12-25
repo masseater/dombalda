@@ -19,6 +19,7 @@ export interface Stance {
   aimZ: number;
   marks: number;
   prey: Vector3 | null;
+  eye: Vector3;
   out: number;
   fallen: number;
 }

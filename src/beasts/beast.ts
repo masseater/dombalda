@@ -53,7 +53,7 @@ export class Beast {
     const { flash, wound } = this.#rig.coat;
     flash.value = Math.min(1, flash.value + 0.25 + power / 160);
     if (at) wound.value.copy(at);
-    this.#motion.flinch(face, power);
+    this.#motion.flinch(face, power, at);
   }
 
   spot(name: SpotName, into: Vector3): Vector3 {

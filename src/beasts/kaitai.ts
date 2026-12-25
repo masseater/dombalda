@@ -209,6 +209,7 @@ const DEEDS = {
   b: scored(SPIN),
   ult: scored(BLAST),
   leap: scored(POUNCE),
+  eat: scored(CRUSH),
   flung: scored(TUMBLE),
   down: scored(FLOORED),
   dead: scored(RUIN),

@@ -1,6 +1,16 @@
 import { Brain } from "#/brains/index.ts";
-import { idle, KEY, POST_BODY } from "#/rules/index.ts";
-import type { Cue, HeroId, Intent, Side, Slot, Snapshot, TemperId } from "#/rules/index.ts";
+import {
+  BODY,
+  EDGE,
+  idle,
+  KEY,
+  LOTS,
+  lotsNear,
+  nearestIn,
+  POST_BODY,
+  sizeOf,
+} from "#/rules/index.ts";
+import type { Cue, HeroId, Intent, Lot, Side, Slot, Snapshot, TemperId } from "#/rules/index.ts";
 import { Bout } from "#/sim/index.ts";
 
 export interface Card {
@@ -9,7 +19,7 @@ export interface Card {
   temper?: TemperId;
 }
 
-export const DRIVES = ["idle", "walk", "hurt", "flung", "fall", "break"] as const;
+export const DRIVES = ["idle", "walk", "eat", "hurt", "flung", "fall", "break"] as const;
 export type Drive = (typeof DRIVES)[number];
 
 export interface Trial {
@@ -54,6 +64,20 @@ function lastBlow({ world }: Bout, x: number, share: number): void {
   Object.assign(world.heroes[1]!, { x: near.x - 40, z: near.z + 90 });
 }
 
+function atTable({ world }: Bout): void {
+  const [own, foe] = [world.heroes[0]!, world.heroes[1]!];
+  const wide = BODY.radius * sizeOf(own.mass);
+  const seatOf = (lot: Lot) => ({ x: lot.x - lot.w / 2 - wide - 10, z: lot.z });
+  const free = (lot: Lot) => {
+    const { x, z } = seatOf(lot);
+    return lotsNear(x, z, 40).every((each) => nearestIn(each, x, z).far > wide + 3);
+  };
+  const farOff = (lot: Lot) => Math.hypot(lot.x - own.x, lot.z - own.z);
+  const meals = LOTS.filter((lot) => (lot.kind === "office" || lot.kind === "flat") && free(lot));
+  Object.assign(own, seatOf(meals.toSorted((a, b) => farOff(a) - farOff(b))[0]!));
+  Object.assign(foe, { x: own.x > 0 ? -EDGE.x : EDGE.x, z: own.z });
+}
+
 function driven(slot: Slot | Drive, tick: number, far: number, step: number): Intent[] {
   const own = { ...idle(tick), aim: 0, reach: far };
   const foe = { ...idle(tick), aim: Math.PI, reach: far };
@@ -65,6 +89,8 @@ function driven(slot: Slot | Drive, tick: number, far: number, step: number): In
     if (tick >= FROM && tick < FROM + 60) foe.keys = KEY[slot === "flung" ? "b" : "attack"];
   } else if (slot === "break") {
     if (step === 0 && tick >= FROM && tick < FROM + 60) own.keys = KEY.attack;
+  } else if (slot === "eat") {
+    if (tick >= FROM && tick < FROM + 12 + step * 28) own.keys = KEY.attack;
   } else if (slot === "attack") {
     if (tick >= FROM && tick < FROM + 12 + step * 24) own.keys = KEY.attack;
   } else if (slot !== "idle" && tick === FROM) own.keys = KEY[slot];
@@ -106,6 +132,7 @@ export class Match {
     place(0, x, 0);
     place(1, x + far, Math.PI);
     if (slot === "fall") world.heroes[0]!.mass = 60;
+    if (slot === "eat") atTable(bout);
     if (slot === "break") lastBlow(bout, x, step ? step / 100 : 0.002);
     return new Match(bout, (_, tick) => driven(slot, tick, far, step));
   }
