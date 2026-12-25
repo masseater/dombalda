@@ -31,6 +31,7 @@ interface Bells {
 const LINGER = 4800;
 const NOTE = 10;
 const RIPE = 24;
+const SETTLED = 3;
 
 function movedOf(before: SeatCard, after: SeatCard): string {
   if (!before.human && after.human) return "席についた";
@@ -53,6 +54,8 @@ export class Match {
   #last = 0;
   #ended = 0;
   #left = 0;
+  #drawn = 0;
+  #settle = (): void => {};
 
   constructor(host: Host, card: RoomCard, floor: Floor, habits: Habits, bells: Bells) {
     this.#floor = floor;
@@ -81,7 +84,10 @@ export class Match {
     this.#hud.root.append(rest);
     this.root.append(this.#hud.root);
     this.prefer(habits);
-    this.dressed = stage.dress(POT, card.seats[card.you]!.side);
+    const drawn = new Promise<void>((resolve) => {
+      this.#settle = resolve;
+    });
+    this.dressed = stage.dress(POT, card.seats[card.you]!.side).then(() => drawn);
   }
 
   prefer({ hand, dish, auto, sway }: Habits): void {
@@ -120,7 +126,8 @@ export class Match {
   }
 
   #count({ flow, tick }: Scene): void {
-    const left = flow.phase === "ready" ? Math.ceil(FLOW_RULE.ready - tick / TICKS) : 0;
+    const counting = flow.phase === "ready" && !this.#card.held;
+    const left = counting ? Math.ceil(FLOW_RULE.ready - tick / TICKS) : 0;
     if (left === this.#left) return;
     this.#left = left;
     this.#hud.count(left);
@@ -152,11 +159,14 @@ export class Match {
           });
     stage.play(scene, secs, focus, this.#pilot.aim);
     sound.hear(scene, stage.eye);
-    this.#hud.draw(scene, stage.eye, now, this.#session.lag);
+    const { you, host } = this.#card;
+    this.#hud.draw(scene, stage.eye, now, you === host ? undefined : this.#session.lag);
+    if (++this.#drawn === SETTLED) this.#settle();
     if (scene.flow.phase !== "over") return;
     if (this.#ended === 0) this.#ended = now;
     else if (this.#ended > 0 && now - this.#ended > LINGER) {
       this.#ended = -1;
+      this.#hud.root.hidden = true;
       this.#shares.push(scene.flow.share);
       this.#bells.over(scene, this.#shares);
     }
