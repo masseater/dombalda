@@ -3,6 +3,8 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { launch, serve } from "#/darkroom/index.ts";
+import { HEROES } from "#/rules/index.ts";
+import type { HeroId, Slot } from "#/rules/index.ts";
 
 const { values } = parseArgs({
   options: {
@@ -10,14 +12,19 @@ const { values } = parseArgs({
     seed: { type: "string", default: "1" },
     heroes: { type: "string", default: "ebi,tofu,negi/gyu,kani,shiitake" },
     you: { type: "string", default: "0" },
-    ticks: { type: "string", default: "300,900,1800" },
+    ticks: { type: "string" },
     size: { type: "string", default: "1280x720" },
     ratio: { type: "string", default: "1" },
+    trial: { type: "string" },
+    drama: { type: "string" },
     still: { type: "string" },
+    shot: { type: "string" },
     bare: { type: "boolean", default: false },
     sheet: { type: "string" },
   },
 });
+
+const SLOTS: readonly Slot[] = ["attack", "a", "b", "ult", "dive"];
 
 function ticksOf(text: string): number[] {
   return text.split(",").flatMap((part) => {
@@ -30,15 +37,20 @@ function ticksOf(text: string): number[] {
   });
 }
 
-interface Page {
-  openFilm(cut: unknown): Promise<void>;
-  openStill(plan: unknown): Promise<void>;
-  film: { seek(tick: number): void };
+function trialsOf(text: string): [HeroId, Slot][] {
+  return text.split(",").flatMap((part) => {
+    const [who = "", slot] = part.split(":");
+    const heroes = who === "all" ? HEROES : HEROES.filter((hero) => hero === who);
+    const slots = SLOTS.filter((each) => slot === undefined || each === slot);
+    if (heroes.length * slots.length === 0) throw new Error(`知らない具か技 ${part}`);
+    return heroes.flatMap((hero) => slots.map((each): [HeroId, Slot] => [hero, each]));
+  });
 }
+
+type Opening = "openFilm" | "openDrama" | "openTrial" | "openStill";
 
 const [browser, served] = await Promise.all([launch(), serve()]);
 const [width = 1280, height = 720] = values.size.split("x").map(Number);
-const ratio = Number(values.ratio);
 const page = await browser.newPage({ viewport: { width, height } });
 page.on("console", (message) => {
   if (message.type() !== "debug" && message.type() !== "info") console.log(message.text());
@@ -48,40 +60,63 @@ page.on("pageerror", (error) => {
 });
 await page.goto(served.url + "film.html");
 await page.waitForFunction(() => "openFilm" in window);
-mkdirSync(values.out, { recursive: true });
+
+const take = {
+  width,
+  height,
+  ratio: Number(values.ratio),
+  hud: !values.bare,
+  shot: values.shot && (JSON.parse(values.shot) as object),
+};
+
+async function open(opening: Opening, plan: object): Promise<void> {
+  await page.evaluate(
+    async ([name, cut]) => {
+      await (window as unknown as Record<Opening, (cut: object) => Promise<void>>)[name](cut);
+    },
+    [opening, { ...take, ...plan }] as const,
+  );
+}
+
+async function shoot(folder: string, ticks: string): Promise<void> {
+  mkdirSync(folder, { recursive: true });
+  for (const tick of ticksOf(ticks)) {
+    await page.evaluate((at) => {
+      (window as unknown as { film: { seek(tick: number): void } }).film.seek(at);
+    }, tick);
+    await page.screenshot({ path: join(folder, `${tick.toString().padStart(5, "0")}.png`) });
+  }
+  if (!values.sheet) return;
+  const shots = ["-pattern_type", "glob", "-i", join(folder, "[0-9]*.png")];
+  const tile = ["-vf", "scale=iw/2:-1,tile=" + values.sheet, "-frames:v", "1"];
+  execFileSync("ffmpeg", ["-v", "error", "-y", ...shots, ...tile, `${folder}.png`]);
+}
+
+function planIn(path: string): object {
+  return JSON.parse(readFileSync(path, "utf8")) as object;
+}
+
 if (values.still) {
-  const plans = JSON.parse(readFileSync(values.still, "utf8")) as Record<string, object>;
-  for (const [name, plan] of Object.entries(plans)) {
-    await page.evaluate((cut) => (window as unknown as Page).openStill(cut), {
-      width,
-      height,
-      ratio,
-      ...plan,
-    });
+  mkdirSync(values.out, { recursive: true });
+  for (const [name, plan] of Object.entries(planIn(values.still))) {
+    await open("openStill", plan as object);
     await page.screenshot({ path: join(values.out, `${name}.png`) });
   }
+} else if (values.trial) {
+  for (const [hero, slot] of trialsOf(values.trial)) {
+    await open("openTrial", { trial: [hero, slot], hud: false });
+    await shoot(join(values.out, `${hero}-${slot}`), values.ticks ?? "10-52:6");
+  }
+} else if (values.drama) {
+  await open("openDrama", { drama: planIn(values.drama) });
+  await shoot(values.out, values.ticks ?? "30,90,150");
 } else {
-  await page.evaluate((cut) => (window as unknown as Page).openFilm(cut), {
+  await open("openFilm", {
     seed: Number(values.seed),
     heroes: values.heroes.split("/").map((team) => team.split(",")),
     you: Number(values.you),
-    hud: !values.bare,
-    width,
-    height,
-    ratio,
   });
-  for (const tick of ticksOf(values.ticks)) {
-    await page.evaluate((at) => {
-      (window as unknown as Page).film.seek(at);
-    }, tick);
-    const name = tick.toString().padStart(5, "0");
-    await page.screenshot({ path: join(values.out, `${name}.png`) });
-  }
+  await shoot(values.out, values.ticks ?? "300,900,1800");
 }
 await browser.close();
 await served.close();
-if (values.sheet) {
-  const shots = ["-pattern_type", "glob", "-i", join(values.out, "[0-9]*.png")];
-  const tile = ["-vf", "scale=iw/2:-1,tile=" + values.sheet, "-frames:v", "1"];
-  execFileSync("ffmpeg", ["-v", "error", "-y", ...shots, ...tile, join(values.out, "sheet.png")]);
-}
