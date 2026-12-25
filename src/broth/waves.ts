@@ -11,6 +11,7 @@ const SPRING = 0.13;
 const CALM = 0.955;
 const BLOOM = 0.3;
 const RUSH = 2.3;
+const BRISK = STEP * 0.75;
 
 export interface Stirrer {
   x: number;
@@ -78,6 +79,7 @@ export class Waves {
   #pours: Pour[] = [];
   #tide: Tide | undefined;
   #spare = 0;
+  #moved = false;
   #soup: Uint8Array | undefined;
 
   constructor(arena: Arena) {
@@ -341,6 +343,7 @@ export class Waves {
     power: number,
     view: Patch = WHOLE,
   ): void {
+    if (this.#moved) this.#pack();
     this.#spare = Math.min(this.#spare + secs, 0.12);
     if (this.#spare < STEP) return;
     this.#look({
@@ -364,7 +367,8 @@ export class Waves {
         this.#shade[at]! *= 1 - each.shade * Math.min(1, close * 1.7);
       });
     for (const shade of shades) this.#shadow(shade);
-    this.#pack();
+    this.#moved = secs < BRISK;
+    if (!this.#moved) this.#pack();
   }
 
   #stir(each: Stirrer): void {
@@ -387,6 +391,7 @@ export class Waves {
   }
 
   #pack(): void {
+    this.#moved = false;
     const { sea, drift } = SOUP_LAYERS;
     const [seas, drifts] = [sea.data, drift.data];
     const high = this.#high;

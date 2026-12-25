@@ -17,6 +17,25 @@ function steepness(): number {
   return total / (data.length / 4);
 }
 
+function writes(secs: number): number[] {
+  const { map } = SOUP_LAYERS.sea;
+  const waves = new Waves(POT);
+  waves.follow(new Uint8Array(SOUP.cells ** 2));
+  return Array.from({ length: 6 }, () => {
+    const before = map.version;
+    waves.update(secs, [], [], 1);
+    return map.version - before;
+  });
+}
+
+test("1 秒 60 枚で描くときは、波を進める枚と、面へ写す枚を分ける", () => {
+  expect(writes(FRAME / 2)).toEqual([0, 0, 1, 0, 1, 0]);
+});
+
+test("1 秒 30 枚で描くときは、進めた波を同じ枚のうちに面へ写す", () => {
+  expect(writes(FRAME)).toEqual([1, 1, 1, 1, 1, 1]);
+});
+
 test("カメラが動き回る試合を続けても、だしの面が荒れて傾かない", () => {
   const waves = new Waves(POT);
   waves.follow(new Uint8Array(SOUP.cells ** 2));
