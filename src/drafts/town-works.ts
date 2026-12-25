@@ -120,26 +120,41 @@ const gas: Maker = (k) => {
   ];
 };
 
+const SIDES = [-4.75, 4.75] as const;
+
 const wire: Maker = (k) => {
   const steel = k.paint({ color: 0x7f8a86, rough: 0.55, metal: 0.4 });
   const white = k.paint({ color: 0xd9d6cb, rough: 0.35 });
-  const sides = [-4.75, 4.75];
+  const hung = [-1.9, 1.9];
+  if (!k.fine) {
+    const stick = (from: V3, to: V3, wide: number) => k.bar(from, to, wide, 0.07, steel);
+    const braced = (from: V3, to: V3, off: V3, bays: number) => {
+      const spot = (n: number, side: number): V3 => {
+        const [x, y, z] = from.map((v, i) => v + ((to[i]! - v) * n) / bays + off[i]! * side) as [
+          number,
+          number,
+          number,
+        ];
+        return [x, y, z];
+      };
+      const zigzag = Array.from({ length: bays }, (_, n) =>
+        stick(spot(n, n % 2 ? 1 : -1), spot(n + 1, n % 2 ? -1 : 1), 0.05),
+      );
+      return [...[-1, 1].map((side) => stick(spot(0, side), spot(bays, side), 0.3)), ...zigzag];
+    };
+    return [
+      ...SIDES.flatMap((z) => braced([0, -1, z], [0, 8.4, z], [0, 0, 0.18], 5)),
+      ...braced([0, 7, SIDES[0]], [0, 7, SIDES[1]], [0, 0.22, 0], 6),
+      ...hung.map((z) => k.block(0.12, 1.5, 0.12, white, 0, 0).at(0, 5.9, z)),
+    ];
+  }
+  const light = { chord: 0.07, brace: 0.035, style: "warren" } as const;
   return [
-    ...sides.map((z) =>
-      k.lattice([0, -1, z], [0, 7.4, z], 0.36, 0.36, steel, {
-        bays: 8,
-        chord: 0.07,
-        brace: 0.035,
-        style: "zigzag",
-      }),
+    ...SIDES.map((z) =>
+      k.lattice([0, -1, z], [0, 7.4, z], 0.36, 0.36, steel, { bays: 12, ...light }),
     ),
-    k.lattice([0, 7, -4.75], [0, 7, 4.75], 0.4, 0.5, steel, {
-      bays: 9,
-      chord: 0.07,
-      brace: 0.035,
-      style: "zigzag",
-    }),
-    ...[-1.9, 1.9].flatMap((z) => [
+    k.lattice([0, 7, -4.75], [0, 7, 4.75], 0.4, 0.5, steel, { bays: 14, ...light }),
+    ...hung.flatMap((z) => [
       k.rod([0, 6.75, z], [0, 5.8, z], 0.04, steel, 5),
       k
         .turn(
@@ -158,15 +173,26 @@ const wire: Maker = (k) => {
         .at(0, 5.6, z),
       k.rod([0, 5.55, z], [0, 5.12, z + 0.5], 0.025, steel, 4),
     ]),
-    ...sides.map((z) => k.rod([0, 7.4, z], [0, 8.4, z], 0.04, steel, 4)),
+    ...SIDES.map((z) => k.rod([0, 7.4, z], [0, 8.4, z], 0.04, steel, 4)),
+  ];
+};
+
+const farWire: Maker = (k) => {
+  if (k.fine) return [];
+  const steel = k.paint({ color: 0x7f8a86, rough: 0.55, metal: 0.4 });
+  return [
+    ...SIDES.map((z) => k.block(0.2, 9.4, 0.2, steel, 0, 0).at(0, 3.7, z)),
+    k.block(0.2, 0.26, 9.5, steel, 0, 0).at(0, 7, 0),
   ];
 };
 
 const draft: Draft = (k) => {
   const b = new Blueprint("town-works", k);
   b.wear = 0.4;
+  b.shading = { least: 3.4 };
   b.joint("gas", "root", [0, 0, 0]).put("gas", ...gas(k));
   b.joint("wire", "root", [24, 0, 0]).put("wire", ...wire(k));
+  b.joint("wire-far", "root", [36, 0, 0]).put("wire-far", ...farWire(k));
   return b;
 };
 

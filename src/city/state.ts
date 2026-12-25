@@ -14,12 +14,20 @@ import { spun } from "./tsl.ts";
 
 export const NOWHERE = LOTS.length;
 export const HOLES = 8;
+const WIDEST = 17;
 
-const ROW = { head: 0, group: 1, center: 5, holes: 6 } as const;
+const ROW = { head: 0, group: 1, center: 5, grid: 6, veil: 7, holes: 8 } as const;
 const WIDE = LOTS.length + 1;
 const HIGH = ROW.holes + HOLES;
 
 export const LOOSE = { torn: 1, stub: 2, split: 3 } as const;
+
+export interface Storeys {
+  ground: number;
+  story: number;
+}
+
+export const SPAN = 3.4;
 
 export interface Hole {
   x: number;
@@ -50,11 +58,15 @@ export class LotState {
   readonly #data = new Float32Array(WIDE * HIGH * 4);
   readonly #texture = new DataTexture(this.#data, WIDE, HIGH, RGBAFormat, FloatType);
 
-  constructor() {
+  constructor(storeys: readonly Storeys[]) {
     this.#texture.magFilter = this.#texture.minFilter = NearestFilter;
     for (const lot of LOTS) {
-      this.#put(lot.id, ROW.center, lot.x, lot.z, lot.h, lot.id * 7 + 1);
-      this.rest(lot.id);
+      const { id, x, z, w, d } = lot;
+      const { ground, story } = storeys[id]!;
+      const [across, along] = [w, d].map((wide) => wide / Math.max(1, Math.round(wide / SPAN)));
+      this.#put(id, ROW.center, x, z, ground, story);
+      this.#put(id, ROW.grid, x - w / 2, z - d / 2, across!, along!);
+      this.rest(id);
     }
     this.#put(NOWHERE, ROW.head, 0, 1e6, 0, 0);
   }
@@ -67,6 +79,11 @@ export class LotState {
   rest(lot: number): void {
     this.holes[lot] = [];
     this.#put(lot, ROW.head, 0, 1e6, 0, 0);
+    this.veil(lot, 0, 0);
+  }
+
+  veil(lot: number, fade: number, open: number): void {
+    this.#put(lot, ROW.veil, fade, open, LOTS[lot]!.h, 0);
   }
 
   bore(lot: number, hole: Hole): void {
@@ -75,7 +92,7 @@ export class LotState {
       (each) => Math.hypot(each.x - hole.x, each.y - hole.y, each.z - hole.z) < each.size * 0.8,
     );
     if (near) {
-      near.size = Math.min(13, Math.cbrt(near.size ** 3 + hole.size ** 3 * 0.8));
+      near.size = Math.min(WIDEST, Math.cbrt(near.size ** 3 + hole.size ** 3 * 0.8));
       near.x += (hole.x - near.x) * 0.3;
       near.y += (hole.y - near.y) * 0.3;
       near.z += (hole.z - near.z) * 0.3;
@@ -104,6 +121,18 @@ export class LotState {
 
   head(lot: F1): F4 {
     return this.read(lot, ROW.head);
+  }
+
+  center(lot: F1): F4 {
+    return this.read(lot, ROW.center);
+  }
+
+  grid(lot: F1): F4 {
+    return this.read(lot, ROW.grid);
+  }
+
+  veiled(lot: F1): F4 {
+    return this.read(lot, ROW.veil);
   }
 
   hole(lot: F1, n: F1): F4 {

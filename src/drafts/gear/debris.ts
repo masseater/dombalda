@@ -1,9 +1,6 @@
 import type { Kit, P2, Piece, V3 } from "#/forge/index.ts";
 
 export const roll = (k: Kit, low: number, high: number): number => low + (high - low) * k.dice();
-export const pick = <T>(k: Kit, items: readonly T[]): T =>
-  items[Math.floor(k.dice() * items.length)]!;
-
 export const paintsOf = (k: Kit) => ({
   dust: k.paint({ color: 0x9d9382, rough: 0.98 }),
   concrete: [0xa49e92, 0x938d81, 0xb2ab9d].map((color) => k.paint({ color, rough: 0.92 })),
@@ -17,15 +14,19 @@ export const paintsOf = (k: Kit) => ({
 });
 export type Paints = ReturnType<typeof paintsOf>;
 
-export function shard(k: Kit, size: number, thick: number, paint: number): Piece {
+export function chipped(k: Kit, size: number): P2[] {
   const sides = 5 + Math.floor(k.dice() * 3);
   const long = roll(k, 0.65, 1.35);
-  const outline = Array.from({ length: sides }, (_, n): P2 => {
+  return Array.from({ length: sides }, (_, n): P2 => {
     const a = ((n + roll(k, -0.3, 0.3)) / sides) * Math.PI * 2;
     const r = size * roll(k, 0.36, 0.56);
     return [Math.cos(a) * r * long, (Math.sin(a) * r) / long];
   });
-  return k.prism(outline, thick, paint, { bevel: 0.03, wear: 0.05, smooth: 5 }).turn(90, 0, 0);
+}
+
+export function shard(k: Kit, size: number, thick: number, paint: number): Piece {
+  const shape = { bevel: 0.03, wear: 0.05, smooth: 5 };
+  return k.prism(chipped(k, size), thick, paint, shape).turn(90, 0, 0);
 }
 
 export function spikes(k: Kit, { iron }: Paints, at: V3, count: number, long: number): Piece[] {

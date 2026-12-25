@@ -41,8 +41,12 @@ const ofPanel = ({ at, turn, wide, high }: Panel, id: number): Item => {
 const ofBox = ({ at, turn, size }: Box, id: number): Item => {
   up.set(0, 1, 0).applyQuaternion(spin.copy(turn).invert());
   const half = (Math.abs(up.x) * size[0] + Math.abs(up.y) * size[1] + Math.abs(up.z) * size[2]) / 2;
-  return { id, x: at.x, z: at.z, low: at.y - half, high: at.y + half, bulk: Math.max(...size) };
+  const [large = 0, middle = 0] = size.toSorted((a, b) => b - a);
+  const bulk = Math.sqrt(large * middle);
+  return { id, x: at.x, z: at.z, low: at.y - half, high: at.y + half, bulk };
 };
+
+const largest = (a: Item, b: Item): number => b.bulk - a.bulk;
 
 export function yards({ panels, boxes, props }: Town): Yard[] {
   const all = Array.from({ length: LOTS.length + 1 }, (): Yard => ({
@@ -65,6 +69,7 @@ export function yards({ panels, boxes, props }: Town): Yard[] {
     const { x, y, z } = at;
     all[lot]![ruin ? "ruins" : "props"].push({ id, x, z, low: y, high: y + size, bulk: size });
   });
+  for (const { boxes, goods } of all) for (const each of [boxes, goods]) each.sort(largest);
   return all;
 }
 

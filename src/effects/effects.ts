@@ -228,6 +228,10 @@ export class Effects {
     this.shake = Math.min(1, this.shake + (power * 0.1) / (1 + (far / FEEL) ** 2));
   }
 
+  shown(x: number, y: number, z: number): number {
+    return this.#stand.shown(x, y, z);
+  }
+
   step(
     secs: number,
     camera: Camera,

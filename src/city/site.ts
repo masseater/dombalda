@@ -5,6 +5,7 @@ import type { Box } from "./boxes.ts";
 import type { Panel } from "./panel.ts";
 import type { Prop, PropName } from "./props.ts";
 import type { Art } from "./signs.ts";
+import type { Storeys } from "./state.ts";
 
 export type Range = readonly [low: number, high: number];
 export type Face = 0 | 1 | 2 | 3;
@@ -75,6 +76,7 @@ export class Site {
   readonly panels: Panel[] = [];
   readonly boxes: Box[] = [];
   readonly props: Prop[] = [];
+  storeys: Storeys | null = null;
   readonly #yaw: number;
   readonly #near: readonly { gap: number; over: number }[];
 

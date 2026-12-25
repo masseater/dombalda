@@ -418,6 +418,10 @@ export function innards(
   const { u, o } = inside;
   const mid = (o[0] + o[1]) / 2 - (o[1] - o[0]) * 0.08;
   const [foot, first] = [levels[0]!, levels.length > 2 ? levels[1]! : top];
+  site.storeys ??=
+    levels.length > 2
+      ? { ground: first, story: (top - first) / (levels.length - 2) }
+      : { ground: foot, story: top - foot };
   const parted = (flank: Flank): void => {
     site.wall(flank, [foot, first], { ...plaster, story: first - foot });
     site.wall(flank, [first, top], { ...plaster, story: (top - first) / (levels.length - 2) });

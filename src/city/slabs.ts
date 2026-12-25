@@ -22,6 +22,7 @@ import {
   Vector3,
 } from "three/webgpu";
 import type { Mesh } from "three/webgpu";
+import type { Effects } from "#/effects/index.ts";
 import { f1, f2, f3, f4 } from "#/render/index.ts";
 import type { F4 } from "#/render/index.ts";
 import { diceOf } from "#/rules/index.ts";
@@ -209,16 +210,19 @@ export class Slabs {
     if (this.#slabs.length > MOST) this.#slabs.shift();
   }
 
-  step(secs: number): void {
+  step(secs: number, effects: Effects): void {
     if (!this.#slabs.length) return;
     for (const slab of this.#slabs) this.#move(slab, secs);
     this.#slabs = this.#slabs.filter(({ at }) => at.y > -0.5);
-    this.#slabs.forEach(({ at, panel, turn, spot }, n) =>
+    this.#slabs.forEach(({ at, panel, turn, spot }, n) => {
+      const [u, v, wide, high] = spot;
+      const left = effects.shown(at.x, at.y, at.z);
+      const seen = [u, v, wide * left, high * left];
       this.#data.set(
-        [at.x, at.y, at.z, panel, turn.x, turn.y, turn.z, turn.w, ...spot],
+        [at.x, at.y, at.z, panel, turn.x, turn.y, turn.z, turn.w, ...seen],
         n * ROWS * 4,
-      ),
-    );
+      );
+    });
     this.#texture.needsUpdate = true;
     this.#sheet.show(this.#slabs.map((_, n) => n));
   }

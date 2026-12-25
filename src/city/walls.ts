@@ -41,8 +41,8 @@ import { LOOSE } from "./state.ts";
 import type { LotState } from "./state.ts";
 import { FINISHES } from "./styles.ts";
 import { who } from "./table.ts";
-import { bitten, cracked, rubbleTone, shattered, shed } from "./tear.ts";
-import type { Peep } from "./tear.ts";
+import { bitten, cracked, faded, raggedAt, rubbleTone, shattered } from "./tear.ts";
+import type { Aisle } from "./tear.ts";
 import { dice1, flatGrain, lines, spun, unspun } from "./tsl.ts";
 
 export const flat = <T extends Node>(node: T): T =>
@@ -68,7 +68,7 @@ export interface Makers {
   table: PanelTable;
   facade: Facade;
   state: LotState;
-  peep: Peep;
+  aisle: Aisle;
   lit: Lit;
 }
 
@@ -78,7 +78,7 @@ const [PLATE, CONCRETE] = (["plate", "concrete"] as const).map((name) =>
 ) as [number, number];
 
 export function wallMaterial(
-  { table, facade, state, peep, lit }: Makers,
+  { table, facade, state, aisle, lit }: Makers,
   torn: boolean,
 ): MeshStandardNodeMaterial {
   const { id, part } = who();
@@ -86,7 +86,9 @@ export function wallMaterial(
   const corner = positionGeometry.xy;
   const uv = vec2(acrossAt(panel, f1(corner.x), f1(corner.y)), corner.y.mul(panel.size.y));
   const home = f3(panel.at.xyz.add(spun(panel.turn, f3(vec3(uv, 0)))).toVar());
-  const posed = state.posed(f1(panel.at.w), home, f1(step(1.5, part)), panel.turn);
+  const posed = torn
+    ? state.posed(f1(panel.at.w), home, f1(step(1.5, part)), panel.turn)
+    : { at: home, turn: panel.turn };
   const p = f2(varying(uv));
   const [size, look, wall, trim] = [panel.size, panel.look, panel.wall, panel.trim].map((row) =>
     flat(row),
@@ -99,7 +101,7 @@ export function wallMaterial(
   const m = painted(paint, lit, () => {
     const kind = f1(floor(look.z.add(0.5)));
     const finish = f1(floor(kind.div(FINISH_STEP)));
-    const skin = {
+    const shown = {
       p,
       size,
       style: f1(mod(kind, FINISH_STEP)),
@@ -112,20 +114,18 @@ export function wallMaterial(
       homeY: f1(homeAt.y),
     };
     if (!torn) {
-      facade(skin, paint);
+      facade(shown, paint);
       return;
     }
+    const veil = f4(state.veiled(lot).toVar());
+    Discard(faded(f1(homeAt.y), veil));
     const head = f4(state.head(lot).toVar());
     const shard = shattered(p);
     const [luck, chance] = [f1(shard.own.x.sub(0.5)), f1(shard.own.y.sub(0.5))];
     const c = f2(p.add(shard.heart).toVar());
     const rim = min(min(c.x, size.x.sub(c.x)), min(c.y, size.y.sub(c.y))).add(luck.mul(1.6));
     Discard(head.z.greaterThan(LOOSE.split - 0.5).and(rim.lessThan(0.5)));
-    const aside = f3(positionWorld.add(spun(turn, f3(vec3(shard.heart, 0)))));
-    const kept = f1(peep.kept(aside, luck).toVar());
-    Discard(shed(kept, shard));
-    const inward = f3(spun(laid, f3(vec3(shard.heart, 0))));
-    const heart = f3(homeAt.add(inward).toVar());
+    const heart = f3(homeAt.add(spun(laid, f3(vec3(shard.heart, 0)))).toVar());
     const tooth = flatGrain(f2(vec2(c.x.mul(0.021).add(look.w.mul(0.137)), lot.mul(0.071)))).x;
     const stub = heart.y.sub(min(tooth.sub(0.52).mul(24), 4.2)).add(luck.mul(1.5));
     const cut = heart.y.sub(head.y).add(luck.mul(2.5));
@@ -148,48 +148,45 @@ export function wallMaterial(
     const wide = f2(max(fwidth(p), 0.006).toVar());
     const way = f3(unspun(turn, f3(normalize(positionWorld.sub(cameraPosition)))).toVar());
     const deep = wall.w.div(max(way.z.abs(), 0.18));
-    const share = either(inner, 0.8, 1);
-    const front = f1(bitten(state, lot, heart, hold, share).add(chance.mul(1.2)).toVar());
-    const strained = f1(max(head.w, smoothstep(6, 0.4, front)).toVar());
-    const glazed = facade({ ...skin, broken: f1(strained.mul(0.85)) }, paint);
-    const bars = max(
-      lines(
-        f1(p.x.add(way.x.mul(deep).mul(0.5)).add(p.y.mul(2.1).sin().mul(0.06))),
-        0.42,
-        0.05,
-        THIN,
-      ),
-      lines(f1(p.y.add(way.y.mul(deep).mul(0.5))), 0.42, 0.05, THIN),
-    );
+    const out = f3(spun(laid, f3(vec3(0, 0, 1))).toVar());
+    const upright = out.y.abs().lessThan(0.5);
+    const floored = inner.and(upright.not());
+    const skin = {
+      out,
+      inset: f3(either3(inner, vec3(0, either(floored, -0.4, 0), 0), out.mul(-0.6))),
+      layers: f1(either(floored, 1, 0)),
+      grow: either(inner, 0.86, 1),
+    };
+    const bite = bitten(state, lot, { ...skin, at: homeAt }, f1(raggedAt(p).add(hold.mul(0.7))));
+    If(veil.y.greaterThan(0.01), () => {
+      const off = f3(spun(turn, unspun(laid, f3(bite.heart.mul(0.8)))));
+      Discard(aisle.blocks(f3(positionWorld.add(off)), f1(veil.y)));
+    });
+    const front = f1(bite.front.toVar());
+    const strained = f1(max(head.w, smoothstep(5, 0.4, bite.away)).toVar());
+    const glazed = facade({ ...shown, broken: f1(strained.mul(0.85)) }, paint);
     const raw = rubbleTone(p);
     const inside = front.lessThan(0);
     const back = f1(float(1).toVar());
     If(inside, () => {
-      const beyond = f2(p.add(way.xy.mul(deep)));
-      const last = shattered(beyond);
-      const depth = way.z.mul(deep);
-      const to = f3(vec3(way.xy.mul(deep).add(last.heart), depth));
+      const to = f3(vec3(way.xy.mul(deep), way.z.mul(deep)));
       const reached = f3(homeAt.add(spun(laid, to)));
-      back.assign(bitten(state, lot, reached, hold, share).add(last.own.y.sub(0.5).mul(1.2)));
+      const ragged = f1(raggedAt(f2(p.add(to.xy))).add(hold.mul(0.7)));
+      back.assign(bitten(state, lot, { ...skin, at: reached }, ragged).front);
     });
-    const solid = back.greaterThan(0);
-    const barred = bars.greaterThan(0.5).and(front.greaterThan(-1.3));
-    If(inside.and(solid.not()).and(barred.not()), () => {
+    If(inside.and(back.lessThan(0)), () => {
       Discard();
     });
     const hidden = frontFacing.not();
     const within = f1(either(hidden.or(inner), 1, 0).toVar());
     If(within.greaterThan(0.5), () => {
-      const upright = spun(laid, f3(vec3(0, 0, 1)))
-        .y.abs()
-        .lessThan(0.5);
       const room = furnished({ p, size, seed: f1(look.w), base: f3(wall.xyz), wide });
       const lamp = lines(p.x, 3.2, 0.16, wide.x).mul(lines(p.y, 2.6, 1.2, wide.y));
       const ceiling = f3(mix(vec3(0.6, 0.585, 0.54), vec3(0.95, 0.95, 0.9), lamp));
       const plaster = f3(mix(vec3(0.6, 0.575, 0.52), vec3(0.66, 0.64, 0.585), hold));
       const outside = f3(mix(plaster, vec3(0.03), glazed));
       const own = either3(upright, room.color, either3(hidden, ceiling, paint.color));
-      const shown = f3(
+      const tone = f3(
         either3(inner, own, outside)
           .mul(vec3(1.08, 1, 0.88))
           .toVar(),
@@ -197,7 +194,7 @@ export function wallMaterial(
       const lit = either(inner, either(upright, room.lit, step(0.5, dice1(look.w, 4))), 0);
       const tubes = lamp.mul(either(inner.and(hidden).and(upright.not()), 2.4, 0));
       paint.glow.assign(
-        shown
+        tone
           .mul(vec3(1, 0.86, 0.62))
           .mul(lit.mul(lamps).mul(tubes.add(0.8)))
           .add(
@@ -206,14 +203,14 @@ export function wallMaterial(
               .mul(0.62),
           ),
       );
-      paint.color.assign(shown);
+      paint.color.assign(tone);
       paint.normal.assign(spun(turn, f3(vec3(0, 0, either(hidden, -1, 1)))));
       paint.rough.assign(0.9);
       paint.metal.assign(0);
       paint.ao.assign(0.52);
       paint.sun.assign(1);
     });
-    const worn = f1(max(smoothstep(1.1, 0.2, front), smoothstep(0.9, 0.2, kept)).toVar());
+    const worn = f1(smoothstep(0.75, 0.15, front).toVar());
     const glassy = finish.sub(PLATE).abs().lessThan(0.5);
     const { line, bare } = cracked(p, shard, strained);
     const dented = f1(
@@ -239,7 +236,7 @@ export function wallMaterial(
     paint.glow.assign(paint.glow.mul(float(1).sub(max(worn, scab))));
     paint.metal.assign(paint.metal.mul(float(1).sub(worn)));
     If(inside, () => {
-      paint.color.assign(either3(solid, raw.mul(0.9), vec3(0.17, 0.085, 0.05)));
+      paint.color.assign(raw.mul(0.9));
       paint.rough.assign(0.95);
       paint.metal.assign(0);
       paint.glow.assign(vec3(0));

@@ -25,6 +25,7 @@ import type { Lot, LotKind } from "#/rules/index.ts";
 import { lamplight } from "./lamplight.ts";
 import { burning } from "./openness.ts";
 import type { Openness } from "./openness.ts";
+import type { Lay } from "./pick.ts";
 import { rubbleAt } from "./rubble.ts";
 import { Sheet, Table, who } from "./table.ts";
 import { flatGrain } from "./tsl.ts";
@@ -137,15 +138,8 @@ export const moundTable = (mounds: readonly Mound[]): Table =>
 const grid = (steps: number): BufferGeometry =>
   new PlaneGeometry(1, 1, steps, steps).rotateX(-Math.PI / 2);
 
-export function openMounds(
-  mounds: readonly Mound[],
-  open: Openness,
-): { fine: Sheet; rough: Sheet } {
+export function openMounds(mounds: readonly Mound[], open: Openness): Record<Lay, Sheet> {
   const material = moundMaterial(moundTable(mounds), open);
-  const sheet = (steps: number): Sheet => {
-    const made = new Sheet(grid(steps), material, mounds.length);
-    made.mesh.receiveShadow = true;
-    return made;
-  };
-  return { fine: sheet(22), rough: sheet(7) };
+  const sheet = (steps: number) => new Sheet(grid(steps), material, mounds.length);
+  return { near: sheet(22), middle: sheet(12), far: sheet(5) };
 }

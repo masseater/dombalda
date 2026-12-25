@@ -2,6 +2,8 @@ import {
   Discard,
   If,
   abs,
+  attribute,
+  cameraPosition,
   float,
   floor,
   fract,
@@ -21,26 +23,22 @@ import {
   varying,
   vec2,
   vec3,
+  vec4,
 } from "three/tsl";
-import { BoxGeometry, Color } from "three/webgpu";
-import type {
-  BufferGeometry,
-  MeshStandardNodeMaterial,
-  Quaternion,
-  Texture,
-  Vector3,
-} from "three/webgpu";
+import { BufferAttribute, BufferGeometry, Color } from "three/webgpu";
+import type { MeshStandardNodeMaterial, Quaternion, Texture, Vector3 } from "three/webgpu";
 import { either, either3, f1, f2, f3, f4, lamps } from "#/render/index.ts";
-import type { F1, F4 } from "#/render/index.ts";
+import type { F1, F3, F4 } from "#/render/index.ts";
 import { freshPaint } from "./facade.ts";
 import type { Lit } from "./lamplight.ts";
 import type { Art } from "./signs.ts";
+import { LOOSE } from "./state.ts";
 import type { LotState } from "./state.ts";
 import { Table, who } from "./table.ts";
 import type { Row } from "./table.ts";
-import { bitten, shattered, shed } from "./tear.ts";
-import type { Peep } from "./tear.ts";
-import { grainOn, lines, spun } from "./tsl.ts";
+import { bitten, faded, raggedAt } from "./tear.ts";
+import type { Aisle } from "./tear.ts";
+import { grainOn, lines, num, spun, unspun } from "./tsl.ts";
 import { flat, painted } from "./walls.ts";
 
 const LOOKS = [
@@ -94,7 +92,43 @@ const rowOf = ({ at, turn, size, look, seed, art = [0, 0, 0, 0], ...box }: Box):
 };
 
 export const boxTable = (boxes: readonly Box[]): Table => new Table(boxes.map(rowOf), 6);
-export const boxShape = (): BufferGeometry => new BoxGeometry(1, 1, 1);
+
+export function boxShape(): BufferGeometry {
+  const [position, twin, normal]: [number[], number[], number[]] = [[], [], []];
+  const index: number[] = [];
+  for (const axis of [0, 1, 2]) {
+    const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
+    const spot = (a: number, b: number): number[] => {
+      const at = [0, 0, 0];
+      [at[axis], at[u], at[v]] = [0.5, a, b];
+      return at;
+    };
+    const first = position.length / 3;
+    for (const [a, b] of [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [0.5, 0.5],
+      [-0.5, 0.5],
+    ] as const) {
+      position.push(...spot(a, b));
+      twin.push(...spot(b, a));
+      normal.push(...[0, 1, 2].map((each) => (each === axis ? 1 : 0)));
+    }
+    index.push(...[0, 1, 2, 0, 2, 3].map((n) => first + n));
+  }
+  const g = new BufferGeometry();
+  for (const [name, values] of Object.entries({ position, normal, aTwin: twin }))
+    g.setAttribute(name, new BufferAttribute(new Float32Array(values), 3));
+  g.setIndex(index);
+  return g;
+}
+
+export function faced(toward: F3): { corner: F3; normal: F3 } {
+  const flip = f3(step(0, toward).mul(2).sub(1).toVar());
+  const odd = flip.x.mul(flip.y).mul(flip.z).lessThan(0);
+  const corner = select(odd, attribute<"vec3">("aTwin", "vec3"), positionGeometry);
+  return { corner: f3(corner.mul(flip)), normal: f3(normalGeometry.mul(flip)) };
+}
 
 const kindOf = (look: BoxLook): number => LOOKS.indexOf(look);
 
@@ -102,12 +136,14 @@ export interface BoxMakers {
   table: Table;
   art: Texture;
   state: LotState;
-  peep: Peep;
+  aisle: Aisle;
   lit: Lit;
 }
 
+const SMALL = 2.8;
+
 export function boxMaterial(
-  { table, art, state, peep, lit }: BoxMakers,
+  { table, art, state, aisle, lit }: BoxMakers,
   torn: boolean,
 ): MeshStandardNodeMaterial {
   const { id, part } = who();
@@ -120,20 +156,29 @@ export function boxMaterial(
     F4,
     F4,
   ];
-  const own = f3(positionGeometry.mul(size.xyz));
+  const upper = f1(step(1.5, part));
+  const pose = (at: F3) =>
+    torn ? state.posed(f1(place.w), at, upper, turn) : { at, turn: f4(turn) };
+  const base = pose(f3(place.xyz));
+  const { corner, normal } = faced(f3(unspun(base.turn, f3(cameraPosition.sub(base.at)))));
+  const own = f3(corner.mul(size.xyz));
   const home = f3(place.xyz.add(spun(turn, own)).toVar());
-  const posed = state.posed(f1(place.w), home, f1(step(1.5, part)), turn);
+  const posed = pose(home);
   const local = f3(varying(own));
-  const facing = f3(varying(normalGeometry));
-  const outward = f3(varying(spun(posed.turn, f3(normalGeometry))));
   const homeAt = f3(varying(home));
-  const [span, ink, sheet, more] = [size, tone, rect, rest].map((each) => flat(each)) as [
-    F4,
-    F4,
-    F4,
-    F4,
-  ];
-  const [lot, laid] = [f1(flat(place.w)), f4(flat(turn))];
+  const [span, ink, sheet, more, spot, laid, leant, pane] = [
+    size,
+    tone,
+    rect,
+    rest,
+    place,
+    turn,
+    posed.turn,
+    vec4(normal, part),
+  ].map((each) => flat(f4(each))) as [F4, F4, F4, F4, F4, F4, F4, F4];
+  const [lot, center] = [f1(spot.w), f3(spot.xyz)];
+  const [facing, half] = [f3(pane.xyz), f1(pane.w)];
+  const outward = f3(spun(torn ? leant : laid, facing));
   const paint = freshPaint();
   const m = painted(paint, lit, () => {
     const isTop = facing.y.abs().greaterThan(0.5);
@@ -160,16 +205,33 @@ export function boxMaterial(
     const rim = f1(smoothstep(0.05, 0, edge).mul(smoothstep(0.08, 0.02, fine)));
 
     if (torn) {
-      const shard = shattered(f2(at.add(ink.w)));
-      const to = shard.heart;
-      const off = f3(
-        select(isTop, vec3(to.x, 0, to.y), select(isEnd, vec3(0, to.y, to.x), vec3(to, 0))),
+      const veil = f4(state.veiled(lot).toVar());
+      Discard(faded(f1(homeAt.y), veil));
+      const head = f4(state.head(lot).toVar());
+      const above = f1(homeAt.y.sub(head.y).add(raggedAt(at).mul(0.5)));
+      const beyond = either(half.greaterThan(1.5), above.negate(), above).greaterThan(0);
+      Discard(
+        half
+          .greaterThan(0.5)
+          .and(head.z.lessThan(LOOSE.stub - 0.5))
+          .and(beyond) as never,
       );
-      const inward = f3(spun(laid, off));
-      const luck = f1(shard.own.x.sub(0.5));
-      Discard(shed(peep.kept(f3(positionWorld.add(inward)), luck), shard));
-      const front = bitten(state, lot, f3(homeAt.add(inward)), 0).add(luck.mul(1.2));
-      Discard(front.lessThan(0.15) as unknown as Parameters<typeof Discard>[0]);
+      const small = max(span.x, max(span.y, span.z)).lessThan(SMALL);
+      const bite = bitten(
+        state,
+        lot,
+        {
+          at: f3(either3(small, center, homeAt)),
+          out: f3(spun(laid, facing)),
+          inset: f3(vec3(0, 0.3, 0)),
+          layers: num(0),
+          grow: 1,
+        },
+        f1(either(small, 0, raggedAt(at))),
+      );
+      const off = f3(spun(leant, unspun(laid, f3(bite.heart.mul(0.8)))));
+      const cleared = aisle.blocks(f3(positionWorld.add(off)), f1(veil.y));
+      Discard(bite.front.lessThan(0).or(veil.y.greaterThan(0.01).and(cleared)) as never);
     }
 
     const streak = f1(

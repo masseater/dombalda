@@ -20,6 +20,7 @@ export interface Players {
 }
 
 const CREW_IDS = 16;
+const PLAIN = 27;
 const BLOWS = { full: 260, light: 0.6, last: 1.5 } as const;
 const STOPS = { least: 34, base: 0.05, per: 1500, most: 0.17, heavy: 1.4 } as const;
 const JOLT = { snap: 0.1, light: 0.5, heavy: 1.1 } as const;
@@ -40,8 +41,8 @@ export class Reacts {
   }
 
   #one(cue: Cue): void {
-    const { city, crowd, effects, fixtures, litter } = this.#with;
-    if (cue.kind === "crack") city.crack(cue.lot, cue.x, cue.z, cue.face, cue.power);
+    const { crowd, effects, fixtures, litter } = this.#with;
+    if (cue.kind === "crack") this.#cracked(cue);
     else if (cue.kind === "crumble") this.#crumbled(cue);
     else if (cue.kind === "hit") this.#hit(cue);
     else if (cue.kind === "crash") this.#crashed(cue);
@@ -65,6 +66,12 @@ export class Reacts {
 
   #burst(x: number, z: number, y: number, count: number) {
     return { x, y, z, dirY: 1, spread: 1.4, speed: 34, count, size: 1 };
+  }
+
+  #cracked({ lot, by, ...blow }: Told<"crack">): void {
+    const hero = this.#hero(by);
+    const [tall, bitten] = [hero ? tallOf(hero) : PLAIN, hero?.act === "eat"];
+    this.#with.city.crack(lot, { ...blow, tall, bitten });
   }
 
   #crumbled({ lot, face, power }: Told<"crumble">): void {

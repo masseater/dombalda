@@ -11,6 +11,7 @@ import { moundAt } from "./mounds.ts";
 import type { Mound } from "./mounds.ts";
 import { ART } from "./signs.ts";
 import { Site } from "./site.ts";
+import type { Storeys } from "./state.ts";
 import { depot, gas, rail } from "./works.ts";
 
 const MAKERS: Record<LotKind, (site: Site) => void> = {
@@ -33,10 +34,12 @@ export interface Town {
   boxes: Box[];
   props: Prop[];
   mounds: Mound[];
+  storeys: Storeys[];
 }
 
 const HEAPS = ["heapA", "heapB", "heapC", "heapD"] as const;
 const [TILT, LEAN] = [new Quaternion(), new Euler()];
+const PLAIN: Storeys = { ground: 0, story: 3.2 };
 const PLOT = 130;
 const BURIED = 0.45;
 const CORNERS = [
@@ -114,12 +117,13 @@ function ruins(site: Site): void {
 }
 
 export function built(): Town {
-  const town: Town = { panels: [], boxes: [], props: [], mounds: [] };
+  const town: Town = { panels: [], boxes: [], props: [], mounds: [], storeys: [] };
   const sites = LOTS.map((lot) => {
     const site = new Site(lot, FRONTS[lot.kind]);
     MAKERS[lot.kind](site);
     ruins(site);
     town.mounds.push({ lot, tint: tintOf(site) });
+    town.storeys.push(site.storeys ?? PLAIN);
     return site;
   });
   for (const site of [...sites, ...shore()]) {

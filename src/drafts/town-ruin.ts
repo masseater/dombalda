@@ -1,11 +1,68 @@
 import { Blueprint } from "#/forge/index.ts";
 import type { Draft, Kit, P2, Piece, V3 } from "#/forge/index.ts";
-import { paintsOf, pick, roll, shard, spikes } from "./gear/debris.ts";
+import { chipped, paintsOf, roll, shard, spikes } from "./gear/debris.ts";
 import type { Paints } from "./gear/debris.ts";
 
-function mound(k: Kit, wide: number, high: number, { dust }: Paints): Piece {
-  const [rows, sides] = k.fine ? [6, 18] : [3, 10];
-  const turn = roll(k, 0, 6);
+type Grade = "near" | "middle" | "far";
+
+interface Lump {
+  at: V3;
+  size: number;
+  tone: number;
+  turn: V3;
+}
+
+interface Plan {
+  wide: number;
+  high: number;
+  turn: number;
+  chips: (Lump & { outline: P2[]; thick: number })[];
+  walls: Lump[];
+  beams: Lump[];
+  steels: Lump[];
+  sheets: Lump[];
+  crumbs: Lump[];
+}
+
+function planOf(k: Kit, wide: number, high: number): Plan {
+  const some = (count: number, small: number, large: number, tilt: number): Lump[] =>
+    Array.from({ length: count }, () => {
+      const a = roll(k, 0, Math.PI * 2);
+      const far = Math.sqrt(roll(k, 0.03, 1)) * wide * 0.92;
+      const y = high * 0.58 * (1 - (far / wide) ** 1.7);
+      return {
+        at: [Math.cos(a) * far, y, Math.sin(a) * far],
+        size: roll(k, small, large),
+        tone: roll(k, 0, 1),
+        turn: [roll(k, -tilt, tilt), roll(k, 0, 360), roll(k, -tilt, tilt)],
+      };
+    });
+  const chips = some(15, 1, 3.1, 31).map((lump) => ({
+    ...lump,
+    outline: chipped(k, lump.size),
+    thick: roll(k, 0.14, 0.3),
+  }));
+  return {
+    wide,
+    high,
+    turn: roll(k, 0, 6),
+    chips: chips.toSorted((a, b) => b.size - a.size),
+    walls: some(3, 0.9, 1.1, 15),
+    beams: some(4, 1.4, 3.4, 24),
+    steels: some(3, 2, 4.2, 20),
+    sheets: some(9, 0.5, 1.9, 30),
+    crumbs: some(44, 0.14, 0.5, 90),
+  };
+}
+
+const RINGS: Record<Grade, readonly [rows: number, sides: number]> = {
+  near: [6, 18],
+  middle: [3, 10],
+  far: [2, 7],
+};
+
+function mound(k: Kit, { wide, high, turn }: Plan, { dust }: Paints, grade: Grade): Piece {
+  const [rows, sides] = RINGS[grade];
   const rings = Array.from({ length: rows + 1 }, (_, i) => {
     const s = 1 - i / rows;
     return Array.from({ length: sides }, (_, j): V3 => {
@@ -14,101 +71,75 @@ function mound(k: Kit, wide: number, high: number, { dust }: Paints): Piece {
         1 +
         Math.sin(a * 2 + turn) * 0.14 +
         Math.sin(a * 5 + turn * 2) * 0.09 +
-        roll(k, -0.07, 0.07);
+        Math.sin(a * 9 + s * 7 + turn) * 0.05;
       const r = Math.max(0.05, s) * wide * lobe;
-      const y = high * (1 - s ** 1.7) * roll(k, 0.72, 1.1);
+      const y = high * 0.62 * (1 - s ** 1.7) * (0.91 + Math.sin(a * 3 + s * 9 + turn * 3) * 0.17);
       return [Math.cos(a) * r, i ? y : -0.15, Math.sin(a) * r];
     });
   });
-  return k.loft(rings, dust, { smooth: 18 });
+  return k.loft(rings, dust, { smooth: 18, caps: false });
 }
 
-function heap(k: Kit, wide: number, high: number): (Piece | null)[] {
+const WINDOWED: readonly P2[] = [
+  [-1.7, -1.3],
+  [1.5, -1.3],
+  [1.7, 0.4],
+  [1.1, 1.4],
+  [-1.2, 1.3],
+];
+const WINDOW: readonly P2[] = [
+  [-0.85, -0.6],
+  [0.7, -0.6],
+  [0.7, 0.55],
+  [-0.85, 0.55],
+];
+
+function heap(k: Kit, plan: Plan, grade: Grade): (Piece | null)[] {
   const paints = paintsOf(k);
-  const all: (Piece | null)[] = [mound(k, wide, high * 0.62, paints)];
-  const place = (near = 0): { x: number; z: number; y: number } => {
-    const a = roll(k, 0, Math.PI * 2);
-    const far = Math.sqrt(roll(k, near, 1)) * wide * 0.92;
-    return {
-      x: Math.cos(a) * far,
-      z: Math.sin(a) * far,
-      y: high * 0.58 * (1 - (far / wide) ** 1.7),
-    };
-  };
-  for (let n = 0; n < 15; n++) {
-    const { x, y, z } = place();
-    const size = roll(k, 1, 3.1);
-    const paint = n % 3 === 0 ? paints.wall : pick(k, paints.concrete);
-    const tilt = roll(k, -34, 34);
-    all.push(
-      shard(k, size, roll(k, 0.14, 0.3), paint)
-        .turn(tilt, roll(k, 0, 360), roll(k, -24, 24))
-        .at(x, y + size * 0.12, z),
+  const [near, far] = [grade === "near", grade === "far"];
+  const toned = (tone: number, of: readonly number[]) => of[Math.floor(tone * of.length)]!;
+  const laid = (piece: Piece, { at: [x, y, z], turn }: Lump, up: number): Piece =>
+    piece.turn(...turn).at(x, y + up, z);
+  const bars = ({ at: [x, y, z] }: Lump, up: number, count: number, long: number) =>
+    near ? spikes(k, paints, [x, y + up, z], count, long) : [];
+  const chips = plan.chips.slice(0, far ? 5 : near ? 15 : 9).flatMap((chip, n) => {
+    const { size, outline, thick, tone } = chip;
+    const paint = tone < 0.34 ? paints.wall : toned(tone, paints.concrete);
+    const piece = far
+      ? k.block(size * 0.95, thick, size * 0.8, paint, 0, 0)
+      : k.prism(outline, thick, paint, { bevel: 0.03, wear: 0, smooth: 5 }).turn(90, 0, 0);
+    return [laid(piece, chip, size * 0.12), ...(n % 3 === 1 ? bars(chip, 0.2, 4, 1.1) : [])];
+  });
+  const all = [mound(k, plan, paints, grade), ...chips];
+  if (far) return all;
+  const { walls, beams, steels, sheets, crumbs } = plan;
+  for (const wall of walls) {
+    const [x, y, z] = wall.turn;
+    const shape = { bevel: 0.03, wear: 0, smooth: 5, holes: [WINDOW] };
+    const piece = k.prism(WINDOWED, 0.2, paints.wall, shape).grow(wall.size);
+    all.push(laid(piece, { ...wall, turn: [73 + x, y, z] }, 0.3));
+  }
+  for (const beam of beams) {
+    const piece = k.block(beam.size, 0.42, 0.42, toned(beam.tone, paints.concrete), 0.04, 0);
+    all.push(laid(piece, beam, 0.35), ...bars(beam, 0.5, 5, 0.9));
+  }
+  for (const steel of steels) {
+    const flange = [0.13, -0.13].map((y) =>
+      k.block(steel.size, 0.03, 0.2, paints.steel, 0, 0).at(0, y, 0),
     );
-    if (n % 3 === 1) all.push(...spikes(k, paints, [x, y + 0.2, z], 4, 1.1));
+    const web = k.block(steel.size, 0.24, 0.025, paints.steel, 0, 0);
+    all.push(...(near ? [...flange, web] : flange).map((piece) => laid(piece, steel, 0.5)));
   }
-  for (let n = 0; n < 3; n++) {
-    const { x, y, z } = place();
-    const outline: P2[] = [
-      [-1.7, -1.3],
-      [1.5, -1.3],
-      [1.7, 0.4],
-      [1.1, 1.4],
-      [-1.2, 1.3],
-    ];
-    const hole: P2[] = [
-      [-0.85, -0.6],
-      [0.7, -0.6],
-      [0.7, 0.55],
-      [-0.85, 0.55],
-    ];
-    const wall = k.prism(outline, 0.2, paints.wall, {
-      bevel: 0.03,
-      wear: 0.05,
-      smooth: 5,
-      holes: [hole],
-    });
-    all.push(wall.turn(roll(k, 58, 88), roll(k, 0, 360), roll(k, -14, 14)).at(x, y + 0.3, z));
+  const thin = [paints.wood, paints.zinc, ...paints.bright, paints.glass, paints.wood];
+  for (const sheet of sheets.slice(0, near ? 9 : 3)) {
+    const deep = 0.25 + ((sheet.tone * 7) % 1) * 0.65;
+    all.push(laid(k.block(sheet.size, 0.05, deep, toned(sheet.tone, thin), 0, 0), sheet, 0.32));
   }
-  for (let n = 0; n < 4; n++) {
-    const { x, y, z } = place();
-    const long = roll(k, 1.4, 3.4);
-    const beam = k
-      .block(long, 0.42, 0.42, pick(k, paints.concrete), 0.04)
-      .turn(roll(k, -20, 20), roll(k, 0, 360), roll(k, -26, 26));
-    all.push(beam.at(x, y + 0.35, z), ...spikes(k, paints, [x, y + 0.5, z], 5, 0.9));
-  }
-  for (let n = 0; n < 3; n++) {
-    const { x, y, z } = place();
-    const long = roll(k, 2, 4.2);
-    const lean = [roll(k, -16, 16), roll(k, 0, 360), roll(k, -22, 22)] as const;
-    const beam = [
-      k.block(long, 0.03, 0.2, paints.steel, 0, 0).at(0, 0.13, 0),
-      k.block(long, 0.24, 0.025, paints.steel, 0, 0),
-      k.block(long, 0.03, 0.2, paints.steel, 0, 0).at(0, -0.13, 0),
-    ];
-    all.push(...beam.map((piece) => piece.turn(...lean).at(x, y + 0.5, z)));
-  }
-  for (let n = 0; n < (k.fine ? 9 : 3); n++) {
-    const { x, y, z } = place();
-    const thin = pick(k, [paints.wood, paints.zinc, ...paints.bright, paints.glass, paints.wood]);
-    all.push(
-      k
-        .block(roll(k, 0.5, 1.9), 0.05, roll(k, 0.25, 0.9), thin, 0, 0)
-        .turn(roll(k, -30, 30), roll(k, 0, 360), roll(k, -30, 30))
-        .at(x, y + 0.32, z),
-    );
-  }
-  for (let n = 0; n < (k.fine ? 70 : 8); n++) {
-    const { x, y, z } = place(0.1);
-    const size = roll(k, 0.12, 0.46) * (k.fine ? 1 : 1.8);
-    const paint = n % 5 ? pick(k, paints.concrete) : paints.wall;
-    all.push(
-      k
-        .block(size, size * roll(k, 0.5, 0.9), size * roll(k, 0.6, 1.2), paint, 0, 0)
-        .turn(roll(k, 0, 90), roll(k, 0, 360), roll(k, 0, 90))
-        .at(x, y + size * 0.3, z),
-    );
+  for (const crumb of near ? crumbs : []) {
+    const { size, tone } = crumb;
+    const [flat, deep] = [0.5 + ((tone * 5) % 1) * 0.4, 0.6 + ((tone * 11) % 1) * 0.6];
+    const paint = tone < 0.2 ? paints.wall : toned(tone, paints.concrete);
+    all.push(laid(k.block(size, size * flat, size * deep, paint, 0, 0), crumb, size * 0.3));
   }
   return all;
 }
@@ -175,16 +206,17 @@ function stump(k: Kit): (Piece | null)[] {
     [-0.18, 1.95],
     [-0.42, 1.6],
   ];
+  const iron = [
+    [-0.3, -0.26],
+    [0, -0.28],
+    [0.3, -0.24],
+    [-0.3, 0.26],
+    [0, 0.28],
+    [0.3, 0.24],
+  ];
   return [
     k.prism(top, 0.8, paints.concrete[0]!, { bevel: 0.03, wear: 0.06, smooth: 5 }),
-    ...[
-      [-0.3, -0.26],
-      [0, -0.28],
-      [0.3, -0.24],
-      [-0.3, 0.26],
-      [0, 0.28],
-      [0.3, 0.24],
-    ].map(([x = 0, z = 0]) =>
+    ...(k.fine ? iron : []).map(([x = 0, z = 0]) =>
       k.tube(
         [
           [x, 1.2, z],
@@ -199,17 +231,23 @@ function stump(k: Kit): (Piece | null)[] {
   ];
 }
 
+const HEAPS: readonly (readonly [string, number, number])[] = [
+  ["heapA", 4.8, 2.1],
+  ["heapB", 4.2, 1.7],
+  ["heapC", 5.2, 1.4],
+  ["heapD", 3.6, 2.2],
+];
+
 const draft: Draft = (k) => {
   const b = new Blueprint("town-ruin", k);
   b.wear = 0.4;
-  const heaps: readonly (readonly [string, number, number])[] = [
-    ["heapA", 4.8, 2.1],
-    ["heapB", 4.2, 1.7],
-    ["heapC", 5.2, 1.4],
-    ["heapD", 3.6, 2.2],
-  ];
-  heaps.forEach(([name, wide, high], n) => {
-    b.joint(name, "root", [n * 16, 0, 0]).put(name, ...heap(k, wide, high));
+  b.shading = { least: 3.4 };
+  const plans = HEAPS.map(([, wide, high]) => planOf(k, wide, high));
+  HEAPS.forEach(([name], n) => {
+    const plan = plans[n]!;
+    b.joint(name, "root", [n * 16, 0, 0]).put(name, ...heap(k, plan, k.fine ? "near" : "middle"));
+    b.joint(name + "-far", "root", [n * 16, 0, -20]);
+    if (!k.fine) b.put(name + "-far", ...heap(k, plan, "far"));
   });
   b.joint("burst", "root", [0, 0, 40]).put("burst", ...burst(k));
   b.joint("stump", "root", [30, 0, 40]).put("stump", ...stump(k));

@@ -17,29 +17,16 @@ import { BufferAttribute, BufferGeometry, Color } from "three/webgpu";
 import type { MeshStandardNodeMaterial, Quaternion, Vector3 } from "three/webgpu";
 import { coat, loadModel } from "#/cast/index.ts";
 import type { Model } from "#/cast/index.ts";
-import { f1, f3 } from "#/render/index.ts";
+import { f1, f3, f4 } from "#/render/index.ts";
 import type { Lit } from "./lamplight.ts";
 import type { LotState } from "./state.ts";
 import { Table, who } from "./table.ts";
 import type { Row } from "./table.ts";
-import { frayed } from "./tear.ts";
-import type { Peep } from "./tear.ts";
+import { faded } from "./tear.ts";
 import { spun } from "./tsl.ts";
 
 const SOURCES = {
-  "town-gear": [
-    "stairs",
-    "drum",
-    "cooler",
-    "antenna",
-    "mast",
-    "vent",
-    "lattice",
-    "dish",
-    "bike",
-    "pine",
-    "shrub",
-  ],
+  "town-gear": ["stairs", "drum", "cooler", "antenna", "vent", "bike", "pine", "shrub"],
   "town-works": ["gas", "wire"],
   "town-ruin": ["heapA", "heapB", "heapC", "heapD", "burst", "stump"],
 } as const;
@@ -100,14 +87,10 @@ function carved(whole: BufferGeometry, bone: number, from: readonly number[]): B
 export interface PropMakers {
   table: Table;
   state: LotState;
-  peep: Peep;
   lit: Lit;
 }
 
-function propMaterial(
-  model: Model,
-  { table, state, peep, lit }: PropMakers,
-): MeshStandardNodeMaterial {
+function propMaterial(model: Model, { table, state, lit }: PropMakers): MeshStandardNodeMaterial {
   const livery = { first: 0xffffff, second: 0xdfe6e8, lamp: 0xffffff };
   const { material: m } = coat(model.decals, model.head.wear, livery);
   const { id, part } = who();
@@ -119,11 +102,13 @@ function propMaterial(
   const facing = varying(spun(posed.turn, f3(normalGeometry)));
   const team = attribute<"vec4">("aColor", "vec4").w.mul(4);
   const own = step(0.6, team).mul(step(team, 1.4));
+  const veil = f4(varying(state.veiled(f1(place.w))));
+  const high = f1(varying(home.y));
   const painted = f3(m.colorNode);
   const glowing = f3(m.emissiveNode);
   const washed = f3(vec3(0).toVar());
   m.colorNode = Fn(() => {
-    Discard(frayed(peep.kept(f3(positionWorld))));
+    Discard(faded(high, veil));
     const color = f3(painted.mul(mix(vec3(1), tint, own)).toVar());
     washed.assign(color.mul(lit(f3(positionWorld), f3(normalize(facing)))));
     return color;
@@ -137,6 +122,7 @@ function propMaterial(
 export interface Cut {
   fine: BufferGeometry;
   rough: BufferGeometry;
+  far?: BufferGeometry;
   material: MeshStandardNodeMaterial;
   reach: number;
 }
@@ -147,14 +133,17 @@ export async function openProps(makers: PropMakers): Promise<Map<PropName, Cut>>
     (Object.keys(SOURCES) as Source[]).map(async (source) => {
       const model = await loadModel(source);
       const material = propMaterial(model, makers);
+      const [near, distant] = [model.levels[0]!, model.levels.at(-1)!];
+      const shape = (level: BufferGeometry, joint: string): BufferGeometry | undefined => {
+        const bone = model.head.joints.findIndex(({ name }) => name === joint);
+        return bone < 0 ? undefined : carved(level, bone, model.head.joints[bone]!.at);
+      };
       for (const name of SOURCES[source]) {
-        const bone = model.head.joints.findIndex((joint) => joint.name === name);
-        const { at } = model.head.joints[bone]!;
-        const [fine, rough] = [model.levels[0]!, model.levels.at(-1)!].map((level) =>
-          carved(level, bone, at),
-        ) as [BufferGeometry, BufferGeometry];
+        const [fine, rough] = [shape(near, name)!, shape(distant, name)!];
+        const far = shape(distant, name + "-far");
         fine.computeBoundingSphere();
-        cuts.set(name, { fine, rough, material, reach: fine.boundingSphere!.radius });
+        const reach = fine.boundingSphere!.radius;
+        cuts.set(name, { fine, rough, ...(far ? { far } : {}), material, reach });
       }
     }),
   );

@@ -38,6 +38,7 @@ const GRAVITY = 17;
 const FLAT = { house: 0.16, depot: 0.13 } as const;
 const CAVED = { house: 0.72, depot: 0.24 } as const;
 const LID = 0.1;
+const SPARE = 1.5;
 
 const wayOf = ({ kind, h, id }: Lot): Way => {
   if (kind === "house" || kind === "depot") return "flatten";
@@ -101,7 +102,7 @@ export class Falls {
     if (down) return low < 0.6 && (wall ? high > 1.5 : high < 1.5) ? LOWER : NONE;
     if (low >= breakAt - 0.05) return UPPER;
     if (high <= breakAt + 0.05) return LOWER;
-    if (wall) return BOTH;
+    if (wall || Math.min(breakAt - low, high - breakAt) > SPARE) return BOTH;
     return low + high > breakAt * 2 ? UPPER : LOWER;
   }
 

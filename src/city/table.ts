@@ -54,6 +54,7 @@ export class Sheet {
   readonly #ids: Float32Array;
   readonly #attribute: InstancedBufferAttribute;
   readonly #geometry = new InstancedBufferGeometry();
+  #count = 0;
 
   constructor(shape: BufferGeometry, material: Material, most: number) {
     this.#ids = new Float32Array(most);
@@ -69,9 +70,16 @@ export class Sheet {
     this.mesh.visible = false;
   }
 
-  show(ids: readonly number[]): void {
-    const count = Math.min(ids.length, this.#ids.length);
-    for (let n = 0; n < count; n++) this.#ids[n] = ids[n]!;
+  begin(): void {
+    this.#count = 0;
+  }
+
+  push(id: number): void {
+    if (this.#count < this.#ids.length) this.#ids[this.#count++] = id;
+  }
+
+  end(): void {
+    const count = this.#count;
     if (count) {
       this.#attribute.clearUpdateRanges();
       this.#attribute.addUpdateRange(0, count);
@@ -79,5 +87,11 @@ export class Sheet {
     }
     this.#geometry.instanceCount = count;
     this.mesh.visible = count > 0;
+  }
+
+  show(ids: readonly number[]): void {
+    this.begin();
+    for (const id of ids) this.push(id);
+    this.end();
   }
 }

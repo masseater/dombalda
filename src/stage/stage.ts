@@ -38,9 +38,17 @@ function standing(hero: Seen | undefined): Fighter | null {
 }
 
 const REACH = 230;
+const JUMP = 40;
 const FOOT = 9;
 const STING = { per: 170, fades: 3.2 } as const;
 const PUNCH = { hit: -1.5, full: 200, ult: 1.9 } as const;
+
+const bodiesOf = (heroes: readonly (Seen | undefined)[]) =>
+  heroes.flatMap((hero) =>
+    hero?.out === 0
+      ? [{ x: hero.x, y: hero.lift, z: hero.z, high: tallOf(hero), wide: wideOf(hero) }]
+      : [],
+  );
 
 export class Stage {
   readonly renderer: WebGPURenderer;
@@ -164,9 +172,9 @@ export class Stage {
     else this.#follow(all, subject, prey, secs);
     crowd.veil(all, eye, subject, shot ? null : prey, secs);
     this.chase.jolt(effects.shake, this.#clock);
-    city.clear(eye, this.chase.subject, tallOf(all[subject]!) * 0.55);
+    city.clear(eye, shot ? [] : bodiesOf([all[subject], prey === null ? undefined : all[prey]]));
     fixtures.clear(eye, this.chase.subject, tallOf(all[subject]!) * 0.55);
-    city.step(secs, eye);
+    city.step(secs, this.chase.camera);
     fixtures.step(secs, eye);
     for (const { lot, face } of fixtures.razed())
       if (now.town[lot]! > 0) city.crumble(lot, face, 100);
@@ -195,6 +203,7 @@ export class Stage {
     const others = all
       .filter((each) => each !== own && each.out === 0)
       .map((each) => ({ x: each.x, z: each.z, high: tallOf(each), wide: wideOf(each) }));
+    if (Math.hypot(x - this.chase.subject.x, z - this.chase.subject.z) > JUMP) this.chase.cut();
     this.chase.follow(at, target, others, secs);
   }
 
