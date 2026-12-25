@@ -10,6 +10,7 @@ import {
   POST_BODY,
   respawnOf,
   rival,
+  sizeOf,
   ticks,
 } from "#/rules/index.ts";
 import type { Act, Blow, Fling } from "#/rules/index.ts";
@@ -170,7 +171,10 @@ export function afflict(
     hero.x += (by.x - hero.x) * share;
     hero.z += (by.z - hero.z) * share;
   }
-  if (blow.fling) flingFrom(world, hero, blow.fling, face);
+  if (blow.fling) {
+    const lever = by ? sizeOf(by.mass) / Math.sqrt(sizeOf(hero.mass)) : 1;
+    flingFrom(world, hero, { ...blow.fling, far: blow.fling.far * lever }, face);
+  }
 }
 
 export function hurtMob(world: World, mob: Mob, harm: number, by: Hero | undefined): void {

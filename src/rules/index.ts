@@ -6,7 +6,7 @@ export { diceOf } from "./dice.ts";
 export type { Dice } from "./dice.ts";
 export { idle, INTENT, KEY } from "./intent.ts";
 export type { Intent } from "./intent.ts";
-export { moveOf } from "./kit.ts";
+export { fitted, moveOf } from "./kit.ts";
 export type {
   Area,
   Blow,

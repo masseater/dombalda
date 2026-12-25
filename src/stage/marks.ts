@@ -19,7 +19,7 @@ import {
 } from "three/tsl";
 import { actionOf } from "#/heroes/index.ts";
 import { Batch, either, f1, f2, f3, grainTexture } from "#/render/index.ts";
-import { FORMS } from "#/rules/index.ts";
+import { FORMS, sizeOf } from "#/rules/index.ts";
 import type { Area, HeroState, Side, Spot, ZoneState } from "#/rules/index.ts";
 
 const MOST = 48;
@@ -108,7 +108,12 @@ export class Marks {
   windup(hero: HeroState): void {
     if (hero.out > 0 || hero.act === "none" || hero.act === "leap") return;
     if (!LOUD.has(hero.act) && hero.step < 2) return;
-    const { windup, area, aim, hold = 0 } = actionOf(hero.hero, hero.act, hero.step);
+    const {
+      windup,
+      area,
+      aim,
+      hold = 0,
+    } = actionOf(hero.hero, hero.act, hero.step, sizeOf(hero.mass));
     const flying = hero.act === "ult" && aim === "spot" ? hold : 0;
     if (!area || hero.since > windup + flying) return;
     const at = aim === "spot" ? { x: hero.aimX, z: hero.aimZ, face: hero.face } : hero;

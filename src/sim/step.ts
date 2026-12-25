@@ -1,6 +1,7 @@
 import { DAY, FLOW_RULE, TICK, ticks } from "#/rules/index.ts";
 import type { Intent, Phase } from "#/rules/index.ts";
 import type { BodyVerbs } from "./body.ts";
+import { stepGrowth } from "./growth.ts";
 import { stepHeroes } from "./heroes.ts";
 import { restored } from "./keep.ts";
 import type { StoredWorld } from "./keep.ts";
@@ -61,6 +62,7 @@ export class Bout {
     stepMobs(world);
     stepPosts(world);
     stepScraps(world);
+    stepGrowth(world);
     judge(world);
   }
 }

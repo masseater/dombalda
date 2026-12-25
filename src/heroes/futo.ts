@@ -106,7 +106,7 @@ export const FUTO: Kit = {
         x: by.aimX,
         z: by.aimZ,
         secs: 0.95,
-        high: 62,
+        high: this.reach * 0.65,
         land: {
           area: this.area!,
           blow: {

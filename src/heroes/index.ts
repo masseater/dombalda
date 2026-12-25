@@ -1,4 +1,4 @@
-import { moveOf } from "#/rules/index.ts";
+import { fitted, moveOf } from "#/rules/index.ts";
 import type { Deed, HeroId, Kit, Move } from "#/rules/index.ts";
 import { FUTO } from "./futo.ts";
 import { KAITAI } from "./kaitai.ts";
@@ -11,6 +11,7 @@ export function kitOf(hero: HeroId): Kit {
   return KITS[hero];
 }
 
-export function actionOf(hero: HeroId, deed: Deed, step: number): Move {
-  return moveOf(KITS[hero], LEAP, deed, step);
+export function actionOf(hero: HeroId, deed: Deed, step: number, size?: number): Move {
+  const move = moveOf(KITS[hero], LEAP, deed, step);
+  return size === undefined ? move : fitted(move, deed, size);
 }

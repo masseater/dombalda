@@ -135,3 +135,23 @@ export function moveOf(kit: Kit, leap: Move, deed: Deed, step: number): Move {
   if (deed === "attack") return kit.attack[step % kit.attack.length]!;
   return deed === "leap" ? leap : kit[deed];
 }
+
+const LIMBS: ReadonlySet<Deed> = new Set(["attack", "eat", "b"]);
+
+export function fitted(move: Move, deed: Deed, size: number): Move {
+  const long = LIMBS.has(deed) ? size : Math.sqrt(size);
+  const { area, lunge = 0 } = move;
+  return {
+    ...move,
+    reach: move.reach * long,
+    lunge: lunge * long,
+    ...(area && {
+      area: {
+        form: area.form,
+        size: area.size * long,
+        wide: area.form === "lane" ? area.wide * long : area.wide,
+        ahead: (area.ahead ?? 0) * long,
+      },
+    }),
+  };
+}

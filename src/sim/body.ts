@@ -88,11 +88,12 @@ export function dashed(body: Body, face: number, far: number, secs: number, arc 
 function begin(body: Body, slot: Slot, intent: Intent, verbs: BodyVerbs): void {
   const pushing = Math.abs(intent.moveX) + Math.abs(intent.moveZ) > 0.1;
   const step = slot === "attack" && body.comboLeft > 0 ? body.combo : 0;
-  const swing = actionOf(body.hero, slot, step);
+  const size = sizeOf(body.mass);
+  const swing = actionOf(body.hero, slot, step, size);
   const want =
     swing.aim === "move" ? (pushing ? atan2(intent.moveZ, intent.moveX) : body.face) : intent.aim;
   const found = swing.aim === "ahead" ? verbs.seek(body, want, swing) : undefined;
-  const eat = kitOf(body.hero).eat;
+  const eat = actionOf(body.hero, "eat", 0, size);
   const bites = slot === "attack" && found?.meal === true && found.far <= (eat.lunge ?? 0);
   const [deed, move]: [Deed, Move] = bites ? ["eat", eat] : [slot, swing];
   body.act = deed;
@@ -106,7 +107,7 @@ function begin(body: Body, slot: Slot, intent: Intent, verbs: BodyVerbs): void {
   body.aimX = bites ? found.x : clamp(body.x + cos(body.face) * reach, -EDGE.x, EDGE.x);
   body.aimZ = bites ? found.z : clamp(body.z + sin(body.face) * reach, -EDGE.z, EDGE.z);
   if (move.lunge) {
-    const far = found ? clamp(found.far, 0, move.lunge) : pushing ? move.lunge * 0.6 : 2;
+    const far = found ? clamp(found.far, 0, move.lunge) : pushing ? move.lunge * 0.6 : 2 * size;
     dashed(body, body.face, far, move.windup);
   }
   if (slot === "attack") {
@@ -133,7 +134,7 @@ function act(body: Body, verbs: BodyVerbs): void {
   if (!body.fired && body.since >= windup) {
     body.fired = true;
     body[COOLS[slot]] = Math.max(body[COOLS[slot]], ticks(move.cool));
-    move.release(verbs, { ...body });
+    actionOf(body.hero, slot, body.step, sizeOf(body.mass)).release(verbs, { ...body });
     verbs.fired(body, slot);
   }
   body.since += 1;

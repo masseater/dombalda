@@ -69,13 +69,14 @@ export const KANJO: Kit = {
     pace: 0,
     aim: "ahead",
     reach: 96,
+    area: { form: "lane", size: 96, wide: 12 },
     uses: ["engage", "escape"],
     release(verbs, by) {
       verbs.rush(by, {
         face: by.face,
-        far: 96,
+        far: this.reach,
         secs: 0.62,
-        wide: 12,
+        wide: this.area!.wide,
         blow: { harm: 92, heavy: true, fling: { far: 40, secs: 0.6, high: 9 } },
       });
     },

@@ -221,7 +221,7 @@ export class Brain {
     const chance = this.#temper.keen;
     const fallen = (foe.marks & (MARK.stun | MARK.down)) > 0;
     const fits = (slot: Slot): boolean => {
-      const move = actionOf(self.hero, slot, 0);
+      const move = actionOf(self.hero, slot, 0, sizeOf(self.mass));
       const reach = move.aim === "self" ? (move.area?.size ?? 0) : move.reach + (move.lunge ?? 0);
       return far < reach + wideOf(foe) * 0.6;
     };

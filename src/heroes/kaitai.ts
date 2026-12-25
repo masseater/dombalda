@@ -73,8 +73,8 @@ export const KAITAI: Kit = {
     uses: ["engage", "poke"],
     release(verbs, by) {
       verbs.hook(by, {
-        far: 78,
-        wide: 6,
+        far: this.reach,
+        wide: this.area!.wide,
         to: 4,
         secs: 0.32,
         blow: { harm: 84, heavy: true },

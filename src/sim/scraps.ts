@@ -48,7 +48,7 @@ export function dropped(
 
 export function shed(world: World, hero: Hero, mass: number, face: number, far: number): void {
   const off = face + (world.dice.next() - 0.5) * 1.3;
-  const out = far * (0.7 + world.dice.next() * 0.6);
+  const out = far * sizeOf(hero.mass) * (0.7 + world.dice.next() * 0.6);
   scattered(world, hero.hero, hero.x + cos(off) * out, hero.z + sin(off) * out, mass);
 }
 
@@ -67,8 +67,9 @@ export function stepScraps(world: World): void {
     let least = Infinity;
     for (const hero of world.heroes) {
       if (!alive(hero) || hero.held > 0) continue;
-      const far = gap(hero.x, hero.z, scrap.x, scrap.z) - BODY.radius * sizeOf(hero.mass);
-      if (far < SCRAP_RULE.near && far < least) {
+      const size = sizeOf(hero.mass);
+      const far = gap(hero.x, hero.z, scrap.x, scrap.z) - BODY.radius * size;
+      if (far < SCRAP_RULE.near * size && far < least) {
         least = far;
         best = hero;
       }

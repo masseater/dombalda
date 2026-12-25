@@ -1,6 +1,6 @@
 import { actionOf } from "#/heroes/index.ts";
 import { clamp, wrapTurn } from "#/math.ts";
-import { idle, KEY, MARK } from "#/rules/index.ts";
+import { idle, KEY, MARK, sizeOf } from "#/rules/index.ts";
 import type { HeroState, Intent, Slot, Snapshot } from "#/rules/index.ts";
 import { Desk } from "./desk.ts";
 import { Pad } from "./pad.ts";
@@ -96,7 +96,7 @@ export class Pilot {
 
   #aimed(slot: Slot, drag: Drag | undefined, push: { x: number; z: number }): Aimed {
     const me = this.#me!;
-    const move = actionOf(me.hero, slot, me.step);
+    const move = actionOf(me.hero, slot, me.step, sizeOf(me.mass));
     if (drag) {
       const way = this.#world(drag);
       return {
@@ -128,12 +128,12 @@ export class Pilot {
     for (const slot of slots) intent.keys |= KEY[slot];
     const slot = [...slots].find((each) => each !== "attack") ?? "attack";
     const turn = this.#view.turning();
-    const move = actionOf(this.#me.hero, slot, this.#me.step);
+    const move = actionOf(this.#me.hero, slot, this.#me.step, sizeOf(this.#me.mass));
     const aimed = this.#view.held()
       ? (this.#nearest(move.reach + LEAN, turn) ?? { face: turn, reach: move.reach * 0.7 })
       : this.#aimed(slot, undefined, way);
     intent.aim = aimed.face;
-    intent.reach = Math.min(79, aimed.reach);
+    intent.reach = aimed.reach;
     return intent;
   }
 
@@ -142,7 +142,7 @@ export class Pilot {
     if (!pressed) return intent;
     const { face, reach } = this.#aimed(pressed.slot, pressed.drag, way);
     intent.aim = face;
-    intent.reach = Math.min(79, reach);
+    intent.reach = reach;
     intent.keys |= KEY[pressed.slot];
     return intent;
   }

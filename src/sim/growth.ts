@@ -1,6 +1,6 @@
 import { clamp } from "#/math.ts";
 import { GROWTH } from "#/rules/index.ts";
-import { cue } from "./world.ts";
+import { cue, tierOf } from "./world.ts";
 import type { Hero, World } from "./world.ts";
 
 function widened(hero: Hero, by: number): void {
@@ -32,4 +32,20 @@ export function absorbed(prey: Hero, by: Hero, share: number): void {
 
 export function shrunk(hero: Hero): void {
   widened(hero, -hero.cap * GROWTH.lost);
+}
+
+export function stepGrowth(world: World): void {
+  for (const hero of world.heroes) {
+    const tier = tierOf(hero.cap);
+    if (tier > hero.tier)
+      cue(world, {
+        kind: "grow",
+        ago: 0,
+        by: hero.id,
+        cap: Math.round(hero.cap),
+        x: hero.x,
+        z: hero.z,
+      });
+    hero.tier = tier;
+  }
 }

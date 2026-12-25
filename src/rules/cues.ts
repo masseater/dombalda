@@ -43,5 +43,6 @@ export const CUE = union({
   wave: struct({ ago: u8, number: u8 }),
   call: struct({ ago: u8, by: u8, call: choice(CALLS), x: place, z: place }),
   phase: struct({ ago: u8, phase: choice(PHASES) }),
+  grow: struct({ ago: u8, by: u8, cap: u16, x: place, z: place }),
 });
 export type Cue = TypeOf<typeof CUE>;

@@ -29,16 +29,24 @@ function alone(world: Sight, body: Body): boolean {
 
 export function sought(world: Sight, body: Body, face: number, move: Move): Found | undefined {
   const own = wideOf(body);
-  const far = Math.min(BODY.seek, Math.max(BODY.contact, (move.lunge ?? 0) + move.reach / 2) + 12);
+  const size = sizeOf(body.mass);
+  const far = Math.max(BODY.contact * size, (move.lunge ?? 0) + move.reach / 2) + BODY.lean * size;
   let best: Found | undefined;
   let least = Infinity;
   let meal = false;
-  const weigh = (x: number, z: number, radius: number, bias: number, id: number, rest = 3) => {
+  const weigh = (
+    x: number,
+    z: number,
+    radius: number,
+    bias: number,
+    id: number,
+    rest = 3 * size,
+  ) => {
     const out = Math.max(0, gap(x, z, body.x, body.z) - radius - own);
     if (out > far) return;
     const turn = atan2(z - body.z, x - body.x);
     const off = Math.abs(wrapTurn(turn - face));
-    if (off > BODY.wide && out > 4) return;
+    if (off > BODY.wide && out > 4 * size) return;
     const cost = out * 0.6 + off * 26 + bias;
     if (cost >= least) return;
     least = cost;
@@ -49,7 +57,7 @@ export function sought(world: Sight, body: Body, face: number, move: Move): Foun
   for (const hero of world.heroes) {
     if (hero.side === body.side || hero.mass <= 0) continue;
     const wide = wideOf(hero);
-    weigh(hero.x, hero.z, wide, 0, hero.id, (own + wide) * (BODY.apart - 1) - PRESS);
+    weigh(hero.x, hero.z, wide, 0, hero.id, (own + wide) * (BODY.apart - 1) - PRESS * size);
   }
   for (const post of world.posts)
     if (post.side !== body.side && post.hp > 0 && !post.shut)
@@ -58,7 +66,8 @@ export function sought(world: Sight, body: Body, face: number, move: Move): Foun
     if (mob.side !== body.side) weigh(mob.x, mob.z, MOB_BODY[mob.mob].radius, 22, mob.id);
   if (best) return best;
   meal = alone(world, body);
-  for (const lot of lotsNear(body.x + cos(face) * 14, body.z + sin(face) * 14, 26)) {
+  const ahead = 14 * size;
+  for (const lot of lotsNear(body.x + cos(face) * ahead, body.z + sin(face) * ahead, 26 * size)) {
     if (world.town[lot.id] === 0) continue;
     const near = nearestIn(lot, body.x, body.z);
     weigh(near.x, near.z, 0, 40, NOBODY);

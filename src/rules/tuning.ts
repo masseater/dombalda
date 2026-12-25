@@ -20,11 +20,11 @@ export const GROWTH = {
   least: 700,
   most: 4200,
   catchUp: { low: 0.5, high: 2 },
+  tier: 250,
 } as const;
 
 export function sizeOf(mass: number): number {
-  const root = Math.sqrt(Math.sqrt(clamp(mass, 260, 6000) / MASS.plain));
-  return root * Math.sqrt(root);
+  return Math.sqrt(clamp(mass, 260, 6000) / MASS.plain);
 }
 
 export function mightOf(mass: number): number {
@@ -47,7 +47,7 @@ export const BODY = {
   respawn: 7,
   respawnUp: 0.02,
   gravity: 90,
-  seek: 46,
+  lean: 12,
   wide: 1.1,
   contact: 5,
 } as const;

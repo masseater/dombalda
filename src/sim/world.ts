@@ -2,6 +2,7 @@ import { atan2 } from "#/math.ts";
 import {
   BODY,
   diceOf,
+  GROWTH,
   HOMES,
   LOTS,
   MASS,
@@ -54,6 +55,7 @@ export interface Hero extends HeroState, OwnState, Tally {
   land: Hop["land"] | null;
   struck: number[];
   brink: boolean;
+  tier: number;
   wrongs: [id: number, tick: number][];
   callLeft: number;
 }
@@ -109,6 +111,8 @@ export interface Setup {
   seed: number;
   seats: readonly Seat[];
 }
+
+export const tierOf = (cap: number): number => Math.floor(cap / GROWTH.tier);
 
 function heroOf(seat: Seat, id: number, order: number): Hero {
   const home = HOMES[seat.side]![order]!;
@@ -180,6 +184,7 @@ function heroOf(seat: Seat, id: number, order: number): Hero {
     land: null,
     struck: [],
     brink: false,
+    tier: tierOf(MASS.cap),
     wrongs: [],
     callLeft: 0,
   };
