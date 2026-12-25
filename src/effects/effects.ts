@@ -82,9 +82,13 @@ const STONES: readonly Chunk[] = [
   CHUNK.crumb,
   CHUNK.crumb,
 ];
+const BOULDERS: readonly Chunk[] = [CHUNK.lump, CHUNK.slab, CHUNK.lump, CHUNK.post];
+const HANDFUL = 9;
 const FLAME: V = [1, 0.52, 0.2];
 const WELD: V = [1, 0.8, 0.55];
 const ELECTRIC: V = [0.78, 0.93, 1];
+const GLARE: V = [8, 6, 3.8];
+const FLICKER = 0.06;
 const FEEL = 62;
 
 export class Effects {
@@ -202,6 +206,18 @@ export class Effects {
         !small && i % 3 === 0 ? 1 : 0,
       );
     }
+    for (let i = 0; i < Math.floor(count / HANDFUL); i++) {
+      const [dx, dy, dz] = dice.way();
+      const k = speed * dice.roll(0.35, 0.65);
+      this.#chunks.add(
+        BOULDERS[i % BOULDERS.length]!,
+        [x + dx * size, Math.max(2, y + dy * size), z + dz * size],
+        [(dirX + dx * spread) * k, (dirY * 1.1 + dy * spread * 0.4) * k, (dirZ + dz * spread) * k],
+        clamp(size * dice.roll(1.7, 2.7), 1.5, 3.2),
+        dice.roll(8, 15),
+        1,
+      );
+    }
   }
 
   glass({ x, y, z, dirX = 0, dirY = 0, dirZ = 0, spread = 1, speed, count, size }: Burst): void {
@@ -236,8 +252,8 @@ export class Effects {
   fire({ x, y, z, size, secs = 1.4 }: Blaze): void {
     const dice = this.#dice;
     const life = secs * 1.7;
-    this.#lamps.add([x, y + size * 0.4, z], FLAME, size * size * 26, 0.5 + secs * 0.35);
-    this.#glints.glow([x, y, z], size * 2.6, [9, 6.4, 3.4], 0.11, 0.6);
+    this.#lamps.add([x, y + size * 0.4, z], FLAME, size * size * 7, 0.35 + secs * 0.3);
+    this.#glints.glow([x, y, z], size * 0.9, GLARE, FLICKER);
     const n = 5 + Math.round(size * 0.35);
     for (let i = 0; i < n; i++) {
       const [dx, dy, dz] = dice.way(0.85);
@@ -267,8 +283,8 @@ export class Effects {
   }
 
   flash(x: number, y: number, z: number, size: number): void {
-    this.#lamps.add([x, y, z], WELD, size * size * 34, 0.16);
-    this.#glints.glow([x, y, z], size, [10, 7.6, 4.6], 0.09, 0.5);
+    this.#lamps.add([x, y, z], WELD, size * size * 4, 0.14);
+    this.#glints.glow([x, y, z], size * 0.45, GLARE, FLICKER);
   }
 
   shock(x: number, y: number, z: number, size: number): void {
@@ -277,7 +293,7 @@ export class Effects {
 
   arc(from: Vector3, to: Vector3, wide: number): void {
     this.#bolts.add([from.x, from.y, from.z], [to.x, to.y, to.z], wide);
-    this.#lamps.add([to.x, to.y + 3, to.z], ELECTRIC, 900 * wide, 0.22);
+    this.#lamps.add([to.x, to.y + 3, to.z], ELECTRIC, 420 * wide, 0.22);
   }
 
   trail(owner: object, { x, y, z }: Vector3, wide: number, streak: Streak): void {

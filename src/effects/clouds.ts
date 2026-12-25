@@ -32,7 +32,6 @@ import {
   f2,
   f3,
   f4,
-  flame,
   grainTexture,
   lamps,
   type Batch,
@@ -86,11 +85,22 @@ const WIND: V = [2.1, 0, -1.3];
 const PARTED = 0.72;
 const NEAR = 10;
 const CLEAR = 34;
+const GLOWING = 1.3;
+const FLICKER = 0.03;
 const SODIUM = vec3(1, 0.66, 0.34);
 
 type Layered = { depth(n: unknown): F4 };
 const page = (sheet: unknown, at: F2, layer: F1): F4 =>
   (texture(sheet as never, at) as unknown as Layered).depth(layer);
+
+const burning = (heat: F1): F3 =>
+  f3(
+    vec3(
+      smoothstep(0.16, 0.95, heat).mul(3.1),
+      smoothstep(0.34, 1.15, heat).mul(1.55),
+      smoothstep(0.7, 1.7, heat).mul(0.75),
+    ).add(vec3(2.4, 2.6, 2).mul(smoothstep(1.3, 2.6, heat))),
+  );
 
 export class Clouds {
   readonly mesh: Mesh;
@@ -199,7 +209,7 @@ export class Clouds {
     const heat = f1(t.w.mul(t.w));
     const lumpy = f1(speck.mul(0.5).add(1));
     const body = f3(mix(f3(B.xyz).mul(shade).mul(lumpy), f3(air.haze), mist.mul(0.85)));
-    m.outputNode = vec4(body.add(flame(heat).mul(C.z)).mul(cover), cover) as unknown as F4;
+    m.outputNode = vec4(body.add(burning(f1(heat.mul(C.z)))).mul(cover), cover) as unknown as F4;
     this.#batch = batch;
     this.mesh = batch.mesh;
   }
@@ -308,14 +318,15 @@ export class Clouds {
         wz += dz * l;
       }
       const long = Math.hypot(wx, wy, wz) || 1;
+      const calm = Math.min(1, GLOWING / Math.max(r, g, b, 1e-6));
       const fade = Math.min(1, s.age / 0.05) * Math.min(1, (1 - t) * 2.2);
       const frame = s.from + (s.to - s.from) * (1 - (1 - t) ** s.rush);
       batch.put(
         [s.x, s.y, s.z, size],
         [s.tint[0], s.tint[1], s.tint[2], s.thick * fade * near],
-        [frame, s.roll, s.fire, s.book],
+        [frame, s.roll, s.fire * (1 + 1.8 * Math.exp(-s.age / FLICKER)), s.book],
         [1, s.flip, s.stand, t],
-        [r, g, b, s.seed],
+        [r * calm, g * calm, b * calm, s.seed],
         [wx / long, wy / long, wz / long, 0],
       );
     }

@@ -57,11 +57,11 @@ interface Glow {
   tint: V;
   secs: number;
   age: number;
-  grow: number;
 }
 
 const SHUTTER = 1 / 38;
 const FINE = 0.0011;
+const DAZZLE = 0.02;
 const WHITE: V = [13, 9.2, 5];
 const GOLD: V = [9, 4.1, 1];
 const RED: V = [2.6, 0.5, 0.05];
@@ -123,8 +123,8 @@ export class Glints {
     this.#sparks.push({ x, y, z, vx, vy, vz, size, secs, drag, fall, heat, age: 0 });
   }
 
-  glow(at: V, size: number, tint: V, secs: number, grow = 0): void {
-    this.#glows.push({ at, size, tint, secs, grow, age: 0 });
+  glow(at: V, size: number, tint: V, secs: number): void {
+    this.#glows.push({ at, size, tint, secs, age: 0 });
     if (this.#glows.length > 40) this.#glows.shift();
   }
 
@@ -160,10 +160,13 @@ export class Glints {
   write(eye: Vector3): void {
     const batch = this.#batch;
     batch.begin();
+    const wide = ({ at, size }: Glow): number =>
+      (size / Math.hypot(at[0] - eye.x, at[1] - eye.y, at[2] - eye.z)) ** 2;
+    const calm = Math.min(1, DAZZLE / this.#glows.reduce((sum, s) => sum + wide(s), 1e-9));
     for (const s of this.#glows) {
       const t = s.age / s.secs;
       batch.put(
-        [s.at[0], s.at[1], s.at[2], s.size * (1 + s.grow * t)],
+        [s.at[0], s.at[1], s.at[2], s.size * Math.sqrt(calm)],
         [s.tint[0], s.tint[1], s.tint[2], (1 - t) ** 1.6],
         [0, 0, t, 0],
         [0, 0, 0, 0.35],

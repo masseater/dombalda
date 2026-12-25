@@ -17,6 +17,8 @@ interface Burst extends Lamp {
 }
 
 const REACH = 170;
+const NEAR = 20;
+const MOST = 1500;
 
 class Flash extends PointLight {
   readonly range = uniform(0).setGroup(renderGroup);
@@ -74,6 +76,7 @@ export class Lamps {
       this.#list[kept++] = lamp;
     }
     this.#list.length = kept;
+    this.#calm();
     this.#list.sort((a, b) => b.power - a.power);
     this.#flashes.forEach((flash, at) => {
       const lamp = this.#list[at];
@@ -82,6 +85,19 @@ export class Lamps {
       if (!lamp) return;
       flash.color.setRGB(...lamp.tint);
       flash.position.set(lamp.x, lamp.y, lamp.z);
+    });
+  }
+
+  #calm(): void {
+    const shares = this.#list.map(({ x, y, z }) => {
+      const all = this.#list.reduce((sum, other) => {
+        const gap = (other.x - x) ** 2 + (other.y - y) ** 2 + (other.z - z) ** 2;
+        return sum + other.power / (1 + gap / NEAR ** 2);
+      }, 0);
+      return Math.min(1, MOST / Math.max(all, 1));
+    });
+    this.#list.forEach((lamp, at) => {
+      lamp.power *= shares[at]!;
     });
   }
 
