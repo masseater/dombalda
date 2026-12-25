@@ -2,7 +2,7 @@ import { LinearSRGBColorSpace, WebGPURenderer } from "three/webgpu";
 import type { Object3D } from "three/webgpu";
 import { befriend } from "#/effects/index.ts";
 import type { Aim } from "#/effects/index.ts";
-import { LAMP } from "#/gloss/index.ts";
+import { LAMP, lampPower } from "#/gloss/index.ts";
 import type { Scene } from "#/play/index.ts";
 import { chase, ease } from "#/math.ts";
 import { written } from "#/pot/index.ts";
@@ -117,6 +117,10 @@ export class Stage {
   sway(share: number): void {
     this.#sway = share;
     this.#eye.tremor.share = share;
+  }
+
+  lamp(share: number): void {
+    lampPower.value = share;
   }
 
   allies(color: string): void {

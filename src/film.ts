@@ -34,6 +34,7 @@ interface Still extends Frame {
   shot: Shot;
   poses: readonly Pose[];
   mobs?: MobState[];
+  lamp?: number;
 }
 
 class Screen {
@@ -193,6 +194,7 @@ function cleared(): HTMLElement {
 async function openStill(plan: Still): Promise<void> {
   cleared();
   const stage = await dressed(document.createElement("div"), plan, AKA);
+  stage.lamp(plan.lamp ?? 1);
   const tableau = new Tableau();
   for (let tick = 1; tick <= 40; tick++)
     stage.play(tableau.at(tick, plan.poses, plan.mobs), 1 / TICKS, plan.shot);
