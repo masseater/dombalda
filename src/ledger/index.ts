@@ -1,2 +1,5 @@
+export { cardsOf } from "./deal.ts";
+export type { Card, Wits } from "./deal.ts";
 export { playOut } from "./match.ts";
-export type { Card, MatchRecord } from "./match.ts";
+export type { MatchRecord } from "./match.ts";
+export { reportOf } from "./report.ts";
