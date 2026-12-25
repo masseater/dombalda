@@ -68,6 +68,10 @@
         "allow": ["math", "module/rules", "module/heroes", "module/sim", "module/brains"]
       },
       {
+        "from": "module/ledger",
+        "allow": ["math", "module/rules", "module/heroes", "module/sim", "module/brains"]
+      },
+      {
         "from": "module/label",
         "allow": []
       },
