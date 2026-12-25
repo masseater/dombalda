@@ -3,11 +3,19 @@ import { Beast } from "#/beasts/index.ts";
 import type { SpotName } from "#/beasts/index.ts";
 import type { Effects } from "#/effects/index.ts";
 import { kitOf } from "#/heroes/index.ts";
+import { mix, mixTurn } from "#/math.ts";
 import { segmentsOf, sizeOf } from "#/rules/index.ts";
 import type { HeroState, Side } from "#/rules/index.ts";
 import type { Seen } from "./blend.ts";
 
 const NEARBY = 150;
+const CATCH_UP = 0.14;
+
+interface Frozen {
+  seen: Seen;
+  left: number;
+  back: number;
+}
 
 export const tallOf = ({ hero, mass }: HeroState): number => kitOf(hero).body.high * sizeOf(mass);
 
@@ -16,6 +24,8 @@ export class Crowd {
   readonly #beasts = new Map<number, Beast>();
   readonly #fallen = new Map<number, { secs: number; size: number }>();
   readonly #sizes = new Map<number, number>();
+  readonly #frozen = new Map<number, Frozen>();
+  readonly #last = new Map<number, Seen>();
   readonly #effects: Effects;
   readonly #own: Side;
 
@@ -28,6 +38,8 @@ export class Crowd {
     for (const beast of this.#beasts.values()) beast.dispose();
     this.#beasts.clear();
     this.#fallen.clear();
+    this.#frozen.clear();
+    this.#last.clear();
     this.object.clear();
     for (const { id, hero, side } of heroes) {
       const beast = new Beast(hero, side !== this.#own, this.#effects);
@@ -38,6 +50,13 @@ export class Crowd {
 
   felled(id: number): void {
     this.#fallen.set(id, { secs: 0, size: this.#sizes.get(id) ?? 1 });
+  }
+
+  freeze(id: number, secs: number): void {
+    const seen = this.#last.get(id);
+    const held = this.#frozen.get(id);
+    if (held && held.left > 0) held.left = Math.max(held.left, secs);
+    else if (seen) this.#frozen.set(id, { seen, left: secs, back: CATCH_UP });
   }
 
   flinch(id: number, face: number, power: number, at: Vector3): void {
@@ -52,8 +71,34 @@ export class Crowd {
     return this.#beasts.get(id)?.part(at, into);
   }
 
+  shown(live: Seen, secs: number): Seen {
+    const held = this.#frozen.get(live.id);
+    if (!held || live.out > 0) {
+      this.#frozen.delete(live.id);
+      return live;
+    }
+    if (held.left > 0) {
+      held.left -= secs;
+      return held.seen;
+    }
+    held.back -= secs;
+    if (held.back <= 0) this.#frozen.delete(live.id);
+    const share = 1 - Math.max(0, held.back) / CATCH_UP;
+    return {
+      ...live,
+      x: mix(held.seen.x, live.x, share),
+      z: mix(held.seen.z, live.z, share),
+      lift: mix(held.seen.lift, live.lift, share),
+      face: mixTurn(held.seen.face, live.face, share),
+    };
+  }
+
   pose(all: readonly Seen[], secs: number, eye: Vector3): void {
-    for (const hero of all) this.#posed(hero, all, secs, eye);
+    for (const hero of all) {
+      this.#last.set(hero.id, hero);
+      const still = (this.#frozen.get(hero.id)?.left ?? 0) > 0;
+      this.#posed(hero, all, still ? 0 : secs, eye);
+    }
   }
 
   #posed(hero: Seen, all: readonly Seen[], secs: number, eye: Vector3): void {

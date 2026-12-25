@@ -20,6 +20,7 @@ export interface Players {
 }
 
 const CREW_IDS = 16;
+const STOPS = { least: 34, base: 0.03, per: 2200, most: 0.12 } as const;
 
 export class Reacts {
   readonly #with: Players;
@@ -68,8 +69,15 @@ export class Reacts {
     effects.thud(x, z, Math.sqrt(w * d * h) / 45);
   }
 
-  #hit({ to, harm, heavy, x, z, face }: Told<"hit">): void {
+  #stopped(by: number, to: number, harm: number, heavy: boolean): void {
+    if (harm < STOPS.least) return;
+    const secs = Math.min(STOPS.most, STOPS.base + harm / STOPS.per) * (heavy ? 1.5 : 1);
+    for (const id of [by, to]) if (id < CREW_IDS) this.#with.crowd.freeze(id, secs);
+  }
+
+  #hit({ by, to, harm, heavy, x, z, face }: Told<"hit">): void {
     const { crowd, effects } = this.#with;
+    this.#stopped(by, to, harm, heavy);
     const hero = this.#hero(to);
     const tall = hero ? tallOf(hero) : 14;
     const back = hero ? 5 * sizeOf(hero.mass) : 4;

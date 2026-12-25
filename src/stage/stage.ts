@@ -113,7 +113,9 @@ export class Stage {
     const { city, crowd, effects, fixtures, litter } = this.#players;
     const eye = this.chase.camera.position;
     const tick = was.tick + (now.tick - was.tick) * share;
-    const all = now.heroes.map((hero) => blended(was.heroes[hero.id]!, hero, share));
+    const all = now.heroes.map((hero) =>
+      crowd.shown(blended(was.heroes[hero.id]!, hero, share), secs),
+    );
     crowd.pose(all, secs, eye);
     this.#piles.begin();
     litter.step(now.scraps, now.heroes, tick, secs);
