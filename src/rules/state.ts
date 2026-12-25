@@ -8,9 +8,11 @@ import {
   MOBS,
   PHASES,
   POSTS,
+  RUNS,
   SCRAPS,
   SIDES,
   SLOTS,
+  WAYS,
   WILD,
   WINNERS,
   ZONES,
@@ -89,6 +91,19 @@ export const POST = record({
 });
 export type PostState = TypeOf<typeof POST>;
 
+export const TRAIN = record({
+  id: u16,
+  line: choice(WAYS),
+  way: choice(WAYS),
+  run: choice(RUNS),
+  x: place,
+  pace: place,
+  hp: ratio,
+  mass: u16,
+  born: u32,
+});
+export type TrainState = TypeOf<typeof TRAIN>;
+
 export const SCRAP = record({
   id: u16,
   scrap: choice(SCRAPS),
@@ -151,6 +166,7 @@ export interface Snapshot {
   zones: ZoneState[];
   posts: PostState[];
   scraps: ScrapState[];
+  trains: TrainState[];
   town: Uint8Array;
   cues: Cue[];
 }

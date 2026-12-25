@@ -9,6 +9,7 @@ import {
   POST_BODY,
   rival,
   ticks,
+  TRAIN_RULE,
 } from "#/rules/index.ts";
 import type { Area, Blow, Fighter, Lot, Spot } from "#/rules/index.ts";
 import { dashed, radiusOf } from "./body.ts";
@@ -18,6 +19,7 @@ import { bitten, hurtLot, lotAt, razed } from "./lots.ts";
 import { pushed } from "./push.ts";
 import { strewn } from "./scraps.ts";
 import { nearestFoe, sought } from "./seek.ts";
+import { besideTrain, hurtTrain, running } from "./trains.ts";
 import { alive, cue, freshId } from "./world.ts";
 import type { Hero, World } from "./world.ts";
 
@@ -63,6 +65,14 @@ export function smite(
       hits += 1;
       hurtPost(world, post, harm, by, by.id, by.act);
     }
+  for (const train of world.trains) {
+    const spot = besideTrain(train, at.x);
+    if (!running(train) || once?.includes(train.id)) continue;
+    if (!inside(area, at, spot.x, spot.z, TRAIN_RULE.wide)) continue;
+    once?.push(train.id);
+    hits += 1;
+    hurtTrain(world, train, harm, by, by.act);
+  }
   if (!once) razed(world, area, at, harm * (blow.raze ?? CRUSH.raze), by);
   return hits;
 }

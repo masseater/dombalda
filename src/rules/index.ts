@@ -33,6 +33,8 @@ export {
   rival,
   SIDES,
   TEMPERS,
+  TRAIN_IDS,
+  WAYS,
   WILD,
 } from "./names.ts";
 export type {
@@ -42,12 +44,14 @@ export type {
   MobKind,
   Phase,
   PostKind,
+  RunKind,
   ScrapKind,
   Side,
   Slot,
   TemperId,
 } from "./names.ts";
-export { FLOW, HERO, MOB, OWN, POST, SCRAP, TALLY, ZONE } from "./state.ts";
+export { carAt, lyingAt, TRAIN_LONG, TRAIN_RULE } from "./rail.ts";
+export { FLOW, HERO, MOB, OWN, POST, SCRAP, TALLY, TRAIN, ZONE } from "./state.ts";
 export type {
   FlowState,
   HeroState,
@@ -57,6 +61,7 @@ export type {
   ScrapState,
   Snapshot,
   Tally,
+  TrainState,
   ZoneState,
 } from "./state.ts";
 export { inside, touches } from "./threat.ts";

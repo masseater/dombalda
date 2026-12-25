@@ -193,7 +193,8 @@ export class Litter {
       big *= 1 - gone * 0.75;
     }
     matrix.compose(at, turn.setFromEuler(lean), scale.setScalar(big));
-    const pile = this.#piles.of(`${scrap.scrap}-scrap`, foe && scrap.scrap !== "town");
+    const kind = scrap.scrap === "cargo" ? "futo" : scrap.scrap;
+    const pile = this.#piles.of(`${kind}-scrap`, foe && scrap.scrap !== "town");
     pile.put(matrix, scrap.id);
   }
 }

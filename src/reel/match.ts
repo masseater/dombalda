@@ -43,6 +43,7 @@ export function still(world: Snapshot): Snapshot {
     zones: world.zones.map((each) => ({ ...each })),
     posts: world.posts.map((each) => ({ ...each })),
     scraps: world.scraps.map((each) => ({ ...each })),
+    trains: world.trains.map((each) => ({ ...each })),
     town: world.town.slice(),
     cues: [...world.cues],
   };

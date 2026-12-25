@@ -11,6 +11,7 @@ import {
   POST_IDS,
   POSTS_AT,
   ticks,
+  TRAIN_LONG,
   WAVES,
 } from "#/rules/index.ts";
 import type {
@@ -21,6 +22,7 @@ import type {
   FlowState,
   HeroId,
   HeroState,
+  Lot,
   MobKind,
   MobState,
   OwnState,
@@ -32,6 +34,7 @@ import type {
   Snapshot,
   Tally,
   Hop,
+  TrainState,
   ZoneState,
 } from "#/rules/index.ts";
 
@@ -77,6 +80,14 @@ export interface Post extends PostState {
   wait: number;
 }
 
+export interface Train extends TrainState {
+  health: number;
+  healthMax: number;
+  rammed: number[];
+  wrongs: Hero["wrongs"];
+  laid: number;
+}
+
 export interface Fuse {
   lot: number;
   tick: number;
@@ -92,6 +103,8 @@ export interface World extends Snapshot {
   zones: Zone[];
   posts: Post[];
   scraps: ScrapState[];
+  trains: Train[];
+  runs: number;
   lots: number[];
   torn: number[];
   fuses: Fuse[];
@@ -209,6 +222,8 @@ export function createWorld(setup: Setup): World {
       wait: 0,
     })),
     scraps: [],
+    trains: [],
+    runs: 0,
     town: new Uint8Array(LOTS.length).fill(255),
     cues: [],
     lots: LOTS.map((lot) => lot.hp),
@@ -219,6 +234,14 @@ export function createWorld(setup: Setup): World {
     nextWave: ticks(WAVES.first),
     spawns: [],
   };
+}
+
+export function laden(world: World, lot: Lot): boolean {
+  return world.trains.some(({ run, line, way, x }) => {
+    if (run === "due" || run === "wreck" || lot.z * line < 0) return false;
+    const tail = x - way * TRAIN_LONG;
+    return lot.x + lot.w / 2 > Math.min(x, tail) && lot.x - lot.w / 2 < Math.max(x, tail);
+  });
 }
 
 export function freshId(world: World): number {

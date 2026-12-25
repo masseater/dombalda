@@ -30,11 +30,14 @@ export const PHASES = ["ready", "day", "dusk", "night", "over"] as const;
 export type Phase = (typeof PHASES)[number];
 export const WINNERS = ["none", "aka", "ao", "draw"] as const;
 export const CALLS = ["none", "come", "back", "push", "thanks", "aye"] as const;
+export const WAYS = [-1, 1] as const;
+export const RUNS = ["due", "come", "halt", "leave", "wreck"] as const;
+export type RunKind = (typeof RUNS)[number];
 export const FORMS = ["disc", "lane", "fan"] as const;
 export type Form = (typeof FORMS)[number];
 export const ZONES = ["crate", "drop", "ring", "express", "spin", "blast"] as const;
 export type ZoneKind = (typeof ZONES)[number];
-export const SCRAPS = ["town", ...HEROES] as const;
+export const SCRAPS = ["town", ...HEROES, "cargo"] as const;
 export type ScrapKind = (typeof SCRAPS)[number];
 
 export const MARK = {
@@ -52,4 +55,5 @@ export const MARK = {
 
 export const NOBODY = 0xffff;
 export const POST_IDS = 16;
+export const TRAIN_IDS = 80;
 export const MOB_IDS = 100;

@@ -1,6 +1,6 @@
 import { choice, flag, struct, turn, u16, u8, union } from "#/wire/index.ts";
 import type { TypeOf } from "#/wire/index.ts";
-import { ACTS, CALLS, PHASES, SIDES, WILD } from "./names.ts";
+import { ACTS, CALLS, PHASES, RUNS, SIDES, WAYS, WILD } from "./names.ts";
 import { place } from "./state.ts";
 
 const camp = choice([...SIDES, WILD]);
@@ -44,5 +44,7 @@ export const CUE = union({
   call: struct({ ago: u8, by: u8, call: choice(CALLS), x: place, z: place }),
   phase: struct({ ago: u8, phase: choice(PHASES) }),
   grow: struct({ ago: u8, by: u8, cap: u16, x: place, z: place }),
+  train: struct({ ago: u8, run: choice(RUNS), line: choice(WAYS), way: choice(WAYS), x: place }),
+  derail: struct({ ago: u8, by: u16, line: choice(WAYS), way: choice(WAYS), x: place, pace: u8 }),
 });
 export type Cue = TypeOf<typeof CUE>;

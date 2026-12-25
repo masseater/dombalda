@@ -1,4 +1,16 @@
-import { CREW, FLOW, HERO, LOTS, MOB, OWN, POST, POST_IDS, SCRAP, ZONE } from "#/rules/index.ts";
+import {
+  CREW,
+  FLOW,
+  HERO,
+  LOTS,
+  MOB,
+  OWN,
+  POST,
+  POST_IDS,
+  SCRAP,
+  TRAIN,
+  ZONE,
+} from "#/rules/index.ts";
 import type { Cue, HeroState, OwnState, Side, Snapshot } from "#/rules/index.ts";
 import { readCells, Rows, writeCells } from "#/wire/index.ts";
 import type { Reader, Writer } from "#/wire/index.ts";
@@ -32,6 +44,7 @@ export class Sheet {
   readonly scraps = new Rows(SCRAP);
   readonly zones = new Rows(ZONE);
   readonly posts = new Rows(POST);
+  readonly trains = new Rows(TRAIN);
   readonly owns = new Uint32Array(OWN.size * CREW * 2);
   #seen: Snapshot | undefined;
 
@@ -46,6 +59,7 @@ export class Sheet {
     this.scraps.fill(world.scraps);
     this.zones.fill(world.zones);
     this.posts.fill(world.posts);
+    this.trains.fill(world.trains);
     for (const [n, hero] of world.heroes.entries())
       if (hero.side === side) OWN.pack(hero, this.owns, n * OWN.size);
   }
@@ -57,6 +71,7 @@ export class Sheet {
     this.scraps.write(out, base.scraps);
     this.zones.write(out, base.zones);
     this.posts.write(out, base.posts);
+    this.trains.write(out, base.trains);
     const own = seat * OWN.size;
     OWN.writeChange(out, this.owns, own, base.owns, own);
     writeCells(out, this.town, base.town);
@@ -69,6 +84,7 @@ export class Sheet {
     this.scraps.read(from, base.scraps);
     this.zones.read(from, base.zones);
     this.posts.read(from, base.posts);
+    this.trains.read(from, base.trains);
     const own = seat * OWN.size;
     OWN.readChange(from, this.owns, own, base.owns, own);
     readCells(from, base.town, cells);
@@ -107,6 +123,7 @@ export class Sheet {
       zones: every(this.zones),
       posts: every(this.posts),
       scraps: every(this.scraps),
+      trains: every(this.trains),
       town: this.town,
       cues: [...this.cues],
     };

@@ -30,6 +30,10 @@ export function absorbed(prey: Hero, by: Hero, share: number): void {
   by.mass = Math.min(by.cap, by.mass + gain);
 }
 
+export function rewarded(world: World, hero: Hero, mass: number): void {
+  widened(hero, mass * behind(world, hero));
+}
+
 export function shrunk(hero: Hero): void {
   widened(hero, -hero.cap * GROWTH.lost);
 }

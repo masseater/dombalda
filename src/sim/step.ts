@@ -9,6 +9,7 @@ import { stepFuses } from "./lots.ts";
 import { stepMobs } from "./mobs.ts";
 import { stepPosts } from "./posts.ts";
 import { stepScraps } from "./scraps.ts";
+import { stepTrains } from "./trains.ts";
 import { verbsOf } from "./verbs.ts";
 import { createWorld, cue } from "./world.ts";
 import type { Setup, World } from "./world.ts";
@@ -61,6 +62,7 @@ export class Bout {
     stepFuses(world);
     stepMobs(world);
     stepPosts(world);
+    stepTrains(world);
     stepScraps(world);
     stepGrowth(world);
     judge(world);

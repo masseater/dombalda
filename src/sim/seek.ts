@@ -8,11 +8,13 @@ import {
   NOBODY,
   POST_BODY,
   sizeOf,
+  TRAIN_RULE,
 } from "#/rules/index.ts";
 import type { Area, HeroState, Move, Side, Snapshot, Spot } from "#/rules/index.ts";
 import type { Body, Found } from "./body.ts";
+import { besideTrain, running } from "./trains.ts";
 
-export type Sight = Pick<Snapshot, "heroes" | "mobs" | "posts" | "town">;
+export type Sight = Pick<Snapshot, "heroes" | "mobs" | "posts" | "town" | "trains">;
 
 const PRESS = 2;
 const ALERT = 34;
@@ -62,6 +64,10 @@ export function sought(world: Sight, body: Body, face: number, move: Move): Foun
   for (const post of world.posts)
     if (post.side !== body.side && post.hp > 0 && !post.shut)
       weigh(post.x, post.z, POST_BODY[post.post].radius, 14, post.id);
+  for (const train of world.trains) {
+    const spot = besideTrain(train, body.x);
+    if (running(train)) weigh(spot.x, spot.z, TRAIN_RULE.wide, 10, train.id);
+  }
   for (const mob of world.mobs)
     if (mob.side !== body.side) weigh(mob.x, mob.z, MOB_BODY[mob.mob].radius, 22, mob.id);
   if (best) return best;

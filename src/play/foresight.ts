@@ -13,7 +13,7 @@ const FADE = 6.7;
 const HURRY = 0.5;
 const ALOFT = 8;
 const GROWS = 12;
-const NOWHERE: Sight = { heroes: [], mobs: [], posts: [], town: new Uint8Array() };
+const NOWHERE: Sight = { heroes: [], mobs: [], posts: [], trains: [], town: new Uint8Array() };
 
 const loose = ({ marks }: HeroState) => (marks & (MARK.safe | MARK.held)) === 0;
 

@@ -13,7 +13,7 @@ import type { Area, Lot, Spot } from "#/rules/index.ts";
 import { flingFrom, hurtHero, hurtMob } from "./combat.ts";
 import { fed } from "./growth.ts";
 import { dropped, scattered } from "./scraps.ts";
-import { alive, cue } from "./world.ts";
+import { alive, cue, laden } from "./world.ts";
 import type { Hero, World } from "./world.ts";
 
 function burst(world: World, lot: Lot, by: Hero | undefined): void {
@@ -81,6 +81,7 @@ export function hurtLot(
 ): boolean {
   const was = world.lots[lot.id]!;
   if (was <= 0) return true;
+  if (lot.kind === "rail" && laden(world, lot)) return false;
   const now = Math.max(0, was - harm);
   world.lots[lot.id] = now;
   world.town[lot.id] = now <= 0 ? 0 : Math.max(1, Math.round((now / lot.hp) * 255));
