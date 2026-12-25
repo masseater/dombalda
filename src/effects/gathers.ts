@@ -21,6 +21,7 @@ interface Aim {
   reach: number;
   power: number;
   fed: boolean;
+  over: boolean;
   due: Record<keyof typeof RATES, number>;
 }
 
@@ -34,6 +35,7 @@ interface Drawn {
 
 interface Stream extends Drawn {
   age: number;
+  left: number;
   wide: number;
   seed: number;
 }
@@ -48,6 +50,9 @@ const RARE = 0.12;
 const TUMBLE = new Quaternion(0.05, 0.03, 0.04, 1).normalize();
 const KNOTS = 12;
 const TRAIN = 0.6;
+const LOOSENS = 0.14;
+const FLUNG = 20;
+const LITTERS = [5, 9] as const;
 
 function along({ aim: { at }, from, turn, hop }: Drawn, t: number): V {
   const k = t ** 2.5;
@@ -78,7 +83,7 @@ export class Gathers {
   pull(owner: object, { to: { x, y, z }, reach, power, glow = AMBER }: Gather): void {
     const at: V = [x, y, z];
     const due = { stones: 0, streams: 0, embers: 0 };
-    const aim = this.#aims.get(owner) ?? { at, reach, power, fed: true, due };
+    const aim = this.#aims.get(owner) ?? { at, reach, power, fed: true, over: false, due };
     this.#aims.set(owner, Object.assign(aim, { at, reach, power, fed: true }));
     const warm = reach * reach * power * power;
     this.#lamps.shine({ x, y, z, tint: glow, power: warm * 1.2 });
@@ -88,12 +93,14 @@ export class Gathers {
   step(secs: number): void {
     let kept = 0;
     for (const each of this.#streams) {
-      each.age += secs;
-      if (each.age < each.secs * (1 + TRAIN)) this.#streams[kept++] = each;
+      if (each.aim.over) each.left -= secs / LOOSENS;
+      else each.age += secs;
+      if (each.left > 0 && each.age < each.secs * (1 + TRAIN)) this.#streams[kept++] = each;
     }
     this.#streams.length = kept;
     for (const [owner, aim] of this.#aims) {
       if (!aim.fed) {
+        aim.over = true;
         this.#aims.delete(owner);
         continue;
       }
@@ -138,9 +145,17 @@ export class Gathers {
       long: whole ? dice.roll(2.2, 4) : dice.roll(0.6, 2.4),
       stay: drawn.secs + 1,
       tint: dice.pick(TINTS),
-      lead: (body) => {
+      lead: (body, secs) => {
+        if (aim.over) {
+          body.stay = body.age + dice.roll(...LITTERS);
+          return "freed";
+        }
         const t = Math.min(1, body.age / drawn.secs);
-        [body.x, body.y, body.z] = along(drawn, t);
+        const next = along(drawn, t);
+        const way: V = [next[0] - body.x, next[1] - body.y, next[2] - body.z];
+        const k = Math.min(1 / secs, FLUNG / Math.max(0.01, Math.hypot(...way)));
+        [body.vx, body.vy, body.vz] = [way[0] * k, way[1] * k, way[2] * k];
+        [body.x, body.y, body.z] = next;
         body.turn.premultiply(TUMBLE);
         return t < 1 ? "held" : "gone";
       },
@@ -150,7 +165,7 @@ export class Gathers {
   #stream(aim: Aim): void {
     const dice = this.#dice;
     const wide = aim.reach * dice.roll(0.014, 0.034);
-    this.#streams.push({ ...this.#drawn(aim, 0.3), age: 0, wide, seed: dice.roll() });
+    this.#streams.push({ ...this.#drawn(aim, 0.3), age: 0, left: 1, wide, seed: dice.roll() });
   }
 
   #ember(aim: Aim): void {
@@ -176,14 +191,14 @@ export class Gathers {
   draw(ribbons: Ribbons, eye: Vector3): void {
     const tint = air.lit(SOIL);
     for (const stream of this.#streams) {
-      const { age, secs, wide, seed, aim } = stream;
+      const { age, left, secs, wide, seed, aim } = stream;
       const head = age / secs;
       const knots = Array.from({ length: KNOTS }, (_, i): Knot => {
         const back = i / (KNOTS - 1);
         const at = along(stream, Math.min(1, Math.max(0, head - TRAIN * (1 - back))));
         const near = kept(Math.hypot(at[0] - eye.x, at[1] - eye.y, at[2] - eye.z));
         const ends = Math.min(1, back * 3, (1 - back) * 4);
-        const alpha = ends * near * Math.min(1, head * 5) * (0.35 + 0.3 * aim.power);
+        const alpha = ends * near * left * Math.min(1, head * 5) * (0.35 + 0.3 * aim.power);
         return { at, wide: wide * (0.4 + 0.6 * (1 - head * back)), tint, alpha };
       });
       ribbons.lay(knots, SOFT, seed);
