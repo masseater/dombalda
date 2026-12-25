@@ -1,3 +1,6 @@
+export { arch } from "./arch.ts";
+export { Cars } from "./cars.ts";
+export type { Heading } from "./cars.ts";
 export { coat, LIVERY } from "./coat.ts";
 export { Fleet } from "./fleet.ts";
 export { Gallop } from "./gallop.ts";
@@ -15,7 +18,7 @@ export { Settle } from "./settle.ts";
 export { Spring, Swing } from "./spring.ts";
 export { Stride } from "./stride.ts";
 export type { Step } from "./stride.ts";
-export { score, track } from "./track.ts";
+export { score, scores, track } from "./track.ts";
 export type { Key } from "./track.ts";
 export { Trail } from "./trail.ts";
 export { openView, veiled } from "./veil.ts";

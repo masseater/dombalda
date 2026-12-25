@@ -26,3 +26,9 @@ export function score(text: string): Key[] {
     return [Number(at), Number(value), pace as Pace];
   });
 }
+
+export function scores<K extends string>(
+  moves: Partial<Record<K, string>>,
+): ReadonlyMap<K, readonly Key[]> {
+  return new Map(Object.keys(moves).map((name) => [name as K, score(moves[name as K]!)]));
+}

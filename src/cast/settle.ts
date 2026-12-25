@@ -17,10 +17,10 @@ export class Settle<T extends Record<string, number>> {
     this.#gap.clear();
   }
 
-  into(pose: T, scene: unknown, secs: number): T {
+  into(pose: T, scene: unknown, secs: number, half = this.#half): T {
     const cut = scene !== this.#scene;
     this.#scene = scene;
-    const fade = 0.5 ** (secs / this.#half);
+    const fade = 0.5 ** (secs / half);
     for (const key in pose) {
       const goal: number = pose[key]!;
       const last = this.#last.get(key);

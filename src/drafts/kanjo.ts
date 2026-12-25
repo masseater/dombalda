@@ -12,7 +12,7 @@ import type { Link } from "./gear/formation.ts";
 import { hornBase, hornBow, HORN_HIP, hornLower, hornUpper } from "./gear/pantograph.ts";
 import { railPaints } from "./gear/rail-paints.ts";
 import type { RailPaints } from "./gear/rail-paints.ts";
-import { boards, conduit, cooler, dome, fuseBox } from "./gear/roofing.ts";
+import { arrester, boards, conduit, cooler, dome, fuseBox } from "./gear/roofing.ts";
 import type { Cooler } from "./gear/roofing.ts";
 import { strand } from "./gear/strand.ts";
 import { crossing, gantry, nameBoard, signal, tailLamp } from "./gear/trophies.ts";
@@ -329,6 +329,7 @@ function rooftop({ b, k, p, berthOf }: Plan): void {
     still("b1", dome(k).at(-2.9, 0, 0.9));
     still("b1", boards(k, 1.6)?.at(3.2, 0, 1.0) ?? null);
     still("b2", joined(fuseBox(k).at(-2.2, 0, 0.8), fuseBox(k).at(-2.2, 0, -0.8)));
+    still("b2", arrester(k)?.at(-1.2, 0, -1.5) ?? null);
     still(
       "b2",
       conduit(

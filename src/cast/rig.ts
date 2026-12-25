@@ -23,6 +23,7 @@ export class Rig {
   readonly #home: Vector3[];
   readonly #model: Model;
   readonly #list: Bone[];
+  readonly #caster: Jointed;
   readonly #hop = new Vector3();
 
   constructor(model: Model, livery: Livery) {
@@ -49,10 +50,14 @@ export class Rig {
     const joints = new Joints(this.#list, rest);
     this.object = new Jointed(levels[0]!, joint(this.coat.material), joints, wide);
     this.object.receiveShadow = true;
-    const caster = new Jointed(levels.at(-1)!, this.coat.material, joints, wide);
-    caster.castShadow = true;
-    caster.layers.set(CASTERS);
-    this.object.add(root, caster);
+    this.#caster = new Jointed(levels.at(-1)!, this.coat.material, joints, wide);
+    this.#caster.castShadow = true;
+    this.#caster.layers.set(CASTERS);
+    this.object.add(root, this.#caster);
+  }
+
+  spread(wide: number): void {
+    for (const each of [this.object, this.#caster]) each.boundingSphere.radius = wide;
   }
 
   detail(level: number): void {

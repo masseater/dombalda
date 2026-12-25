@@ -1,7 +1,7 @@
 import { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 
-const ALOFT = -0.34;
+const ALOFT = -0.22;
 const middle = new Vector3();
 
 export class Trail {
@@ -37,6 +37,24 @@ export class Trail {
       this.#falls.unshift(ALOFT);
     }
     this.front.copy(at);
+  }
+
+  shift(x: number, y: number, z: number): void {
+    for (const point of [this.front, ...this.points]) {
+      point.x += x;
+      point.y = Math.max(0, point.y + y);
+      point.z += z;
+    }
+  }
+
+  bend(line: readonly Vector3[], gap: number, share: number): void {
+    let [at, next] = [line[0]!, 1];
+    this.front.lerp(at, share);
+    this.points.forEach((point, n) => {
+      ({ at, next } = march(line, at, next, gap));
+      point.lerp(at, share);
+      this.#falls[n] = 0;
+    });
   }
 
   drop(secs: number, pull: number): number[] {
@@ -78,7 +96,12 @@ export interface Reached {
   next: number;
 }
 
-export function march(line: readonly Vector3[], from: Vector3, start: number, far: number): Reached {
+export function march(
+  line: readonly Vector3[],
+  from: Vector3,
+  start: number,
+  far: number,
+): Reached {
   for (let next = Math.max(1, start); next < line.length; next++) {
     const [p, q] = [line[next - 1]!, line[next]!];
     if (q.distanceToSquared(from) < far * far) continue;
