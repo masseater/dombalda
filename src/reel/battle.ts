@@ -4,6 +4,8 @@ import { MOMENTS } from "./moments.ts";
 import { onset } from "./score.ts";
 import type { Score } from "./score.ts";
 
+const CREW_NAMES = ["あなた", "友だち", "友だち"];
+
 const ANGLES = [
   { far: 15, pitch: 0.3, turn: 0.5 },
   { far: 18, pitch: 0.5, turn: -0.5 },
@@ -25,7 +27,22 @@ function brawl(score: Score): Cut[] {
   const cast = { match, land: { tick, at: desk + 1 } };
   return [
     { ...cast, name: "brawl-desk", from: desk, to: phones, hud: "whole" },
-    { ...cast, name: "brawl-phones", from: phones, to: ladle, phones: [0, 1, 2] },
+    {
+      ...cast,
+      name: "brawl-phones",
+      from: phones,
+      to: ladle,
+      phones: [0, 1, 2],
+      captions: CREW_NAMES.map((words, nth) => ({
+        kind: "slip",
+        words,
+        at: phones + nth * (60 / score.bpm),
+        x: 0.5 + (nth - 1) * 0.29,
+        y: 0.955,
+        size: 0.034,
+        tilt: [-1.5, 1, -0.8][nth]!,
+      })),
+    },
   ];
 }
 
