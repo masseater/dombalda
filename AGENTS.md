@@ -81,3 +81,4 @@
 - PR はドラフトにせず開く。持ち主のマージキューがおよそ 2 分ごとに取り込むので、レビューも承認も待たない。自動マージを付けず、手でもマージしない。
 - 開く前に最新の `main` に載せる。未マージの PR を前提にする作業は、その上に積む。
 - `main` に入ると、検査のあと GitHub Pages の https://masseater.github.io/dombalda/ へ出る。
+- リポジトリの設定（公開、説明、マージ、ルールセット、GitHub Pages）は masseater.dev の `infra/repositories` で宣言する。手で変えない。
