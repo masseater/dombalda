@@ -102,6 +102,7 @@ export class Sound {
     this.#moved = performance.now();
     this.#mix();
     maestro.enter(this.#place);
+    this.step();
   }
 
   #stuck(): boolean {
@@ -120,7 +121,7 @@ export class Sound {
     if (context.currentTime !== this.#heard || context.state !== "running")
       this.#moved = performance.now();
     this.#heard = context.currentTime;
-    if (context.state === "running" || context instanceof OfflineAudioContext) maestro.step();
+    if (context.state !== "closed") maestro.step();
   }
 
   stocked(): Promise<void> {
