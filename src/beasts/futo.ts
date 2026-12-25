@@ -62,14 +62,14 @@ const HOOK: Moves = {
   surge: "0:0 0.4:-2.6:out 1:5.2:in 1.25:6:out 2:1",
   sink: "0:0 0.4:-2.4:out 1:-1:in 1.3:-2:out 2:0",
   yaw: "0:0 0.4:-14:out 1:14:in 1.25:19:out 2:0",
-  twist: "0:0 0.44:-36:out 1:32:in 1.24:46:out 2:6",
+  twist: "0:0 0.44:-38:out 1:12:in 1.24:46:out 2:6",
   pitch: "0:0 0.4:5:out 1:-7:in 1.3:-10:out 2:0",
   tilt: "0:0 0.4:9:out 1:-8:in 1.3:-11:out 2:0",
   nod: "0:0 0.4:-4 1:6:in 2:0",
   gape: "0:0 0.4:8 1:30:in 1.4:20 2:0",
-  rx: "0:7 0.44:-5:out 0.74:4:in 1:18.5:even 1.2:15:out 2:8",
+  rx: "0:7 0.44:-6:out 0.74:4:in 1:19:even 1.2:15:out 2:8",
   ry: "0:6 0.44:12.5:out 1:16.5 1.2:14.5 1.6:9 2:5",
-  rz: "0:9 0.44:16:out 0.74:16 1:1.5:in 1.22:-8:out 1.6:2 2:7.5",
+  rz: "0:9 0.44:16:out 0.74:17.5 1:5:in 1.22:-9:out 1.6:2 2:7.5",
   rw: "0:1 1.6:1 2:0",
   rf: "0:0 0.25:1 1.6:1 2:0",
   re: "0:0.3 0.44:1 1.3:1 2:0",
@@ -79,14 +79,14 @@ const UPPER: Moves = {
   surge: "0:0 0.4:-2.4:out 1:5:in 1.25:5.4:out 2:1",
   sink: "0:0 0.4:-3.6:out 1:1:in 1.28:2:out 2:0",
   yaw: "0:0 0.4:13:out 1:-13:in 1.25:-17:out 2:0",
-  twist: "0:6 0.42:36:out 1:-28:in 1.24:-40:out 2:-5",
+  twist: "0:6 0.42:38:out 1:-10:in 1.24:-42:out 2:-5",
   pitch: "0:0 0.4:-9:out 1:9:in 1.28:15:out 2:0",
   tilt: "0:0 0.4:-10:out 1:8:in 1.3:10:out 2:0",
   nod: "0:0 0.4:-6 1:8:in 1.3:14 2:0",
   gape: "0:0 0.4:6 1:32:in 1.4:24 2:0",
   lx: "0:6 0.42:-4:out 0.74:4:in 1:18:even 1.22:15:out 2:8",
   ly: "0:5.5 0.42:7:out 0.74:8:in 1:17:out 1.24:25:out 1.7:12 2:5",
-  lz: "0:-9 0.42:-15:out 0.74:-13 1:-1.5:in 1.24:3:out 1.7:-5 2:-7.5",
+  lz: "0:-9 0.42:-15:out 0.74:-14 1:-4.5:in 1.24:3:out 1.7:-5 2:-7.5",
   lw: "0:1 1.7:1 2:0",
   lf: "0:0 0.25:1 1.6:1 2:0",
   le: "0:0.3 0.44:0.8 1.3:1 2:0",
@@ -115,14 +115,14 @@ const HURL: Moves = {
   pitch: "0:0 0.24:-4 0.62:16:out 1:8 1.28:-14:out 2:0",
   tilt: "0:0 0.24:-9:out 0.62:9 1:2 1.3:-10:out 2:0",
   gape: "0:0 0.6:14 1:36:in 1.5:20 2:0",
-  rx: "0:7 0.24:1:out 0.62:-7:out 1:1.5:in 1.16:13:out 1.34:18:out 2:8",
-  ry: "0:6 0.24:28:out 0.62:24.5 1:25.5 1.16:28 1.34:18 2:5",
-  rz: "0:9 0.24:9.5:out 0.62:11 1:6 1.16:3 1.34:-3:out 2:7.5",
+  rx: "0:7 0.22:3.5:out 0.62:-13:out 0.82:-9:in 1:9:even 1.14:17:out 1.34:17 2:8",
+  ry: "0:6 0.22:30:out 0.62:28 0.82:30 1:31 1.14:24:in 1.34:12:out 2:5",
+  rz: "0:9 0.22:9.5:out 0.62:13 1:5.5 1.14:1.5 1.34:-5:out 2:7.5",
   rw: "0:1 1.6:1 2:0",
   rf: "0:0 0.12:1 1.5:1 2:0",
   re: "0:0.4 0.24:1 1.3:0.9 2:0",
   rg: "0:0 0.14:1 0.26:0 0.98:0 1.06:1 1.7:0.4 2:0",
-  crate: "0:0 0.14:0 0.28:1:out 2:1",
+  crate: "0:0 0.17:0 0.3:1:out 2:1",
 };
 
 const GRAB: Moves = {
@@ -156,7 +156,7 @@ const CRUSH: Moves = {
   re: "0:0 1.2:0.8 2:0.8 3:0",
   fx: "1:0 1.2:-3:out 1.6:1.5 2:1",
   fy: "1:0 1.2:-1.5:out 1.6:3 2:0",
-  burst: "1:0 1.5:1:out 1.8:0.86 2:0.1:in 2.1:-0.06 2.3:0",
+  burst: "1:0 1.12:0.12:in 1.55:1:out 1.8:0.92 2:0:in 2.06:-0.05:out 2.3:0",
 };
 
 const LEAP: Moves = {
@@ -328,8 +328,8 @@ const PACES: Paces = {
 const PAWS: readonly Paw[] = [
   { name: "handR", x: 7.4, z: 8.4, walk: 0, run: 0, lift: 3.6, reach: 9.5 },
   { name: "handL", x: 7.4, z: -8.4, walk: 0.5, run: 0.15, lift: 3.6, reach: 9.5 },
-  { name: "footR", x: -5, z: 5.1, walk: 0.4, run: 0.5, lift: 2, reach: 8.5 },
-  { name: "footL", x: -5, z: -5.1, walk: 0.9, run: 0.61, lift: 2, reach: 8.5 },
+  { name: "footR", x: -5, z: 4.6, walk: 0.4, run: 0.5, lift: 2, reach: 8.5 },
+  { name: "footL", x: -5, z: -4.6, walk: 0.9, run: 0.61, lift: 2, reach: 8.5 },
 ];
 const LAZY = [
   [1.9, -0.8],
@@ -349,6 +349,13 @@ const HANGERS = [
 const ROPE: Omit<Hang, "long"> = { round: 0.4, pull: 90, drag: 1.1 };
 const DRUM = { rise: 0.5, beats: 7, every: 0.155, fall: 0.5 } as const;
 const DRUMMED = DRUM.rise + DRUM.beats * DRUM.every;
+const SCATTER = [
+  [-4.5, 6, 6, -38, -24, 20],
+  [5.5, 3, 12, 64, 30, -26],
+  [-7, 12, 7, 46, -58, 34],
+  [3.5, 16, 13, -72, 44, -48],
+  [-2, 21, 8, 36, 70, 62],
+] as const;
 const LOOSE = [
   "neck",
   "armR",
@@ -388,7 +395,8 @@ class Silverback implements Motion {
   readonly #ease = new Settle<Posture>(0.05);
   readonly #sag = new Spring(150, 0.4);
   readonly #hurt = new Swing(80, 0.32);
-  readonly #lean = new Swing(46, 0.6);
+  readonly #lean = new Swing(46, 0.5);
+  readonly #lag = new Spring(62, 0.4);
   readonly #head = new Swing(130, 0.5);
   readonly #jaw = new Spring(220, 0.36);
   readonly #rattle = new Spring(420, 0.14);
@@ -440,14 +448,18 @@ class Silverback implements Motion {
   }
 
   flinch(face: number, power: number): void {
-    const by = clamp(power / 60, 0.2, 2);
+    const by = clamp(power / 45, 0.3, 2.4);
     const way = wrapTurn(face - this.#face);
     const [ahead, right] = [Math.cos(way), Math.sin(way)];
-    this.#hurt.kick(right * by * 80, right * by * 60, -ahead * by * 110);
-    this.#sag.kick(-by * 9);
-    this.#rattle.kick(by * 3);
-    this.#jaw.kick(by * 200);
-    this.#whip.kick(right * by * 90, 0, -ahead * by * 90);
+    this.#hurt.kick(right * by * 130, right * by * 100, -ahead * by * 185);
+    this.#sag.kick(-by * 10);
+    this.#rattle.kick(by * 3.4);
+    this.#jaw.kick(by * 220);
+    this.#whip.kick(right * by * 110, 0, -ahead * by * 110);
+    if (this.#scene !== "calm" || by < 0.9) return;
+    const near = right > 0 ? "R" : "L";
+    this.#gallop.hop("hand" + near, 0.2, 2.6);
+    this.#gallop.hop("foot" + (near === "R" ? "L" : "R"), 0.24, 1.6);
   }
 
   pose(stance: Stance, secs: number): void {
@@ -492,7 +504,9 @@ class Silverback implements Motion {
     const speed = this.#pace.length() / size;
     const [c, s] = [Math.cos(face), Math.sin(face)];
     const ahead = clamp((pull.x * c + pull.z * s) / size, -30, 30);
-    this.#lean.to(clamp(spin * speed * 0.09, -11, 11), 0, ahead * 0.5, secs);
+    const free = this.#scene === "calm" ? 1 : 0.3;
+    this.#lean.to(clamp(spin * speed * 0.09, -11, 11), 0, ahead * 1.9 * free, secs);
+    this.#lag.to(-ahead * 0.34 * free, secs);
     this.#moving = chase(this.#moving, ease(speed / 9), 9, secs);
     this.#proud = chase(this.#proud, full >= 0.75 ? 1 : 0, 3, secs);
     this.#was.set(x, 0, z);
@@ -595,7 +609,7 @@ class Silverback implements Motion {
       const s = i % 2 ? -1 : 1;
       const wide = i < 2 ? proud * 1.1 : proud * 0.5;
       paw.x = (i < 2 ? 7.4 : -5) + idle * x - (i < 2 ? proud * 0.8 : 0);
-      paw.z = s * ((i < 2 ? 8.4 : 5.1) + z * idle * s + wide * (1 - run * 0.6));
+      paw.z = s * ((i < 2 ? 8.4 : 4.6) + z * idle * s + wide * (1 - run * 0.6));
     });
     return pose;
   }
@@ -668,14 +682,14 @@ class Silverback implements Motion {
     for (const { s, key } of SIDES) {
       const phase = beat - (s > 0 ? 0 : 1);
       const hit = beat > 0 && beat < DRUM.beats ? Math.abs(Math.sin((phase * Math.PI) / 2)) : 0.5;
-      const spot = this.#onChest(pose, 12.2 + hit * 4.6, 17.4 + hit * 1.4, s * (3.6 + hit * 5.4));
+      const spot = this.#onChest(pose, 7.6 + hit * 5, 12.6 + hit * 2, s * (8 + hit * 3.4));
       const share = ease((at - 0.12) * 4) * (1 - ease((at - DRUMMED - 0.1) * 4));
       pose[`${key}x`] = mix(10, spot.x, share);
       pose[`${key}y`] = mix(WRIST, spot.y, share);
       pose[`${key}z`] = mix(s * 8.4, spot.z, share);
       pose[`${key}w`] = ease(at * 8) * (1 - ease((at - DRUMMED - DRUM.fall + 0.1) * 10));
       pose[`${key}f`] = share;
-      pose[`${key}e`] = share * 0.9;
+      pose[`${key}e`] = share * 0.3;
     }
     pose.twist += beat > 0 && beat < DRUM.beats ? up * 9 * Math.cos((beat * Math.PI) / 2) : 0;
   }
@@ -706,8 +720,9 @@ class Silverback implements Motion {
     const lean = this.#lean.value;
     const sag = clamp(this.#sag.to(0, secs), -4, 3);
     const pitch = pose.pitch + hurt.z * 0.5 + lean.z;
-    bones.hips!.position.x += pose.surge - hurt.z * 0.1;
-    bones.hips!.position.y += pose.sink + sag * 0.5;
+    const lag = clamp(this.#lag.value, -2.6, 2.6);
+    bones.hips!.position.x += pose.surge - hurt.z * 0.1 + lag;
+    bones.hips!.position.y += pose.sink + sag * 0.5 - Math.abs(lag) * 0.55;
     bones.hips!.position.z += pose.sway + lean.x * 0.05;
     turnBy(
       pose.roll + hurt.x * 0.4 + lean.x,
@@ -766,7 +781,7 @@ class Silverback implements Motion {
     const loose = aloft ? 1 : clamp(pose.fw, 0, 1);
     const goal = inward(stance, plant.at, new Vector3());
     goal.y += ANKLE;
-    goal.lerp(new Vector3(pose.fx - 5 + s * 0.8, pose.fy + ANKLE, s * 5.1), loose);
+    goal.lerp(new Vector3(pose.fx - 5 + s * 0.8, pose.fy + ANKLE, s * 4.6), loose);
     const tip = reach(this.#rig, limb, goal, new Vector3(1, 0.1, 0.2 * s));
     const toe = mix(plant.aloft ? -14 * Math.sin(Math.PI * plant.swing) : 0, -18, loose);
     const yaw = (-wrapTurn(plant.face - stance.face) / RAD) * (1 - loose);
@@ -837,24 +852,26 @@ class Silverback implements Motion {
       for (let i = 0; i < 5; i++) {
         const bone = bones[`heap${i}${side}`]!;
         const by = rattle * (i % 2 ? -1 : 1) * (0.5 + i * 0.2);
-        bone.position.x += burst * ((i % 3) - 1) * 3.4;
-        bone.position.y += Math.abs(rattle) * (0.2 + i * 0.1) + burst * (3 + i * 1.6);
-        bone.position.z += s * burst * (2 + i * 1.2);
-        turnBy(
-          by * 5 + burst * s * (i % 2 ? 26 : -18),
-          burst * (i * 13 - 20),
-          by * 3 + burst * (i * 9 - 16),
-          bone.quaternion,
-        );
+        const [ahead, up, out, roll, yaw, pitch] = SCATTER[i]!;
+        bone.position.x += burst * ahead * (s > 0 ? 1 : -0.7);
+        bone.position.y += Math.abs(rattle) * (0.2 + i * 0.1) + burst * up;
+        bone.position.z += s * burst * out;
+        turnBy(by * 5 + burst * s * roll, burst * yaw, by * 3 + burst * pitch, bone.quaternion);
       }
-      for (let i = 0; i < 4; i++)
-        turnBy(
-          rattle * (i % 2 ? 1.6 : -1.6),
-          0,
-          rattle * (i - 1.5),
-          bones[`sleeve${i}${side}`]!.quaternion,
-        );
+      for (let i = 0; i < 4; i++) {
+        const bone = bones[`sleeve${i}${side}`]!;
+        const loose = burst * (0.4 + i * 0.2);
+        bone.position.y += loose * (i % 2 ? -2.6 : 2.2);
+        bone.position.z += s * loose * 4;
+        const twist = rattle * (i % 2 ? 1.6 : -1.6);
+        turnBy(twist + loose * 14, loose * s * 16, rattle * (i - 1.5) + loose * 9, bone.quaternion);
+      }
     }
+    ["mid", "high", "nape"].forEach((name, i) => {
+      bones[name]!.position.x -= burst * (1.6 + i * 0.5);
+      bones[name]!.position.y += burst * (0.3 + i * 0.9);
+      turnBy(burst * (i - 1) * 7, 0, burst * -8, bones[name]!.quaternion);
+    });
     this.#crated(pose);
     const effort = 0.35 + this.#moving * 0.4 + (stance.act === "none" ? 0 : 0.6);
     this.#blown += secs * 26 * (effort + this.#proud * 0.5);
