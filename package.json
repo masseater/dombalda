@@ -15,8 +15,8 @@
     "prepare": "vp config --no-agent"
   },
   "dependencies": {
-    "@fontsource/dela-gothic-one": "6.0.0",
-    "@fontsource/yusei-magic": "6.0.0",
+    "@fontsource/dela-gothic-one": "6.0.1",
+    "@fontsource/yusei-magic": "6.0.1",
     "three": "0.188.0",
     "trystero": "0.27.0"
   },

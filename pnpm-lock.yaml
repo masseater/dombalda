@@ -189,11 +189,11 @@ importers:
   .:
     dependencies:
       '@fontsource/dela-gothic-one':
-        specifier: 6.0.0
-        version: 6.0.0
+        specifier: 6.0.1
+        version: 6.0.1
       '@fontsource/yusei-magic':
-        specifier: 6.0.0
-        version: 6.0.0
+        specifier: 6.0.1
+        version: 6.0.1
       three:
         specifier: 0.188.0
         version: 0.188.0
@@ -287,11 +287,11 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource/dela-gothic-one@6.0.0':
-    resolution: {integrity: sha512-IMlHoMqZDZfpUMejBqx37FxGp/PNLIeX49kMAhJ6UOyqkdhUfC275b1Ud1QrW2jbtIOKJdqhB+CDT9395VGJ1Q==}
+  '@fontsource/dela-gothic-one@6.0.1':
+    resolution: {integrity: sha512-Fgap1Rv8BnA3q72QF6Fy31hkVycvHC8Sh73jT19ODdH+G9nS5maCwwQWgkvqdSvoB+dkjU4vBeeyW5GVzCmNdQ==}
 
-  '@fontsource/yusei-magic@6.0.0':
-    resolution: {integrity: sha512-wTj45RjMfCLtUu+fOUjCJAILZhVBQ7j55sWLqMGp4msDNJrbncZQQD0HEISPXW34+GQVKcam3/yXgP8obGrXSw==}
+  '@fontsource/yusei-magic@6.0.1':
+    resolution: {integrity: sha512-0VaLKx8yWpTr6oP5ecY8cVFf25OHBBca/RZ7ma+jdtEoxy6j0HbZ97qqPM03bB/Q2mS3NiY4lQqHkzAV9YI5tw==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -1519,9 +1519,9 @@ snapshots:
   '@fallow-cli/win32-x64-msvc@4.1.0':
     optional: true
 
-  '@fontsource/dela-gothic-one@6.0.0': {}
+  '@fontsource/dela-gothic-one@6.0.1': {}
 
-  '@fontsource/yusei-magic@6.0.0': {}
+  '@fontsource/yusei-magic@6.0.1': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
